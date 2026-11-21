@@ -1,0 +1,106 @@
+package com.studyapp.engine
+
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+object Portability {
+    const val MAX_BYTES = 20 * 1024 * 1024
+    val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = false }
+    fun encode(pack: StudyPack): String {
+        validate(pack)
+        return json.encodeToString(pack).also { require(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "Backup exceeds the 20 MB format limit" } }
+    }
+    fun decode(text: String): StudyPack {
+        require(text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "File exceeds 20 MB" }
+        return json.decodeFromString<StudyPack>(text).also(::validate)
+    }
+    fun validate(p: StudyPack) {
+        require(p.format == "studyapp" && p.version == 1) { "Unsupported StudyApp format/version" }
+        fun <T> unique(xs: List<T>, id: (T) -> String) {
+            require(xs.size <= 50_000 && xs.map(id).all(::validId) && xs.map(id).toSet().size == xs.size) { "Duplicate/empty identifiers or too many records" }
+        }
+        unique(p.subjects) { it.id }; unique(p.chapters) { it.id }; unique(p.quizzes) { it.id }
+        unique(p.attempts) { it.id }; unique(p.reviews) { it.questionId }; unique(p.reviewLogs) { it.id }
+        val subjects = p.subjects.map { it.id }.toSet()
+        val chapters = p.chapters.associateBy { it.id }
+        require(p.subjects.all { it.name.isNotBlank() && it.name.length <= 300 }) { "Invalid subject name" }
+        require(p.chapters.all { it.subjectId in subjects && it.name.isNotBlank() && it.name.length <= 300 }) { "Invalid chapter" }
+        p.quizzes.forEach { q ->
+            q.validate()
+            require(q.subjectId in subjects && (q.chapterId == null || chapters[q.chapterId]?.subjectId == q.subjectId)) { "Quiz has missing subject/chapter" }
+        }
+        val allQuestions = p.quizzes.flatMap { it.questions }
+        unique(allQuestions) { it.id }
+        p.attempts.forEach(::validateAttempt)
+        val quizMap = p.quizzes.associateBy { it.id }
+        require(p.reviews.all { r ->
+            quizMap[r.quizId]?.questions?.any { it.id == r.questionId } == true &&
+                r.intervalDays in 0..3650 && r.easePermille in 1300..3500 && r.repetitions >= 0 && r.lapses >= 0
+        }) { "Invalid revision state" }
+        require(p.reviewLogs.all { it.at >= 0 && it.nextDueAt >= it.at && validId(it.questionId) && it.source in setOf("QUIZ", "REVISION") }) { "Invalid review log" }
+        p.preferences?.validate()
+    }
+    fun validateAttempt(a: Attempt) {
+        require(validId(a.id) && validId(a.quizId) && a.title.isNotBlank()) { "Invalid attempt" }
+        require(a.questions.isNotEmpty() && a.questions.size <= 2000 && a.index in a.questions.indices) { "Invalid attempt questions/index" }
+        a.questions.forEach { it.validate() }; a.config.validate()
+        val ids = a.questions.map { it.id }.toSet()
+        require(ids.size == a.questions.size && ids.containsAll(a.answers.keys) && ids.containsAll(a.locked) && ids.containsAll(a.visitedAt.keys)) { "Invalid attempt references" }
+        require(a.startedAt >= 0 && (a.finishedAt == null || a.finishedAt >= a.startedAt)) { "Invalid attempt timestamps" }
+        require(a.visitedAt.values.all { it >= a.startedAt }) { "Invalid visit timestamps" }
+        require(a.gradingVersion == 1) { "Unsupported grading version" }
+        a.questions.forEach { Grading.question(it, a.answers[it.id] ?: Answer(), a.config) }
+        if (a.finishedAt != null) {
+            require(a.resultSnapshot == Grading.calculate(a)) { "Result snapshot does not match the grading policy" }
+            require(a.gradeSnapshots == a.questions.associate { it.id to Grading.question(it, a.answers[it.id] ?: Answer(), a.config) }) { "Invalid per-question grade snapshots" }
+        } else require(a.resultSnapshot == null && a.gradeSnapshots.isEmpty()) { "Unfinished attempt contains final grades" }
+    }
+}
+
+/** RFC4180 quoting with CRLF output; columns use JSON for nested values. */
+object QuizCsv {
+    val header = listOf("studyapp_csv_version", "id", "type", "prompt", "options_json", "correct_ids_json", "explanation", "hint", "marking_json")
+    fun encode(questions: List<Question>): String {
+        questions.forEach { it.validate() }
+        val rows = listOf(header) + questions.map { q -> listOf("1", q.id, q.type.name, q.prompt,
+            Portability.json.encodeToString(q.options), Portability.json.encodeToString(q.correctIds), q.explanation, q.hint,
+            q.marking?.let { Portability.json.encodeToString(it) } ?: "") }
+        return rows.joinToString("\r\n") { row -> row.joinToString(",") { "\"${it.replace("\"", "\"\"")}\"" } } + "\r\n"
+    }
+    fun decode(text: String): List<Question> {
+        require(text.toByteArray().size <= Portability.MAX_BYTES) { "File exceeds 20 MB" }
+        val rows = parse(text.removePrefix("\uFEFF"))
+        require(rows.firstOrNull() == header) { "CSV header must match the StudyApp v1 template" }
+        require(rows.size <= 2001) { "Maximum 2000 questions per CSV" }
+        return rows.drop(1).mapIndexed { index, cells ->
+            require(cells.size == header.size && cells[0] == "1") { "Invalid CSV row ${index + 2}" }
+            Question(id = cells[1], type = QuestionType.valueOf(cells[2]), prompt = cells[3],
+                options = Portability.json.decodeFromString(cells[4]), correctIds = Portability.json.decodeFromString(cells[5]),
+                explanation = cells[6], hint = cells[7], marking = cells[8].takeIf { it.isNotBlank() }?.let { Portability.json.decodeFromString<Marking>(it) }).also { it.validate() }
+        }.also { require(it.map { q -> q.id }.toSet().size == it.size) { "Duplicate question identifiers" } }
+    }
+    internal fun parse(text: String): List<List<String>> {
+        val rows = mutableListOf<List<String>>(); var row = mutableListOf<String>(); val cell = StringBuilder()
+        var quoted = false; var closed = false; var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (quoted) {
+                if (c == '"') {
+                    if (i + 1 < text.length && text[i + 1] == '"') { cell.append('"'); i++ } else { quoted = false; closed = true }
+                } else cell.append(c)
+            } else when (c) {
+                '"' -> { require(cell.isEmpty() && !closed) { "Invalid quote in CSV" }; quoted = true }
+                ',' -> { row.add(cell.toString()); cell.clear(); closed = false }
+                '\r', '\n' -> {
+                    if (c == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++
+                    row.add(cell.toString()); rows.add(row); row = mutableListOf(); cell.clear(); closed = false
+                }
+                else -> { require(!closed) { "Text after closing CSV quote" }; cell.append(c) }
+            }
+            i++
+        }
+        require(!quoted) { "Unclosed CSV quote" }
+        if (cell.isNotEmpty() || row.isNotEmpty() || closed) { row.add(cell.toString()); rows.add(row) }
+        return rows
+    }
+}

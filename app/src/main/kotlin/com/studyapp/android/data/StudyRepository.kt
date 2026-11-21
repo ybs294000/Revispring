@@ -1,0 +1,127 @@
+package com.studyapp.android.data
+
+import androidx.room.withTransaction
+import com.studyapp.engine.*
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import javax.inject.Inject
+import javax.inject.Singleton
+
+ data class Library(
+    val subjects: List<Subject> = emptyList(), val chapters: List<Chapter> = emptyList(),
+    val quizzes: List<Quiz> = emptyList(), val attempts: List<Attempt> = emptyList(),
+    val reviews: List<ReviewState> = emptyList(), val logs: List<ReviewLog> = emptyList(),
+)
+@Singleton class StudyRepository @Inject constructor(private val db: StudyDatabase) {
+    private val dao get() = db.dao()
+    private val json get() = Portability.json
+    private val content = combine(dao.subjects(), dao.chapters(), dao.quizzes()) { s, c, q ->
+        Library(s.map { Subject(it.id, it.name, it.archived) }, c.map { Chapter(it.id, it.subjectId, it.name) }, q.map { json.decodeFromString<Quiz>(it.payload) })
+    }
+    val library = combine(content, dao.attempts(), dao.reviews(), dao.logs()) { c, a, r, l ->
+        c.copy(attempts = a.map { json.decodeFromString<Attempt>(it.payload) }.sortedByDescending { it.startedAt },
+            reviews = r.map { json.decodeFromString<ReviewState>(it.payload) }, logs = l.map { json.decodeFromString<ReviewLog>(it.payload) })
+    }
+    suspend fun save(subject: Subject) { require(validId(subject.id) && subject.name.isNotBlank() && subject.name.length <= 300); dao.put(SubjectRow(subject.id, subject.name.trim(), subject.archived)) }
+    suspend fun save(chapter: Chapter) { require(validId(chapter.id) && chapter.name.isNotBlank() && chapter.name.length <= 300); dao.put(ChapterRow(chapter.id, chapter.subjectId, chapter.name.trim())) }
+    suspend fun save(quiz: Quiz) = db.withTransaction {
+        quiz.validate()
+        require(quiz.chapterId == null || dao.allChapters().any { it.id == quiz.chapterId && it.subjectId == quiz.subjectId }) { "Invalid chapter" }
+        val others = dao.allQuizzes().filter { it.id != quiz.id }.flatMap { json.decodeFromString<Quiz>(it.payload).questions }.map { it.id }.toSet()
+        require(quiz.questions.none { it.id in others }) { "Question identifier already exists in another quiz" }
+        val before = dao.quiz(quiz.id)?.let { json.decodeFromString<Quiz>(it.payload) }
+        dao.put(QuizRow(quiz.id, quiz.subjectId, json.encodeToString(quiz)))
+        before?.questions?.filter { old -> quiz.questions.none { it.id == old.id } }?.forEach { dao.deleteReview(it.id) }
+    }
+    suspend fun deleteSubject(id: String) = db.withTransaction {
+        dao.allQuizzes().map { json.decodeFromString<Quiz>(it.payload) }.filter { it.subjectId == id }.flatMap { it.questions }.forEach { dao.deleteReview(it.id) }
+        dao.deleteSubject(id)
+    }
+    suspend fun deleteChapter(id: String) = db.withTransaction {
+        dao.allQuizzes().map { json.decodeFromString<Quiz>(it.payload) }.filter { it.chapterId == id }.forEach { q -> dao.put(QuizRow(q.id, q.subjectId, json.encodeToString(q.copy(chapterId = null)))) }
+        dao.deleteChapter(id)
+    }
+    suspend fun deleteQuiz(id: String) = db.withTransaction {
+        dao.quiz(id)?.let { json.decodeFromString<Quiz>(it.payload).questions.forEach { q -> dao.deleteReview(q.id) } }
+        dao.deleteQuiz(id)
+    }
+    suspend fun start(quiz: Quiz, config: QuizConfig, now: Long): Attempt = db.withTransaction {
+        val current = dao.quiz(quiz.id)?.let { json.decodeFromString<Quiz>(it.payload) } ?: error("Quiz no longer exists")
+        val a = QuizEngine.start(current, config, now)
+        dao.put(AttemptRow(a.id, json.encodeToString(a))); a
+    }
+    suspend fun retry(id: String, now: Long): Attempt = db.withTransaction {
+        val old = loadAttempt(id)
+        require(old.finishedAt != null) { "Finish the attempt first" }
+        val q = QuizEngine.retryQuiz(old)
+        q.validate(false)
+        val a = QuizEngine.start(q, now = now).copy(quizId = old.quizId)
+        dao.put(AttemptRow(a.id, json.encodeToString(a))); a
+    }
+    private suspend fun loadAttempt(id: String) = dao.attempt(id)?.let { json.decodeFromString<Attempt>(it.payload) } ?: error("Attempt not found")
+    suspend fun changeAttempt(id: String, revision: Boolean, now: Long, action: (Attempt) -> Attempt): Attempt = db.withTransaction {
+        val old = loadAttempt(id)
+        val next = action(QuizEngine.tick(old, now))
+        require(next.id == old.id)
+        if (next != old) {
+            dao.put(AttemptRow(next.id, json.encodeToString(next)))
+            val finished = next.finishedAt
+            if (old.finishedAt == null && finished != null && revision) {
+                val source = dao.quiz(next.quizId)?.let { json.decodeFromString<Quiz>(it.payload) }
+                next.questions.filter { q -> source?.questions?.any { it.id == q.id } == true }.forEach { q ->
+                    val state = dao.review(q.id)?.let { json.decodeFromString<ReviewState>(it.payload) }
+                    val correct = Grading.question(q, next.answers[q.id] ?: Answer(), next.config).correct
+                    val reviewed = RevisionScheduler.fromQuiz(state, next.quizId, q, correct, finished)
+                    dao.put(ReviewRow(q.id, json.encodeToString(reviewed)))
+                    val log = ReviewLog(questionId = q.id, at = finished, rating = if (correct) Rating.GOOD else Rating.AGAIN, nextDueAt = reviewed.dueAt, source = "QUIZ")
+                    dao.put(ReviewLogRow(log.id, json.encodeToString(log)))
+                }
+            }
+        }
+        next
+    }
+    suspend fun rate(questionId: String, rating: Rating, now: Long, dailyLimit: Int = 500, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()) = db.withTransaction {
+        val old = dao.review(questionId)?.let { json.decodeFromString<ReviewState>(it.payload) } ?: error("Review no longer exists")
+        require(old.dueAt <= now) { "This question is not due yet" }
+        require(dailyLimit in 1..500)
+        val logs = dao.allLogs().map { json.decodeFromString<ReviewLog>(it.payload) }
+        require(RevisionPlanner.reviewedToday(logs, now, zone) < dailyLimit) { "Daily revision limit reached" }
+        val next = RevisionScheduler.review(old, rating, now)
+        dao.put(ReviewRow(questionId, json.encodeToString(next)))
+        val log = ReviewLog(questionId = questionId, at = now, rating = rating, nextDueAt = next.dueAt)
+        dao.put(ReviewLogRow(log.id, json.encodeToString(log)))
+    }
+    suspend fun scheduleQuiz(id: String, now: Long) = db.withTransaction {
+        val q = dao.quiz(id)?.let { json.decodeFromString<Quiz>(it.payload) } ?: error("Quiz no longer exists")
+        q.questions.forEach { question -> if (dao.review(question.id) == null) dao.put(ReviewRow(question.id, json.encodeToString(ReviewState(question.id, id, now)))) }
+    }
+    suspend fun snapshot(preferences: Preferences? = null): StudyPack = db.withTransaction { snapshotInternal(preferences) }
+    private suspend fun snapshotInternal(preferences: Preferences? = null) = StudyPack(
+        subjects = dao.allSubjects().map { Subject(it.id, it.name, it.archived) },
+        chapters = dao.allChapters().map { Chapter(it.id, it.subjectId, it.name) },
+        quizzes = dao.allQuizzes().map { json.decodeFromString<Quiz>(it.payload) },
+        attempts = dao.allAttempts().map { json.decodeFromString<Attempt>(it.payload) },
+        reviews = dao.allReviews().map { json.decodeFromString<ReviewState>(it.payload) },
+        reviewLogs = dao.allLogs().map { json.decodeFromString<ReviewLog>(it.payload) }, preferences = preferences,
+    )
+    suspend fun import(pack: StudyPack) = db.withTransaction {
+        Portability.validate(pack)
+        val old = snapshotInternal()
+        fun <T> merged(a: List<T>, b: List<T>, key: (T) -> String): List<T> {
+            val map = a.associateBy(key).toMutableMap()
+            b.forEach { item -> require(map[key(item)] == null || map[key(item)] == item) { "Identifier conflict: ${key(item)}. Existing data was not changed." }; map[key(item)] = item }
+            return map.values.toList()
+        }
+        val combined = StudyPack(subjects = merged(old.subjects, pack.subjects) { it.id }, chapters = merged(old.chapters, pack.chapters) { it.id },
+            quizzes = merged(old.quizzes, pack.quizzes) { it.id }, attempts = merged(old.attempts, pack.attempts) { it.id },
+            reviews = merged(old.reviews, pack.reviews) { it.questionId }, reviewLogs = merged(old.reviewLogs, pack.reviewLogs) { it.id })
+        Portability.validate(combined)
+        pack.subjects.forEach { dao.put(SubjectRow(it.id, it.name, it.archived)) }
+        pack.chapters.forEach { dao.put(ChapterRow(it.id, it.subjectId, it.name)) }
+        pack.quizzes.forEach { dao.put(QuizRow(it.id, it.subjectId, json.encodeToString(it))) }
+        pack.attempts.forEach { dao.put(AttemptRow(it.id, json.encodeToString(it))) }
+        pack.reviews.forEach { dao.put(ReviewRow(it.questionId, json.encodeToString(it))) }
+        pack.reviewLogs.forEach { dao.put(ReviewLogRow(it.id, json.encodeToString(it))) }
+    }
+}
