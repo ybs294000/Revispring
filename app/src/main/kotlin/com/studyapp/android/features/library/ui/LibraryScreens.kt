@@ -39,10 +39,15 @@ import kotlinx.serialization.encodeToString
         }
         items(subjects, key = { it.id }) { s ->
             val quizzes = state.library.quizzes.filter { it.subjectId == s.id }
+            val decks = state.library.study.decks.filter { it.subjectId == s.id }
+            val notes = state.library.study.notes.filter { it.subjectId == s.id }
+            val banks = state.library.study.qaBanks.filter { it.subjectId == s.id }
+            val count = quizzes.size + decks.size + notes.size + banks.size
+            val itemCount = quizzes.sumOf { it.questions.size } + decks.sumOf { it.cards.size } + banks.sumOf { it.questions.size } + notes.size
             ElevatedCard(onClick = { open("subject/${s.id}") }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(s.name, style = MaterialTheme.typography.titleLarge)
-                    Text("${quizzes.size} quizzes · ${quizzes.sumOf { it.questions.size }} questions", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$count study collections · $itemCount items", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -50,46 +55,92 @@ import kotlinx.serialization.encodeToString
     if (add) NameDialog("New subject", onDismiss = { add = false }) { name -> vm.task { vm.repository.save(Subject(name = name)) } }
 }
 
+enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashcards"), NOTES("Notes"), QA("Q&A"), SHEETS("Revision sheets") }
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun SubjectScreen(id: String, state: AppState, vm: AppViewModel, open: (String) -> Unit, back: () -> Unit) {
     val subject = state.library.subjects.find { it.id == id }
     if (subject == null) { EmptyState("Subject unavailable", "It may have been deleted."); return }
+    var category by rememberSaveable(id) { mutableStateOf(StudyCategory.QUIZZES.name) }
+    val tab = StudyCategory.valueOf(category)
     var edit by remember { mutableStateOf(false) }; var delete by remember { mutableStateOf(false) }
     var chapterDialog by remember { mutableStateOf(false) }; var chapterEdit by remember { mutableStateOf<Chapter?>(null) }
-    var chapterDelete by remember { mutableStateOf<Chapter?>(null) }
-    var quizDialog by remember { mutableStateOf(false) }; var selectedChapter by rememberSaveable { mutableStateOf<String?>(null) }
-    var search by rememberSaveable { mutableStateOf("") }
+    var chapterDelete by remember { mutableStateOf<Chapter?>(null) }; var manageChapters by remember { mutableStateOf(false) }
+    var create by remember { mutableStateOf(false) }; var generate by remember { mutableStateOf(false) }
+    var selectedChapter by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var search by rememberSaveable(id, category) { mutableStateOf("") }
     val chapters = state.library.chapters.filter { it.subjectId == id }
-    val quizzes = state.library.quizzes.filter { it.subjectId == id && (selectedChapter == null || it.chapterId == selectedChapter) && it.title.contains(search, true) }
+    val study = state.library.study
+    val importMd = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> vm.importNote(uri, id, selectedChapter, tab == StudyCategory.SHEETS) } }
+    fun matches(subjectId: String, chapterId: String?, text: String) = subjectId == id && (selectedChapter == null || chapterId == selectedChapter) && text.contains(search, true)
+    fun addNote(sheet: Boolean) { open("note-edit/$id/${newId()}?create=true&sheet=$sheet&chapter=${selectedChapter.orEmpty()}") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { PageTitle(subject.name, if (subject.archived) "Archived subject" else "Your quizzes, organized your way.") }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextButton({ edit = true }) { Text("Rename") }; TextButton({ vm.task { vm.repository.save(subject.copy(archived = !subject.archived)) } }) { Text(if (subject.archived) "Unarchive" else "Archive") }; TextButton({ delete = true }) { Text("Delete") } } }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button({ quizDialog = true }) { Text("New quiz") }; OutlinedButton({ chapterDialog = true }) { Text("New chapter") } } }
-        item { OutlinedTextField(search, { search = it }, label = { Text("Search quizzes") }, modifier = Modifier.fillMaxWidth()) }
-        item { TextButton({ selectedChapter = null }) { Text(if (selectedChapter == null) "All chapters ✓" else "Show all chapters") } }
-        items(chapters, key = { it.id }) { c ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(selectedChapter == c.id, { selectedChapter = if (selectedChapter == c.id) null else c.id }, label = { Text(c.name) }, modifier = Modifier.weight(1f))
-                TextButton({ chapterEdit = c }) { Text("Edit") }; TextButton({ chapterDelete = c }) { Text("Delete") }
+        item { PageTitle(subject.name, if (subject.archived) "Archived subject" else "Choose what you want to study.") }
+        item { Row { TextButton({ edit = true }) { Text("Rename") }; TextButton({ vm.task { vm.repository.save(subject.copy(archived = !subject.archived)) } }) { Text(if (subject.archived) "Unarchive" else "Archive") }; TextButton({ delete = true }) { Text("Delete") } } }
+        item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { StudyCategory.entries.forEach { c -> FilterChip(tab == c, { category = c.name }, label = { Text(c.label) }) } } }
+        item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({ when (tab) { StudyCategory.NOTES -> addNote(false); StudyCategory.SHEETS -> addNote(true); else -> create = true } }) { Text(when(tab) { StudyCategory.QUIZZES -> "New quiz"; StudyCategory.DECKS -> "New deck"; StudyCategory.NOTES -> "New note"; StudyCategory.QA -> "New Q&A bank"; StudyCategory.SHEETS -> "New sheet" }) }
+            if (tab == StudyCategory.SHEETS) OutlinedButton({ generate = true }) { Text("Generate from content") }
+            TextButton({ chapterDialog = true }) { Text("New chapter") }
+            if (tab in listOf(StudyCategory.NOTES, StudyCategory.SHEETS)) TextButton({ importMd.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Import Markdown") }
+        } }
+        if (chapters.isNotEmpty()) item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ manageChapters = true }) { Text("Chapters") }
+            FilterChip(selectedChapter == null, { selectedChapter = null }, label = { Text("All") })
+            chapters.forEach { c -> FilterChip(selectedChapter == c.id, { selectedChapter = c.id }, label = { Text(c.name) }) }
+        } }
+        item { OutlinedTextField(search, { search = it }, label = { Text("Search ${tab.label.lowercase()}") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+        when (tab) {
+            StudyCategory.QUIZZES -> {
+                val list = state.library.quizzes.filter { matches(it.subjectId, it.chapterId, it.title) }
+                if (list.isEmpty()) item { EmptyState("Ready when you are", "Create a quiz, then add questions or import a CSV file.") }
+                items(list, key = { it.id }) { q -> StudySourceCard(q.title, "${q.questions.size} questions") { open("quiz/${q.id}") } }
             }
-        }
-        if (quizzes.isEmpty()) item { EmptyState("Ready when you are", "Create a quiz, then add questions or import a CSV file.") }
-        items(quizzes, key = { it.id }) { q ->
-            ElevatedCard(onClick = { open("quiz/${q.id}") }, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(q.title, style = MaterialTheme.typography.titleLarge)
-                    Text("${q.questions.size} questions" + (q.chapterId?.let { cid -> chapters.find { it.id == cid }?.let { " · ${it.name}" } } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (q.description.isNotBlank()) Text(q.description, maxLines = 3)
-                }
+            StudyCategory.DECKS -> {
+                val list = study.decks.filter { matches(it.subjectId, it.chapterId, it.title) }
+                if (list.isEmpty()) item { EmptyState("Build a little recall", "Create a deck and add cards with a front, back and optional hint.") }
+                items(list, key = { it.id }) { d -> StudySourceCard(d.title, "${d.cards.size} cards") { open("deck/${d.id}") } }
+            }
+            StudyCategory.QA -> {
+                val list = study.qaBanks.filter { matches(it.subjectId, it.chapterId, it.title + " " + it.questions.joinToString(" ") { q -> q.prompt }) }
+                if (list.isEmpty()) item { EmptyState("Explain it in your own words", "Collect questions, model answers and optional keyword guidance.") }
+                items(list, key = { it.id }) { q -> StudySourceCard(q.title, "${q.questions.size} recall prompts") { open("qa/${q.id}") } }
+            }
+            else -> {
+                val list = study.notes.filter { it.sheet == (tab == StudyCategory.SHEETS) && matches(it.subjectId, it.chapterId, it.title + " " + it.markdown + " " + it.tags.joinToString(" ")) }
+                if (list.isEmpty()) item { EmptyState("Space for the important ideas", "Write a Markdown ${if (tab == StudyCategory.SHEETS) "revision sheet" else "note"}, or import one from a file.") }
+                items(list, key = { it.id }) { n -> StudySourceCard(n.title, n.tags.joinToString(" · ").ifBlank { if (n.sheet) "Revision sheet" else "Note" }) { open("note/${n.id}") } }
             }
         }
     }
     if (edit) NameDialog("Rename subject", subject.name, { edit = false }) { vm.task { vm.repository.save(subject.copy(name = it)) } }
-    if (delete) ConfirmDialog("Delete subject?", "Its chapters and quizzes will be deleted. Historical attempts remain. Export a backup first if needed.", { delete = false }) { vm.task { vm.repository.deleteSubject(id) }; back() }
+    if (delete) ConfirmDialog("Delete subject?", "Its chapters, quizzes, decks, notes and Q&A will be deleted. Historical attempts, reviews, sessions and plans remain. Export a backup first if needed.", { delete = false }) { vm.deleteSubject(id, back) }
     if (chapterDialog) NameDialog("New chapter", onDismiss = { chapterDialog = false }) { vm.task { vm.repository.save(Chapter(subjectId = id, name = it)) } }
     chapterEdit?.let { c -> NameDialog("Rename chapter", c.name, { chapterEdit = null }) { vm.task { vm.repository.save(c.copy(name = it)) } } }
-    chapterDelete?.let { c -> ConfirmDialog("Delete chapter?", "Quizzes will remain in the subject without a chapter.", { chapterDelete = null }) { vm.task { vm.repository.deleteChapter(c.id) }; if (selectedChapter == c.id) selectedChapter = null } }
-    if (quizDialog) NameDialog("New quiz", onDismiss = { quizDialog = false }) { name ->
-        val quiz = Quiz(subjectId = id, chapterId = selectedChapter, title = name, config = state.preferences.defaults)
-        vm.saveQuiz(quiz) { open("quiz/${quiz.id}") }
+    chapterDelete?.let { c -> ConfirmDialog("Delete chapter?", "All study content will remain in the subject without a chapter.", { chapterDelete = null }) { vm.task { vm.repository.deleteChapter(c.id) }; if (selectedChapter == c.id) selectedChapter = null } }
+    if (manageChapters) AlertDialog(onDismissRequest = { manageChapters = false }, title = { Text("Manage chapters") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) { chapters.forEach { c -> Text(c.name); Row { TextButton({ manageChapters = false; chapterEdit = c }) { Text("Rename") }; TextButton({ manageChapters = false; chapterDelete = c }) { Text("Delete") } } } }
+    }, confirmButton = { TextButton({ manageChapters = false }) { Text("Close") } })
+    if (create) NameDialog(when(tab) { StudyCategory.DECKS -> "New deck"; StudyCategory.QA -> "New Q&A bank"; else -> "New quiz" }, onDismiss = { create = false }) { name -> when(tab) {
+        StudyCategory.DECKS -> { val d = Deck(subjectId = id, chapterId = selectedChapter, title = name); vm.save(d) { open("deck/${d.id}") } }
+        StudyCategory.QA -> { val q = QaBank(subjectId = id, chapterId = selectedChapter, title = name); vm.save(q) { open("qa/${q.id}") } }
+        else -> { val q = Quiz(subjectId = id, chapterId = selectedChapter, title = name, config = state.preferences.defaults); vm.saveQuiz(q) { open("quiz/${q.id}") } }
+    } }
+    if (generate) SheetGenerator(subject.name, { generate = false }) { title, notes, cards, qa, quizzes ->
+        vm.generateSheet(id, selectedChapter, title, notes, cards, qa, quizzes) { noteId -> generate = false; open("note-edit/$id/$noteId?create=true&sheet=true&chapter=${selectedChapter.orEmpty()}") }
     }
+}
+@Composable private fun StudySourceCard(title: String, detail: String, onClick: () -> Unit) {
+    ElevatedCard(onClick, Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(title, style = MaterialTheme.typography.titleLarge); Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+}
+@Composable private fun SheetGenerator(subject: String, dismiss: () -> Unit, generate: (String, Boolean, Boolean, Boolean, Boolean) -> Unit) {
+    var title by rememberSaveable { mutableStateOf("Revision · $subject".take(300)) }
+    var notes by remember { mutableStateOf(true) }; var cards by remember { mutableStateOf(true) }; var qa by remember { mutableStateOf(true) }; var quizzes by remember { mutableStateOf(true) }
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Build a revision sheet") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            OutlinedTextField(title, { title = it.take(300) }, label = { Text("Sheet title") })
+            Text("Creates an editable snapshot from this subject and selected chapter. Review the generated text before saving.")
+            SwitchRow("Notes", notes) { notes = it }; SwitchRow("Flashcards", cards) { cards = it }; SwitchRow("Q&A model answers", qa) { qa = it }; SwitchRow("Quiz answers & explanations", quizzes) { quizzes = it }
+        }
+    }, confirmButton = { TextButton({ generate(title.trim(), notes, cards, qa, quizzes) }, enabled = title.isNotBlank() && (notes || cards || qa || quizzes)) { Text("Generate") } }, dismissButton = { TextButton(dismiss) { Text("Cancel") } })
 }

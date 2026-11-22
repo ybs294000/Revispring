@@ -22,7 +22,7 @@ A transparent four-rating interval scheduler is versioned independently of quiz 
 
 ## ADR 006: Privacy and release scope
 
-No network permission, backend, auth, ads or analytics. Platform cloud backup disabled; explicit Storage Access Framework JSON exports provide portability. No AI, microphone, flashcards, notes or Q&A in v1.0. Existing StudyDesk is a read-only product reference, not an inherited implementation.
+No network permission, backend, auth, ads or analytics. Platform cloud backup disabled; explicit Storage Access Framework JSON exports provide portability. The original v1.0 candidate contained quizzes; the authorized second phase adds the local study workspace. AI and microphone integrations remain excluded. Existing StudyDesk is a read-only product reference, not an inherited implementation.
 
 ## Package map
 
@@ -49,3 +49,27 @@ Session footer height stays constant across questions. Early submission is avail
 ## ADR 009: Isolate developer data
 
 Debug builds append `.debug` to the application ID and `-dev` to the version name. Release builds retain the provisional publication ID. Instrumented fixtures operate on the separate developer sandbox, so testing does not overwrite an installed release candidate. Namespace and Kotlin package names remain stable. Verify per-device executed test counts because a runner installation failure can otherwise be hidden by an overall Gradle success result.
+
+## ADR 010: Typed learning content and additive migration
+
+Schema 2 adds decks, notes, Q&A banks, learning states/events, study sessions and daily plans. Definitions use typed serializable payloads in indexed relational rows; subject foreign keys cascade definitions. Explicit schema1→2 SQL preserves existing tables and payloads. Exported Room schemas and migration tests protect this boundary. Chapter deletion detaches new content. Historical events and session subject names remain snapshots after source deletion.
+
+ContentRepository handles transactions; ContentStorage composes database flows. Portability v2 carries every record, accepts validated v1 backups and rejects conflicting stable IDs atomically. DataStore preferences are restored only on explicit choice. File access stays behind Android ContentResolver; a debug-only FileProvider supplies real content URIs to integration tests and is absent from release builds.
+
+## ADR 011: One revision allowance
+
+LearningScheduler adapts the existing transparent interval algorithm; this is not FSRS. Quiz manual reviews and scheduled learning events share the same local-day allowance. Practice and reading logs are historical events without nextDueAt, leave scheduling unchanged and do not consume that allowance. Master/per-kind switches pause eligibility without deleting progress. Content edits reset affected schedules; collection renames do not. An action ID makes repeated learning ratings idempotent.
+
+## ADR 012: Sessions, reflections and plans
+
+Persist closed focus intervals plus an optional running interval. Only one unfinished session is allowed. Timed sessions finish at their saved deadline; pause gaps and breaks never count as focus. Local-day totals split at midnight/DST and union imported overlapping intervals to avoid double counting. No foreground service or exact alarm is needed for elapsed-time reconstruction; timer completion does not promise a background alarm.
+
+Reflection plus next-step task creation is one transaction with a deterministic task ID. Daily plans have bounded editable tasks and notes. Suggestions carry unfinished prior tasks and enabled due work under a minute budget; they require explicit application. Reminder delivery considers enabled due work and unfinished active-subject/general plan tasks, subject to permissions and quiet hours.
+
+## ADR 013: Safe text and legacy reference
+
+Render a bounded native Markdown subset. HTML remains plain text; there is no WebView, script execution or external fetching. Q&A uses normalized whole-word/phrase keyword guidance, preserves Unicode combining marks, and leaves final self-rating to the learner. Generated sheets are editable local snapshots with source identifiers.
+
+StudyDesk commit 262af8b is a product reference. Its Flutter implementation, provider integrations and formats are not inherited. See STUDYDESK_REFERENCE.md for scope and compatibility differences.
+
+Additional features: `features/learning/ui`, `features/notes/ui`, `features/study/ui`, `features/planning/ui`; pure models/algorithms stay in `engine`.

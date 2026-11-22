@@ -1,6 +1,6 @@
 # StudyApp
 
-Offline-first native Android quiz and revision app. Kotlin, Compose Material 3, Room, Hilt, Flow, Navigation Compose and DataStore. Android 8.0+ (API 26).
+Offline-first native Android study app with quizzes, flashcards, notes, Q&A recall, revision sheets, focus sessions and daily planning. Kotlin, Compose Material 3, Room, Hilt, Flow, Navigation Compose and DataStore. Android 8.0+ (API 26).
 
 ## Development
 
@@ -32,7 +32,15 @@ Installable candidate artifacts are in the ignored `artifacts/` directory. The t
 Check actual per-device execution after the test run (the runner can sometimes log an installation failure without failing the Gradle command):
 
 ```powershell
-python scripts/verify_test_results.py --expected-devices 2 --min-device-tests 16 --min-engine-tests 27
+python scripts/verify_test_results.py --expected-devices 3 --min-device-tests 40 --min-engine-tests 47
 ```
 
 These counts describe the current release verification suite; update the expected counts when intentionally changing that suite.
+
+## Study workspace
+
+Organize content within subjects and optional chapters. Use Review for the shared due queue, Today for focus timers and plans, and History for immutable quiz/review snapshots and completed sessions. Each content type has an independent revision toggle. Free practice records a review without moving its due date or consuming the daily scheduled-review limit.
+
+Notes support a safe native Markdown subset, including headings, emphasis, lists, quotations and fenced code. Revision sheets are editable snapshots generated from explicitly selected local content. Q&A keywords provide transparent recall guidance; you self-rate the answer.
+
+Full JSON format v2 contains study content, progress, sessions, reflections, plans and optional preferences; v1 StudyApp backups remain importable. Deck CSV and note Markdown are also supported. StudyDesk JSON uses a different schema and is not directly compatible. See [portability](docs/JSON_FORMAT_SPEC.md) and [phase two](docs/PHASE_TWO.md).

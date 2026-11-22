@@ -1,4 +1,4 @@
-# Version 1.0 product specification
+# StudyApp product specification
 
 ## Scope
 
@@ -14,4 +14,10 @@ Study content takes priority: compact top controls, large readable question, ful
 
 Engine algorithms have boundary tests. Database transactions and process-recreation persistence have instrumented coverage. Build, lint and critical end-to-end UI flow must pass. A debug APK and release candidate AAB must be generated; publication requires user-managed signing and Play listing/review. Four days is a target, not a guarantee of store availability.
 
-Deferred: flashcards, notes, free-response Q&A, study-session/Pomodoro tracking, reflections, AI, sync and gamification.
+## Authorized second phase (1.1 candidate)
+
+Flashcards and typed Q&A recall; Markdown notes and editable revision sheets; shared due queue with independent scheduling switches; free practice and immutable review history; focus/break/stopwatch tracking with pause/resume; optional reflections and atomic next-day task creation; daily plans with explicit suggestions and completion; plan-aware reminders; full v2 backups and v1 compatibility; CSV flashcards and Markdown notes.
+
+Q&A keyword coverage is guidance and does not award objective quiz points. Generated revision sheets collect chosen local source text; they do not summarize with AI. Timers persist elapsed intervals across restarts but do not provide a background completion alarm. Native Markdown is a subset; LaTeX, wiki links, embedded images and rich HTML are outside this phase.
+
+Deferred: AI, sync, voice recall, gamification, cross-platform support, StudyDesk-format migration and richer Markdown/LaTeX rendering. No assumption of feature parity with StudyDesk.

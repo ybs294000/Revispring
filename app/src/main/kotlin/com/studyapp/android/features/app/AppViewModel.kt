@@ -12,13 +12,17 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import javax.inject.Inject
 
- data class AppState(val library: Library = Library(), val preferences: Preferences = Preferences(), val loaded: Boolean = false)
+ data class AppState(val library: Library = Library(), val preferences: Preferences = Preferences(), val loaded: Boolean = false, val error: String? = null)
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel class AppViewModel @Inject constructor(
-    val repository: StudyRepository, private val settings: SettingsRepository,
+    val repository: StudyRepository, val learning: ContentRepository, private val settings: SettingsRepository,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
-    val state = combine(repository.library, settings.preferences) { l, p -> AppState(l, p, true) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AppState())
+    private val reload = MutableStateFlow(0)
+    val state = reload.flatMapLatest {
+        combine(repository.library, settings.preferences) { l, p -> AppState(l, p, true) }
+            .catch { emit(AppState(loaded = true, error = "Couldn't open your study data. Please retry; saved records have not been cleared.")) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AppState())
     val message = MutableStateFlow<String?>(null)
     val busy = MutableStateFlow(false)
     val pendingImport = MutableStateFlow<StudyPack?>(null)
@@ -28,8 +32,11 @@ import javax.inject.Inject
             while (isActive) {
                 now.value = System.currentTimeMillis()
                 state.value.library.attempts.filter { it.finishedAt == null }.forEach { a ->
-                    runCatching { repository.changeAttempt(a.id, state.value.preferences.revisionEnabled, now.value) { it } }
+                    runCatching { repository.changeAttempt(a.id, (state.value.preferences.revisionEnabled && state.value.preferences.quizRevision), now.value) { it } }
                         .onFailure { message.value = it.message ?: "Could not save timer state" }
+                }
+                state.value.library.study.sessions.filter { it.finishedAt == null && SessionEngine.tick(it, now.value) != it }.forEach { session ->
+                    runCatching { learning.changeSession(session.id, now.value) { it } }.onFailure { message.value = it.message ?: "Could not save timer completion" }
                 }
                 delay(1000)
             }
@@ -67,7 +74,7 @@ import javax.inject.Inject
         viewModelScope.launch {
             try {
                 val time = System.currentTimeMillis()
-                repository.changeAttempt(id, state.value.preferences.revisionEnabled, time) { action(it, time) }
+                repository.changeAttempt(id, (state.value.preferences.revisionEnabled && state.value.preferences.quizRevision), time) { action(it, time) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { message.value = e.message ?: "Could not save your answer" }
         }
@@ -82,7 +89,9 @@ import javax.inject.Inject
         pack.preferences?.let { prefs -> if (restorePreferences) settings.update { prefs } }
         pendingImport.value = null
     }
-    private fun read(uri: Uri): String {
+    val noteDrafts = mutableMapOf<String, Note>()
+    fun retryLoad() { reload.value += 1 }
+    internal fun read(uri: Uri): String {
         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
             val out = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(8192)
@@ -111,6 +120,71 @@ import javax.inject.Inject
         }
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("Unable to write file")
     }
+
+    private fun <T> result(block: suspend () -> T, success: (T) -> Unit) {
+        viewModelScope.launch {
+            busy.value = true
+            try { val value = withContext(Dispatchers.IO) { block() }; success(value) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { message.value = e.message ?: "Could not save your changes" }
+            finally { busy.value = false }
+        }
+    }
+    fun deleteSubject(id: String, done: () -> Unit) = result({ repository.deleteSubject(id) }) { done() }
+    fun deleteStudy(kind: LearningKind, id: String, done: () -> Unit) = result({ learning.delete(kind, id) }) { done() }
+    fun save(deck: Deck, done: () -> Unit) = result({ learning.save(deck) }) { done() }
+    fun save(note: Note, done: () -> Unit) = result({ learning.save(note) }) { done() }
+    fun save(bank: QaBank, done: () -> Unit) = result({ learning.save(bank) }) { done() }
+    fun openReview(sourceId: String, done: () -> Unit) = result({ learning.scheduleSource(sourceId) }) { done() }
+    fun review(item: LearningSnapshot, rating: Rating, response: String, scheduled: Boolean, expectedDue: Long?, actionId: String, done: () -> Unit) = result({
+        learning.rate(item.itemId, rating, response, scheduled, expectedDue, actionId, state.value.preferences, System.currentTimeMillis())
+    }) { done() }
+    fun startStudy(subjectId: String?, goal: String, minutes: Int, kind: SessionKind, started: (String) -> Unit) = result({
+        learning.startSession(subjectId, goal, minutes, kind, System.currentTimeMillis())
+    }) { started(it.id) }
+    fun reflectAndPlan(id: String, reflection: Reflection, date: String, done: () -> Unit) = result({ learning.reflectAndPlan(id, reflection, date, state.value.preferences.focusMinutes, System.currentTimeMillis()) }) { done() }
+    fun session(id: String, action: (StudySession, Long) -> StudySession) = task {
+        val time = System.currentTimeMillis(); learning.changeSession(id, time) { action(it, time) }
+    }
+    fun exportStudy(uri: Uri, sourceId: String, kind: LearningKind, format: String = "json") = task("Export saved") {
+        val pack = repository.snapshot()
+        val text = when {
+            kind == LearningKind.FLASHCARD -> {
+                val deck = pack.decks.find { it.id == sourceId } ?: error("Deck no longer exists")
+                if (format == "csv") FlashcardCsv.encode(deck.cards) else Portability.encode(StudyPack(subjects = pack.subjects.filter { it.id == deck.subjectId }, chapters = pack.chapters.filter { it.id == deck.chapterId }, decks = listOf(deck)))
+            }
+            kind == LearningKind.QA -> {
+                val bank = pack.qaBanks.find { it.id == sourceId } ?: error("Q&A bank no longer exists")
+                Portability.encode(StudyPack(subjects = pack.subjects.filter { it.id == bank.subjectId }, chapters = pack.chapters.filter { it.id == bank.chapterId }, qaBanks = listOf(bank)))
+            }
+            else -> {
+                val note = pack.notes.find { it.id == sourceId } ?: error("Note no longer exists")
+                if (format == "md") note.markdown else Portability.encode(StudyPack(subjects = pack.subjects.filter { it.id == note.subjectId }, chapters = pack.chapters.filter { it.id == note.chapterId }, notes = listOf(note)))
+            }
+        }
+        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("Unable to write file")
+    }
+    fun generateSheet(subjectId: String, chapterId: String?, title: String, notes: Boolean, cards: Boolean, qa: Boolean, quizzes: Boolean, done: (String) -> Unit) = result({
+        val pack = repository.snapshot()
+        val sources = mutableListOf<SheetSource>()
+        if (notes) pack.notes.filter { it.subjectId == subjectId && !it.sheet && (chapterId == null || it.chapterId == chapterId) }.forEach { sources += SheetSource(it.id, it.title, it.markdown) }
+        if (cards) pack.decks.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { deck -> deck.cards.forEach { sources += SheetSource(it.id, it.front, it.back) } }
+        if (qa) pack.qaBanks.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { bank -> bank.questions.forEach { sources += SheetSource(it.id, it.prompt, it.answer) } }
+        if (quizzes) pack.quizzes.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { quiz -> quiz.questions.forEach { q -> sources += SheetSource(q.id, q.prompt, q.options.filter { it.id in q.correctIds }.joinToString("; ") { it.text } + "\n\n" + q.explanation) } }
+        require(sources.any { it.body.isNotBlank() }) { "No text found in the selected content" }
+        val sheet = RevisionSheets.build(title, sources)
+        Note(subjectId = subjectId, chapterId = chapterId, title = title, markdown = sheet.markdown, sheet = true, sourceIds = sheet.sourceIds).also { it.validate() }
+    }) { note -> noteDrafts[note.id] = note; done(note.id) }
+    fun importCards(uri: Uri, deckId: String) = task("Cards imported") {
+        val cards = FlashcardCsv.decode(read(uri)); val deck = repository.snapshot().decks.find { it.id == deckId } ?: error("Deck no longer exists")
+        learning.save(deck.copy(cards = deck.cards + cards))
+    }
+    fun importNote(uri: Uri, subjectId: String, chapterId: String?, sheet: Boolean) = task("Markdown imported") {
+        val body = read(uri)
+        val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        learning.save(Note(subjectId = subjectId, chapterId = chapterId, title = name?.substringBeforeLast('.')?.take(300)?.takeIf { it.isNotBlank() } ?: "Imported note", markdown = body, sheet = sheet))
+    }
+
     fun demo() = task("Sample quiz added") {
         val s = Subject(name = "A little curiosity")
         val q = Quiz(subjectId = s.id, title = "Everyday science", description = "A short sample to explore the quiz experience.", questions = listOf(

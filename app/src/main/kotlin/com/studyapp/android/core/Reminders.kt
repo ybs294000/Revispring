@@ -18,6 +18,7 @@ import com.studyapp.android.data.StudyRepository
 import com.studyapp.engine.Preferences
 import com.studyapp.engine.ReminderPolicy
 import com.studyapp.engine.RevisionPlanner
+import com.studyapp.engine.LearningPlanner
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -55,15 +56,18 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val hour = ZonedDateTime.now().hour
         val library = deps.repository().library.first()
         val plan = RevisionPlanner.plan(library.subjects, library.quizzes, library.reviews, library.logs, p, System.currentTimeMillis(), java.time.ZoneId.systemDefault())
-        val due = if (plan.remaining == 0) 0 else plan.due.size
+        val learning = LearningPlanner.queue(library.subjects, library.study.items, library.study.learningStates, library.study.learningEvents, library.logs, p, System.currentTimeMillis(), java.time.ZoneId.systemDefault())
+        val due = if (learning.remaining == 0) 0 else plan.due.size + learning.due.size
+        val activeSubjects = library.subjects.filter { !it.archived }.map { it.id }.toSet()
+        val planned = if (p.planningReminders) library.study.plans.find { it.date == ZonedDateTime.now().toLocalDate().toString() }?.tasks?.count { !it.done && (it.subjectId == null || it.subjectId in activeSubjects) } ?: 0 else 0
         val permission = Build.VERSION.SDK_INT < 33 || applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (ReminderPolicy.shouldNotify(p, hour, due, permission)) {
+        if (ReminderPolicy.shouldNotify(p, hour, due, permission, planned)) {
             deps.reminders().channel()
-            val intent = Intent(applicationContext, MainActivity::class.java).putExtra("open_revision", true)
+            val intent = Intent(applicationContext, MainActivity::class.java).putExtra(if (due == 0 && planned > 0) "open_today" else "open_revision", true)
             val pending = PendingIntent.getActivity(applicationContext, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val notification = NotificationCompat.Builder(applicationContext, "study").setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle("A little progress today")
-                .setContentText(if (p.revisionEnabled && due > 0) "$due questions are ready for revision." else "Make time for a quiz when you're ready.")
+                .setContentText(when { due > 0 && planned > 0 -> "$due reviews and $planned planned tasks are ready."; due > 0 -> "$due items are ready for revision."; planned > 0 -> "$planned planned tasks are waiting."; else -> "Make time for a little study when you're ready." })
                 .setContentIntent(pending).setAutoCancel(true).build()
             try { NotificationManagerCompat.from(applicationContext).notify(1, notification) } catch (_: SecurityException) { /* Permission may be revoked between check and delivery. */ }
         }

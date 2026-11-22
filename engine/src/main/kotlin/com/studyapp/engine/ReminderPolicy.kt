@@ -4,8 +4,8 @@ import java.time.Duration
 import java.time.ZonedDateTime
 
 object ReminderPolicy {
-    fun shouldNotify(p: Preferences, hour: Int, dueCount: Int, permission: Boolean): Boolean =
-        p.reminders && permission && !quiet(hour, p.quietStart, p.quietEnd) && (!p.dueOnlyReminder || (p.revisionEnabled && dueCount > 0))
+    fun shouldNotify(p: Preferences, hour: Int, dueCount: Int, permission: Boolean, plannedTasks: Int = 0): Boolean =
+        p.reminders && permission && !quiet(hour, p.quietStart, p.quietEnd) && (!p.dueOnlyReminder || (p.revisionEnabled && dueCount > 0) || (p.planningReminders && plannedTasks > 0))
     fun quiet(hour: Int, start: Int, end: Int): Boolean = when {
         start == end -> false
         start < end -> hour in start until end

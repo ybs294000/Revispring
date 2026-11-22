@@ -11,7 +11,7 @@ import javax.inject.Singleton
  data class Library(
     val subjects: List<Subject> = emptyList(), val chapters: List<Chapter> = emptyList(),
     val quizzes: List<Quiz> = emptyList(), val attempts: List<Attempt> = emptyList(),
-    val reviews: List<ReviewState> = emptyList(), val logs: List<ReviewLog> = emptyList(),
+    val reviews: List<ReviewState> = emptyList(), val logs: List<ReviewLog> = emptyList(), val study: StudyLibrary = StudyLibrary(),
 )
 @Singleton class StudyRepository @Inject constructor(private val db: StudyDatabase) {
     private val dao get() = db.dao()
@@ -19,10 +19,11 @@ import javax.inject.Singleton
     private val content = combine(dao.subjects(), dao.chapters(), dao.quizzes()) { s, c, q ->
         Library(s.map { Subject(it.id, it.name, it.archived) }, c.map { Chapter(it.id, it.subjectId, it.name) }, q.map { json.decodeFromString<Quiz>(it.payload) })
     }
-    val library = combine(content, dao.attempts(), dao.reviews(), dao.logs()) { c, a, r, l ->
+    private val quizLibrary = combine(content, dao.attempts(), dao.reviews(), dao.logs()) { c, a, r, l ->
         c.copy(attempts = a.map { json.decodeFromString<Attempt>(it.payload) }.sortedByDescending { it.startedAt },
             reviews = r.map { json.decodeFromString<ReviewState>(it.payload) }, logs = l.map { json.decodeFromString<ReviewLog>(it.payload) })
     }
+    val library = combine(quizLibrary, ContentStorage.observe(db)) { base, extra -> base.copy(study = extra) }
     suspend fun save(subject: Subject) { require(validId(subject.id) && subject.name.isNotBlank() && subject.name.length <= 300); dao.put(SubjectRow(subject.id, subject.name.trim(), subject.archived)) }
     suspend fun save(chapter: Chapter) { require(validId(chapter.id) && chapter.name.isNotBlank() && chapter.name.length <= 300); dao.put(ChapterRow(chapter.id, chapter.subjectId, chapter.name.trim())) }
     suspend fun save(quiz: Quiz) = db.withTransaction {
@@ -35,10 +36,12 @@ import javax.inject.Singleton
         before?.questions?.filter { old -> quiz.questions.none { it.id == old.id } }?.forEach { dao.deleteReview(it.id) }
     }
     suspend fun deleteSubject(id: String) = db.withTransaction {
+        ContentStorage.cleanupSubject(db, id)
         dao.allQuizzes().map { json.decodeFromString<Quiz>(it.payload) }.filter { it.subjectId == id }.flatMap { it.questions }.forEach { dao.deleteReview(it.id) }
         dao.deleteSubject(id)
     }
     suspend fun deleteChapter(id: String) = db.withTransaction {
+        ContentStorage.detachChapter(db, id)
         dao.allQuizzes().map { json.decodeFromString<Quiz>(it.payload) }.filter { it.chapterId == id }.forEach { q -> dao.put(QuizRow(q.id, q.subjectId, json.encodeToString(q.copy(chapterId = null)))) }
         dao.deleteChapter(id)
     }
@@ -86,7 +89,7 @@ import javax.inject.Singleton
         require(old.dueAt <= now) { "This question is not due yet" }
         require(dailyLimit in 1..500)
         val logs = dao.allLogs().map { json.decodeFromString<ReviewLog>(it.payload) }
-        require(RevisionPlanner.reviewedToday(logs, now, zone) < dailyLimit) { "Daily revision limit reached" }
+        require(RevisionPlanner.reviewedToday(logs, now, zone) + LearningPlanner.reviewedToday(db.contentDao().allLearningEvent().map { json.decodeFromString<LearningEvent>(it.payload) }, now, zone) < dailyLimit) { "Daily revision limit reached" }
         val next = RevisionScheduler.review(old, rating, now)
         dao.put(ReviewRow(questionId, json.encodeToString(next)))
         val log = ReviewLog(questionId = questionId, at = now, rating = rating, nextDueAt = next.dueAt)
@@ -97,14 +100,18 @@ import javax.inject.Singleton
         q.questions.forEach { question -> if (dao.review(question.id) == null) dao.put(ReviewRow(question.id, json.encodeToString(ReviewState(question.id, id, now)))) }
     }
     suspend fun snapshot(preferences: Preferences? = null): StudyPack = db.withTransaction { snapshotInternal(preferences) }
-    private suspend fun snapshotInternal(preferences: Preferences? = null) = StudyPack(
+    private suspend fun snapshotInternal(preferences: Preferences? = null): StudyPack {
+        val extra = ContentStorage.snapshot(db)
+        return StudyPack(
         subjects = dao.allSubjects().map { Subject(it.id, it.name, it.archived) },
         chapters = dao.allChapters().map { Chapter(it.id, it.subjectId, it.name) },
         quizzes = dao.allQuizzes().map { json.decodeFromString<Quiz>(it.payload) },
         attempts = dao.allAttempts().map { json.decodeFromString<Attempt>(it.payload) },
         reviews = dao.allReviews().map { json.decodeFromString<ReviewState>(it.payload) },
         reviewLogs = dao.allLogs().map { json.decodeFromString<ReviewLog>(it.payload) }, preferences = preferences,
+        decks = extra.decks, notes = extra.notes, qaBanks = extra.qaBanks, learningStates = extra.learningStates, learningEvents = extra.learningEvents, sessions = extra.sessions, plans = extra.plans,
     )
+    }
     suspend fun import(pack: StudyPack) = db.withTransaction {
         Portability.validate(pack)
         val old = snapshotInternal()
@@ -115,7 +122,10 @@ import javax.inject.Singleton
         }
         val combined = StudyPack(subjects = merged(old.subjects, pack.subjects) { it.id }, chapters = merged(old.chapters, pack.chapters) { it.id },
             quizzes = merged(old.quizzes, pack.quizzes) { it.id }, attempts = merged(old.attempts, pack.attempts) { it.id },
-            reviews = merged(old.reviews, pack.reviews) { it.questionId }, reviewLogs = merged(old.reviewLogs, pack.reviewLogs) { it.id })
+            reviews = merged(old.reviews, pack.reviews) { it.questionId }, reviewLogs = merged(old.reviewLogs, pack.reviewLogs) { it.id },
+            decks = merged(old.decks, pack.decks) { it.id }, notes = merged(old.notes, pack.notes) { it.id }, qaBanks = merged(old.qaBanks, pack.qaBanks) { it.id },
+            learningStates = merged(old.learningStates, pack.learningStates) { it.itemId }, learningEvents = merged(old.learningEvents, pack.learningEvents) { it.id },
+            sessions = merged(old.sessions, pack.sessions) { it.id }, plans = merged(old.plans, pack.plans) { it.date })
         Portability.validate(combined)
         pack.subjects.forEach { dao.put(SubjectRow(it.id, it.name, it.archived)) }
         pack.chapters.forEach { dao.put(ChapterRow(it.id, it.subjectId, it.name)) }
@@ -123,5 +133,6 @@ import javax.inject.Singleton
         pack.attempts.forEach { dao.put(AttemptRow(it.id, json.encodeToString(it))) }
         pack.reviews.forEach { dao.put(ReviewRow(it.questionId, json.encodeToString(it))) }
         pack.reviewLogs.forEach { dao.put(ReviewLogRow(it.id, json.encodeToString(it))) }
+        ContentStorage.write(db, pack)
     }
 }

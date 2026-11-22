@@ -83,16 +83,22 @@ fun validId(value: String): Boolean = idPattern.matches(value)
     val reminderHour: Int = 19, val reminderMinute: Int = 0,
     val quietStart: Int = 22, val quietEnd: Int = 7, val dailyReviewLimit: Int = 30,
     val defaults: QuizConfig = QuizConfig(),
+    val quizRevision: Boolean = true, val flashcardRevision: Boolean = true, val noteRevision: Boolean = true, val qaRevision: Boolean = true, val sheetRevision: Boolean = true,
+    val reflections: Boolean = true, val focusMinutes: Int = 25, val breakMinutes: Int = 5, val dailyFocusMinutes: Int = 60,
+    val shuffleCards: Boolean = false, val planningReminders: Boolean = true,
 ) {
     fun validate() {
         require(reminderHour in 0..23 && reminderMinute in 0..59 && quietStart in 0..23 && quietEnd in 0..23)
-        require(dailyReviewLimit in 1..500); defaults.validate()
+        require(dailyReviewLimit in 1..500 && focusMinutes in 1..480 && breakMinutes in 1..120 && dailyFocusMinutes in 1..1440); defaults.validate()
     }
 }
 @Serializable data class StudyPack(
-    val format: String = "studyapp", val version: Int = 1,
+    val format: String = "studyapp", val version: Int = 2,
     val subjects: List<Subject> = emptyList(), val chapters: List<Chapter> = emptyList(),
     val quizzes: List<Quiz> = emptyList(), val attempts: List<Attempt> = emptyList(),
     val reviews: List<ReviewState> = emptyList(), val reviewLogs: List<ReviewLog> = emptyList(),
     val preferences: Preferences? = null,
+    val decks: List<Deck> = emptyList(), val notes: List<Note> = emptyList(), val qaBanks: List<QaBank> = emptyList(),
+    val learningStates: List<LearningState> = emptyList(), val learningEvents: List<LearningEvent> = emptyList(),
+    val sessions: List<StudySession> = emptyList(), val plans: List<DailyPlan> = emptyList(),
 )

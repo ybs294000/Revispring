@@ -51,8 +51,28 @@ import org.junit.runner.RunWith
     @Test fun settingsRoundTripPreservesAllFields() = runBlocking {
         val value = Preferences(theme = ThemeMode.DARK, reminders = false, revisionEnabled = false, dueOnlyReminder = false,
             reminderHour = 11, reminderMinute = 37, quietStart = 20, quietEnd = 8, dailyReviewLimit = 17,
+            quizRevision = false, flashcardRevision = false, noteRevision = false, qaRevision = false, sheetRevision = false,
+            reflections = false, focusMinutes = 42, breakMinutes = 11, dailyFocusMinutes = 123, shuffleCards = true, planningReminders = false,
             defaults = QuizConfig(marking = Marking(4000, -1000, 500), partialCredit = true, hints = false, totalSeconds = 120, questionSeconds = 20, shuffleOptions = true, shuffleQuestions = true, immediateFeedback = true))
         deps.settings().update { value }
         assertEquals(value, deps.settings().preferences.first())
+    }
+    @Test fun unfinishedPlanCanNotifyWithRevisionDisabledAndRespectsItsToggle() = runBlocking {
+        if (Build.VERSION.SDK_INT >= 33) InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        val testDeps = EntryPointAccessors.fromApplication(context, TestDependencies::class.java)
+        testDeps.database().clearAllTables()
+        val today = java.time.LocalDate.now().toString()
+        testDeps.content().save(DailyPlan(today, listOf(PlanTask(title = "Read cells"))))
+        deps.settings().update { Preferences(reminders = true, revisionEnabled = false, dueOnlyReminder = true, planningReminders = true, quietStart = 0, quietEnd = 0) }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.cancelAll()
+        TestListenableWorkerBuilder<ReminderWorker>(context).build().doWork()
+        withTimeout(5000) { while (manager.activeNotifications.none { it.id == 1 }) delay(50) }
+        assertEquals("1 planned tasks are waiting.", manager.activeNotifications.single { it.id == 1 }.notification.extras.getString(android.app.Notification.EXTRA_TEXT))
+        manager.cancelAll()
+        withTimeout(5000) { while (manager.activeNotifications.isNotEmpty()) delay(50) }
+        deps.settings().update { it.copy(planningReminders = false) }
+        TestListenableWorkerBuilder<ReminderWorker>(context).build().doWork()
+        assertTrue(manager.activeNotifications.isEmpty())
     }
 }

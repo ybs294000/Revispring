@@ -8,6 +8,10 @@ Native environment/toolchain, Gradle Wrapper and pinned stable dependencies; JVM
 
 Review the installable candidate on the user's phone. Fix reported behavior/visual issues, extend current-API/OEM/accessibility coverage, finalize application identity and branding, configure user-owned upload signing and prepare Play Console materials/testing. See RELEASE_CHECKLIST.md. Four days remains a delivery target, not a promise of Google review timing.
 
+## Authorized second phase
+
+Flashcards, notes, Q&A, revision sheets, study-session tracking, reflections and next-day planning are implemented and verified in the 1.1 candidate. See PHASE_TWO.md for final status.
+
 ## Later releases, only when requested
 
-Flashcards, notes, Q&A, revision sheets, study-session tracking, reflections and next-day planning. No backend, auth, advertising, analytics or paid service is introduced by this roadmap.
+AI, sync, voice recall, gamification, advanced rendering and migration from other applications. No backend, auth, advertising, analytics or paid service is introduced by this roadmap.

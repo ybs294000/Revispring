@@ -1,5 +1,7 @@
 # StudyApp 1.0 candidate delivery
 
+This is the original 1.0 delivery record. See [second-phase delivery](PHASE_TWO_DELIVERY.md) for the verified 1.1 study workspace.
+
 Native Kotlin/Compose app; StudyDesk was inspected as a separate read-only reference. The current scope includes subjects/chapters, comprehensive objective quizzes, persistent attempts/review/retries, revision scheduling, reminders, settings and portable data. Flashcards, notes and Q&A remain deferred.
 
 ## Artifacts

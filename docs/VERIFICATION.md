@@ -1,6 +1,21 @@
 # Verification ledger
 
-## Final verified candidate — 2026-11-21
+## Second-phase 1.1 candidate — 2026-11-22
+
+- **47 engine tests** passed; **40 Android tests per emulator** on API26/Android 8, API35/Android 15 and API37/Android 17. Zero failures, errors or skips; independently verified JUnit XML counts.
+- API37 image uses 16 KiB pages (`getconf PAGE_SIZE` = 16384).
+- New engine coverage: keyword normalization including Indic combining marks, card CSV quoting/Unicode, shared revision quota, per-kind switches, Markdown blocks/sheet truncation, elapsed intervals/deadlines, pause gaps, overlapping imported focus periods, midnight/DST totals and bounded plan suggestions.
+- Room schema1→2 migration preserves original subject/chapter/quiz/attempt payload bytes and reopens under schema2. Repository tests cover atomic/idempotent ratings, source deletion/edit snapshots, shared quotas, schedule preservation on rename, empty note drafts, v2 restore/conflict rollback, concurrent plan changes and reflection-plus-task rollback/idempotency.
+- Android ContentResolver tests use a debug-only FileProvider for full JSON export/restore, UTF-8 Markdown import/export and multiline CSV card import/export. Release manifest was inspected: this provider is absent. The external system picker and cloud storage provider matrix still need phone acceptance.
+- Compose flows cover flashcard authoring/reveal/activity recreation/rating, Markdown note reading and generated sheet, Q&A authoring/keyword recall/historical answer preservation, focus pause/recreation/reflection/next-day completion, and per-content scheduling switches. Original quiz authoring/completion/retry tests still pass.
+- Notification tests cover actual posting/suppression and an unfinished plan with revision disabled; the plan-reminder switch suppresses it. Expanded DataStore round-trip includes every new preference.
+- Debug, minified release APK and unsigned AAB builds passed. Debug lint: **0 errors, 1 expected UnusedAttribute warning** for predictive back below API33. Release vital lint passed. App-only JVM task has no tests; engine and Android suites provide coverage.
+- Actual installation upgrade on API26 from versionCode1/1.0.0 to versionCode2/1.1.0 passed without clearing data. Existing subject and saved 3/3 quiz result remained accessible. Before/after UI hierarchies are retained in ignored artifacts.
+- Minified release physical-coordinate smoke passed on API26 and API37: quiz answer restoration/3-of-3 score, flashcard authoring/reveal/rating/future due after force-stop, and focus pause/process-death/resume/finish. API37 used dark mode and 130% text. API26 reran successfully after correcting the smoke script to settle/dismiss a moving dialog IME before tapping Start; no app change was needed. See PHASE_TWO_DELIVERY.md.
+
+Significant logs: `phase2-final-validation.log`, `phase2-release-workspace-smoke.log`, `phase2-release-api26-smoke-rerun.log` (ignored). File reports remain under the standard Gradle outputs. No screenshot matching tests were introduced.
+
+## Original 1.0 candidate — 2026-11-21
 
 - Engine: **27 JVM tests passed**, 0 failed/errors/skipped.
 - API26 Android 8.0 emulator: **16 instrumented tests passed**, 0 failed/errors/skipped.
@@ -21,7 +36,7 @@ Grading: exact/partial multiple-choice, single choice, true/false, skipped answe
 
 ## Practical verification limits
 
-No physical OEM phone, API37 runtime, manual TalkBack session, multi-day battery-delayed reminder delivery or Play pre-launch report has been tested yet. File-format parsing and database import/export are tested; the system document-picker/provider matrix still needs user/device acceptance. There is no store publication or production signing claim.
+For the original candidate, API37 runtime and real document-provider I/O were pending. The second-phase results below extend that coverage. Physical OEM devices, manual TalkBack, multi-day battery-delayed delivery, system picker/provider variations and Play pre-launch reports still require acceptance. No production signing or publication is claimed.
 
 ## Development history
 

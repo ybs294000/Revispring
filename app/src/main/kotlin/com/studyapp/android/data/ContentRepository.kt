@@ -1,0 +1,104 @@
+package com.studyapp.android.data
+
+import androidx.room.withTransaction
+import com.studyapp.engine.*
+import kotlinx.serialization.encodeToString
+import java.time.ZoneId
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton class ContentRepository @Inject constructor(private val db: StudyDatabase, private val repository: StudyRepository) {
+    private val dao get() = db.contentDao()
+    private val json get() = Portability.json
+    private fun <T> replace(items: List<T>, value: T, id: (T) -> String): List<T> = items.filter { id(it) != id(value) } + value
+    private suspend fun prepare(old: StudyPack, next: StudyPack, sourceId: String, now: Long): List<LearningState> {
+        val previous = LearningCatalog.items(old.decks, old.notes, old.qaBanks).filter { it.sourceId == sourceId }.associateBy { it.itemId }
+        val nextItems = LearningCatalog.items(next.decks, next.notes, next.qaBanks).filter { it.sourceId == sourceId }
+        val states = nextItems.map { item ->
+            val state = old.learningStates.find { it.itemId == item.itemId }
+            val before = previous[item.itemId]
+            val unchanged = before != null && before.kind == item.kind && before.answer == item.answer && before.hint == item.hint && before.keywords == item.keywords && (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET) || before.prompt == item.prompt)
+            if (state != null && unchanged) state else LearningState(item.itemId, sourceId, item.kind, now)
+        }
+        Portability.validate(next.copy(learningStates = old.learningStates.filter { it.sourceId != sourceId } + states))
+        return states
+    }
+    private suspend fun writeStates(source: String, states: List<LearningState>) { dao.deleteSchedules(source); states.forEach { dao.put(LearningStateRow(it.itemId, it.sourceId, json.encodeToString(it))) } }
+    suspend fun save(deck: Deck, now: Long = System.currentTimeMillis()) = db.withTransaction {
+        deck.validate(); val old = repository.snapshot(); val next = old.copy(decks = replace(old.decks, deck) { it.id })
+        val states = prepare(old, next, deck.id, now)
+        dao.put(DeckRow(deck.id, deck.subjectId, json.encodeToString(deck))); writeStates(deck.id, states)
+    }
+    suspend fun save(note: Note, now: Long = System.currentTimeMillis()) = db.withTransaction {
+        val updated = note.copy(updatedAt = now); updated.validate(); val old = repository.snapshot()
+        val states = prepare(old, old.copy(notes = replace(old.notes, updated) { it.id }), note.id, now)
+        dao.put(NoteRow(updated.id, updated.subjectId, json.encodeToString(updated))); writeStates(note.id, states)
+    }
+    suspend fun save(bank: QaBank, now: Long = System.currentTimeMillis()) = db.withTransaction {
+        bank.validate(); val old = repository.snapshot()
+        val states = prepare(old, old.copy(qaBanks = replace(old.qaBanks, bank) { it.id }), bank.id, now)
+        dao.put(QaBankRow(bank.id, bank.subjectId, json.encodeToString(bank))); writeStates(bank.id, states)
+    }
+    suspend fun delete(kind: LearningKind, id: String) = db.withTransaction {
+        when (kind) { LearningKind.FLASHCARD -> dao.deleteDeck(id); LearningKind.QA -> dao.deleteQaBank(id); LearningKind.NOTE, LearningKind.SHEET -> dao.deleteNote(id) }
+        dao.deleteSchedules(id)
+    }
+    suspend fun scheduleSource(sourceId: String, now: Long = System.currentTimeMillis()) = db.withTransaction {
+        val pack = repository.snapshot()
+        val items = LearningCatalog.items(pack.decks, pack.notes, pack.qaBanks).filter { it.sourceId == sourceId }
+        require(items.isNotEmpty()) { "Add some content first" }
+        items.forEach { item -> if (dao.getLearningState(item.itemId) == null) dao.put(LearningStateRow(item.itemId, item.sourceId, json.encodeToString(LearningState(item.itemId, item.sourceId, item.kind, now)))) }
+    }
+    suspend fun rate(itemId: String, rating: Rating, response: String, scheduled: Boolean, expectedDue: Long?, actionId: String, preferences: Preferences, now: Long, zone: ZoneId = ZoneId.systemDefault()): LearningEvent = db.withTransaction {
+        require(validId(actionId))
+        dao.getLearningEvent(actionId)?.let { row -> return@withTransaction json.decodeFromString<LearningEvent>(row.payload).also { require(it.snapshot.itemId == itemId) } }
+        val pack = repository.snapshot()
+        val item = LearningCatalog.items(pack.decks, pack.notes, pack.qaBanks).find { it.itemId == itemId } ?: error("This study item no longer exists")
+        val subject = pack.subjects.find { it.id == item.subjectId } ?: error("Subject no longer exists")
+        var next: LearningState? = null
+        if (scheduled) {
+            require(!subject.archived && LearningPlanner.enabled(item.kind, preferences)) { "Revision is paused for this content" }
+            val state = dao.getLearningState(itemId)?.let { json.decodeFromString<LearningState>(it.payload) } ?: error("Add this content to revision first")
+            require(expectedDue == state.dueAt && state.dueAt <= now) { "This review was already saved or is not due yet" }
+            val count = LearningPlanner.reviewedToday(pack.learningEvents, now, zone) + RevisionPlanner.reviewedToday(pack.reviewLogs, now, zone)
+            require(count < preferences.dailyReviewLimit) { "Daily revision limit reached" }
+            next = LearningScheduler.rate(state, rating, now)
+        }
+        val event = LearningEvent(actionId, item, response, rating, now, next?.dueAt, scheduled)
+        event.validate()
+        next?.let { dao.put(LearningStateRow(it.itemId, it.sourceId, json.encodeToString(it))) }
+        dao.put(LearningEventRow(event.id, json.encodeToString(event))); event
+    }
+    suspend fun startSession(subjectId: String?, goal: String, minutes: Int, kind: SessionKind, now: Long): StudySession = db.withTransaction {
+        dao.allStudySession().map { json.decodeFromString<StudySession>(it.payload) }.forEach { old ->
+            val next = SessionEngine.tick(old, now); if (next != old) dao.put(StudySessionRow(next.id, json.encodeToString(next)))
+        }
+        require(dao.allStudySession().none { json.decodeFromString<StudySession>(it.payload).finishedAt == null }) { "Finish or resume your existing timer first" }
+        val subject = subjectId?.let { id -> db.dao().allSubjects().find { it.id == id && !it.archived } ?: error("Choose an active subject") }
+        val session = StudySession(subjectId = subject?.id, subjectName = subject?.name ?: "General study", goal = goal.trim(), kind = kind, targetMinutes = minutes, startedAt = now)
+        session.validate(); dao.put(StudySessionRow(session.id, json.encodeToString(session))); session
+    }
+    suspend fun changeSession(id: String, now: Long, action: (StudySession) -> StudySession): StudySession = db.withTransaction {
+        val old = dao.getStudySession(id)?.let { json.decodeFromString<StudySession>(it.payload) } ?: error("Session no longer exists")
+        val next = action(SessionEngine.tick(old, now)); require(next.id == old.id); next.validate()
+        if (next != old) dao.put(StudySessionRow(id, json.encodeToString(next))); next
+    }
+    suspend fun reflect(id: String, reflection: Reflection, now: Long) = changeSession(id, now) {
+        require(it.finishedAt != null) { "Finish the timer first" }; reflection.validate(); it.copy(reflection = reflection)
+    }
+    suspend fun reflectAndPlan(id: String, reflection: Reflection, date: String, minutes: Int, now: Long) = db.withTransaction {
+        require(reflection.nextStep.isNotBlank() && reflection.nextStep.length <= 500) { "Use a next step of 1–500 characters for a plan task" }
+        val session = reflect(id, reflection, now)
+        val taskId = java.util.UUID.nameUUIDFromBytes(("next-step:" + session.id).toByteArray(Charsets.UTF_8)).toString()
+        updatePlan(date) { plan ->
+            val old = plan.tasks.find { it.id == taskId }
+            val task = PlanTask(taskId, reflection.nextStep.trim(), session.subjectId, session.subjectName, minutes, old?.done ?: false)
+            plan.copy(tasks = plan.tasks.filter { it.id != taskId } + task)
+        }
+    }
+    suspend fun save(plan: DailyPlan) = db.withTransaction { plan.validate(); dao.put(DailyPlanRow(plan.date, json.encodeToString(plan))) }
+    suspend fun updatePlan(date: String, transform: (DailyPlan) -> DailyPlan) = db.withTransaction {
+        val old = dao.getDailyPlan(date)?.let { json.decodeFromString<DailyPlan>(it.payload) } ?: DailyPlan(date)
+        val next = transform(old); require(next.date == date); next.validate(); dao.put(DailyPlanRow(date, json.encodeToString(next)))
+    }
+}

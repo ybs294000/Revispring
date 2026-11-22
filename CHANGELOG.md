@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — release candidate, 2026-11-22
+
+- Add flashcards, Markdown notes, Q&A recall and editable local revision sheets.
+- Share revision quotas across quizzes and other study content, with independent switches and snapshot history.
+- Add durable focus/break/stopwatch sessions, reflections, daily plans and plan-aware reminders.
+- Add v2 full backups, CSV cards and Markdown notes; preserve v1 backup compatibility.
+- Migrate Room schema 1 to 2 without dropping existing quiz data.
+- Expand engine, migration, transaction, file-provider and end-to-end UI verification.
+
 ## 1.0.0 — release candidate, 2026-11-21
 
 - Native Kotlin/Compose Material 3 Android app with light, dark and system themes.

@@ -15,7 +15,7 @@ import dagger.hilt.android.AndroidEntryPoint
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val initial = if (intent.getBooleanExtra("open_revision", false)) "revision" else "library"
+        val initial = if (intent.getBooleanExtra("open_today", false)) "today" else if (intent.getBooleanExtra("open_revision", false)) "revision" else "library"
         setContent { StudyApp(vm, initial) }
     }
 }

@@ -87,7 +87,7 @@ class EngineTest {
     @Test fun backupRoundTripAndUnsupportedVersions() {
         val p = StudyPack(subjects = listOf(Subject("subject", "Math")), quizzes = listOf(quiz()), attempts = listOf(QuizEngine.start(quiz(), now = 0)))
         assertEquals(p, Portability.decode(Portability.encode(p)))
-        rejects { Portability.validate(p.copy(version = 2)) }
+        rejects { Portability.validate(p.copy(version = 3)) }
         rejects { Portability.validate(p.copy(subjects = emptyList())) }
         rejects { Portability.validate(p.copy(quizzes = listOf(quiz(), quiz()))) }
         rejects { Portability.validate(p.copy(attempts = listOf(p.attempts.first().copy(index = 9)))) }

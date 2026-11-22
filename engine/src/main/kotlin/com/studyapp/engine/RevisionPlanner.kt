@@ -16,6 +16,6 @@ object RevisionPlanner {
         val candidates = reviews.filter { r -> activeQuizzes[r.quizId]?.questions?.any { it.id == r.questionId } == true }
         val count = reviewedToday(logs, now, zone)
         val remaining = (p.dailyReviewLimit - count).coerceAtLeast(0)
-        return RevisionPlan(if (p.revisionEnabled) candidates.filter { it.dueAt <= now }.sortedBy { it.dueAt } else emptyList(), count, remaining, candidates.filter { it.dueAt > now }.minOfOrNull { it.dueAt })
+        return RevisionPlan(if (p.revisionEnabled && p.quizRevision) candidates.filter { it.dueAt <= now }.sortedBy { it.dueAt } else emptyList(), count, remaining, candidates.filter { it.dueAt > now }.minOfOrNull { it.dueAt })
     }
 }

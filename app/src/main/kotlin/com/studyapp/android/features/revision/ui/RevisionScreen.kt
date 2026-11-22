@@ -22,17 +22,22 @@ import java.time.ZoneId
     val activeSubjects = state.library.subjects.filter { !it.archived }.map { it.id }.toSet()
     val quizzes = state.library.quizzes.filter { it.subjectId in activeSubjects }.associateBy { it.id }
     val plan = RevisionPlanner.plan(state.library.subjects, state.library.quizzes, state.library.reviews, state.library.logs, state.preferences, now, ZoneId.systemDefault())
-    val reviewed = plan.reviewedToday
-    val remaining = plan.remaining
+    val learning = LearningPlanner.queue(state.library.subjects, state.library.study.items, state.library.study.learningStates, state.library.study.learningEvents, state.library.logs, state.preferences, now, ZoneId.systemDefault())
+    val reviewed = learning.reviewedToday
+    val remaining = learning.remaining
     val queue = plan.due
     val review = queue.firstOrNull()
+    val contentReview = learning.due.firstOrNull()
+    val contentItem = contentReview?.let { r -> state.library.study.items.find { it.itemId == r.itemId } }
+    val preferContent = contentReview != null && (review == null || contentReview.dueAt <= review.dueAt)
     val question = review?.let { r -> quizzes[r.quizId]?.questions?.find { it.id == r.questionId } }
     var revealed by rememberSaveable(review?.questionId, review?.dueAt) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PageTitle("A little revision", "$reviewed reviewed today · ${queue.size} due")
+        PageTitle("A little revision", "$reviewed reviewed today · ${queue.size + learning.due.size} due")
         when {
             !state.preferences.revisionEnabled -> EmptyState("Revision is paused", "Enable revision in Settings to use the due queue.")
             remaining == 0 -> EmptyState("Daily review goal complete", "Your next session will be ready tomorrow. You can change the daily limit in Settings.")
+            preferContent && contentItem != null -> LearningCard(contentItem, contentReview, true, vm) {}
             review == null || question == null -> {
                 EmptyState("You're up to date", "Complete a quiz or add its questions to the revision queue.")
                 plan.nextDue?.let { Text("Next review: ${date(it)}") }

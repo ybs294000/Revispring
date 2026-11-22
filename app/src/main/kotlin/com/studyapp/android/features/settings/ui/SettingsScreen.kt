@@ -19,10 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.studyapp.engine.*
+import com.studyapp.android.BuildConfig
 
 @Composable fun SettingsScreen(state: AppState, vm: AppViewModel) {
     val p = state.preferences
     val context = LocalContext.current
+    var studyDefaults by remember { mutableStateOf(false) }
     var defaults by remember { mutableStateOf(false) }
     var schedule by remember { mutableStateOf(false) }
     var limit by remember { mutableStateOf(false) }
@@ -39,7 +41,17 @@ import com.studyapp.engine.*
         Text("Study", style = MaterialTheme.typography.titleLarge)
         OutlinedButton({ defaults = true }, Modifier.fillMaxWidth()) { Text("Default quiz configuration") }
         Text("New quizzes inherit these defaults. Existing quizzes keep their own settings.", style = MaterialTheme.typography.bodySmall)
-        SwitchRow("Spaced revision", p.revisionEnabled, "Quiz completion updates revision schedules when enabled.") { checked -> vm.preferences { it.copy(revisionEnabled = checked, dueOnlyReminder = if (!checked) false else it.dueOnlyReminder) } }
+        SwitchRow("Spaced revision", p.revisionEnabled, "Enable due reviews for the content types below. Free practice remains available when paused.") { checked -> vm.preferences { it.copy(revisionEnabled = checked, dueOnlyReminder = if (!checked) false else it.dueOnlyReminder) } }
+        if (p.revisionEnabled) {
+            SwitchRow("Quiz revision", p.quizRevision) { checked -> vm.preferences { it.copy(quizRevision = checked) } }
+            SwitchRow("Flashcard revision", p.flashcardRevision) { checked -> vm.preferences { it.copy(flashcardRevision = checked) } }
+            SwitchRow("Note revision", p.noteRevision) { checked -> vm.preferences { it.copy(noteRevision = checked) } }
+            SwitchRow("Q&A revision", p.qaRevision) { checked -> vm.preferences { it.copy(qaRevision = checked) } }
+            SwitchRow("Revision-sheet reviews", p.sheetRevision) { checked -> vm.preferences { it.copy(sheetRevision = checked) } }
+        }
+        SwitchRow("Shuffle free-practice items", p.shuffleCards, "Applies when starting flashcard or Q&A practice.") { checked -> vm.preferences { it.copy(shuffleCards = checked) } }
+        SwitchRow("Prompt for session reflections", p.reflections, "Existing reflections remain available.") { checked -> vm.preferences { it.copy(reflections = checked) } }
+        OutlinedButton({ studyDefaults = true }, Modifier.fillMaxWidth()) { Text("Focus, break & daily goal") }
         OutlinedButton({ limit = true }, Modifier.fillMaxWidth()) { Text("Daily revision limit · ${p.dailyReviewLimit}") }
         HorizontalDivider()
         Text("Reminders", style = MaterialTheme.typography.titleLarge)
@@ -48,21 +60,23 @@ import com.studyapp.engine.*
             if (enabled && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (p.reminders) {
-            SwitchRow("Only remind when revision is due", p.dueOnlyReminder, "Requires spaced revision to be enabled.") { enabled -> vm.preferences { it.copy(dueOnlyReminder = enabled, revisionEnabled = if (enabled) true else it.revisionEnabled) } }
+            SwitchRow("Only remind about due work", p.dueOnlyReminder, "Skip reminders without due reviews or unfinished planned tasks.") { enabled -> vm.preferences { it.copy(dueOnlyReminder = enabled) } }
+            SwitchRow("Include today's planned tasks", p.planningReminders, "Remind about unfinished tasks as well as due reviews.") { checked -> vm.preferences { it.copy(planningReminders = checked) } }
             OutlinedButton({ schedule = true }, Modifier.fillMaxWidth()) { Text("Time · %02d:%02d".format(p.reminderHour, p.reminderMinute)) }
             Text("Quiet hours: %02d:00–%02d:00".format(p.quietStart, p.quietEnd) + if (p.quietStart == p.quietEnd) " (off)" else "", style = MaterialTheme.typography.bodyMedium)
             TextButton({ context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Android notification settings") }
         }
         HorizontalDivider()
         Text("Your data", style = MaterialTheme.typography.titleLarge)
-        Text("Export a backup before changing devices or uninstalling. Backups contain subjects, quizzes, historical attempts, revision records and preferences.")
+        Text("Export a backup before changing devices or uninstalling. Backups contain all study content, attempts, reviews, sessions, reflections, plans and preferences.")
         OutlinedButton({ export.launch("studyapp-backup.json") }, Modifier.fillMaxWidth()) { Text("Export JSON backup") }
         OutlinedButton({ import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.fillMaxWidth()) { Text("Import JSON backup / study pack") }
         Text("Imports merge identical IDs and reject conflicting IDs. Nothing is silently overwritten. No cloud backup or sync.", style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()
-        Text("StudyApp 1.0.0", style = MaterialTheme.typography.titleMedium)
-        Text("Offline by design. No account, ads or tracking. Flashcards, notes and Q&A are planned for later releases.", style = MaterialTheme.typography.bodyMedium)
+        Text("StudyApp ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+        Text("Offline by design. No account, ads or tracking. Notes and study history stay on this device unless you export them.", style = MaterialTheme.typography.bodyMedium)
     }
+    if (studyDefaults) StudyDefaultsDialog(p, { studyDefaults = false }) { value -> vm.preferences { it.copy(focusMinutes = value.focusMinutes, breakMinutes = value.breakMinutes, dailyFocusMinutes = value.dailyFocusMinutes) } }
     if (defaults) ConfigEditor(p.defaults, "New quiz defaults", { defaults = false }) { config -> vm.preferences { it.copy(defaults = config) } }
     if (limit) NameDialog("Daily revision limit (1–500)", p.dailyReviewLimit.toString(), { limit = false }) { text ->
         val n = text.toIntOrNull()
@@ -84,4 +98,15 @@ import com.studyapp.engine.*
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }, confirmButton = { TextButton({ runCatching { p.copy(reminderHour = hour.toInt(), reminderMinute = minute.toInt(), quietStart = start.toInt(), quietEnd = end.toInt()).also { it.validate() } }.onSuccess { save(it); dismiss() }.onFailure { error = "Check the hours and minutes." } }) { Text("Save") } }, dismissButton = { TextButton(dismiss) { Text("Cancel") } })
+}
+
+@Composable private fun StudyDefaultsDialog(p: Preferences, dismiss: () -> Unit, save: (Preferences) -> Unit) {
+    var focus by rememberSaveable { mutableStateOf(p.focusMinutes.toString()) }; var rest by rememberSaveable { mutableStateOf(p.breakMinutes.toString()) }; var daily by rememberSaveable { mutableStateOf(p.dailyFocusMinutes.toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Study defaults") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumberField("Focus minutes (1–480)", focus, { focus = it }); NumberField("Break minutes (1–120)", rest, { rest = it }); NumberField("Daily focus goal (1–1440)", daily, { daily = it })
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    }, confirmButton = { TextButton({ runCatching { p.copy(focusMinutes = focus.toInt(), breakMinutes = rest.toInt(), dailyFocusMinutes = daily.toInt()).also { it.validate() } }.onSuccess { save(it); dismiss() }.onFailure { error = "Check the minute ranges." } }) { Text("Save") } }, dismissButton = { TextButton(dismiss) { Text("Cancel") } })
 }
