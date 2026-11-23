@@ -1,5 +1,11 @@
 # Verification ledger
 
+## Phase four foundation in progress — 2026-11-23
+
+The first pure-JVM Pro policies are implemented: named exam-preset validation/stale-edit protection; purchased/pending/offline-query entitlement decisions; and retention planning that protects a newly verified backup even after clock rollback. Ten new tests cover bounds, duplicates, stale editors, immutable attempt configuration, pending/unverified purchases, revocation after a successful query, beta isolation and randomized retention partition invariants.
+
+`:engine:test` freshly executed **72 tests**, zero failures/errors/skips (`phase4-engine-foundation.log`); XML totals were checked separately. These policies are not yet integrated into the app UI, provider/worker adapters or Play Billing. No new APK or new Android test run is claimed for this foundation step. The installable 1.2 candidate and its 62-test engine evidence below remain the existing packaged release baseline.
+
 ## Revispring 1.2 release candidate — 2026-11-23
 
 - **62 JVM engine tests** and **69 Android tests per emulator on API26 and API37** passed, with zero failures/errors/skips: 138 Android executions. `scripts/verify_test_results.py --expected-devices 2 --min-device-tests 69 --min-engine-tests 62` independently confirmed executed reports.

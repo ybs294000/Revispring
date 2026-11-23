@@ -4,7 +4,7 @@ The user approved the staged release plan on 2026-11-23: an unlocked private bet
 
 ## Name
 
-Shorter recommendation: Revuni. Preliminary web/indexed-Play searches did not identify a matching study app. Unrelated uses of the word exist, so this is not a claim of worldwide uniqueness, available trademark rights or completed store clearance. The installed candidate remains Revispring until the final decision is applied and retested.
+Earlier shorter recommendation: Revuni. Preliminary web/indexed-Play searches did not identify a matching study app. Unrelated uses of the word exist, so this is not a claim of worldwide uniqueness, available trademark rights or completed store clearance. The installed candidate remains Revispring until the final decision is applied and retested.
 
 Reviso is unsuitable: a closely related revision/MCQ app already uses it on Google Play: https://play.google.com/store/apps/details?id=com.reviso.revision .
 
@@ -20,7 +20,7 @@ BYOK AI is a later optional Pro workflow: each user supplies their supported pro
 
 Keep private beta fully unlocked. Implement useful Pro conveniences (reusable exam presets, bulk collection management and automatic backups to a user-chosen folder), plus tested purchase/restore/pending/cancellation handling for a future public build. Existing core quiz controls, correctness, accessibility, manual backup/restore and access to saved content remain free. Live purchases require the owner's Play account/product configuration and license testing; a beta build must never charge users. No backend, paid hosting, ads or owner-funded AI is introduced.
 
-See PHASE_FOUR.md for the concrete engineering scope. The current app name and binary do not change merely because this plan is approved; rebranding to the selected shorter name Revuni is included in the next implementation.
+See PHASE_FOUR.md for the concrete engineering scope. The current app name and binary do not change merely because this plan is approved; after the subsequent naming comparison, retain the original Revispring branding.
 
 ## Current evidence rechecked
 
@@ -31,3 +31,12 @@ The working tree was clean at the start of this discussion, at implementation co
 APK: artifacts/Revispring-LATEST-test.apk. Previous release evidence: PHASE_THREE_DELIVERY.md. The account guide is PLAY_ACCOUNT_SETUP.md. No app implementation was changed during this discussion.
 
 Fee reference: https://support.google.com/googleplay/android-developer/answer/112622 . Applicable programmes and regions affect the fee; do not treat a flat fee illustration as guaranteed proceeds.
+
+## Final naming choice after further brainstorming
+
+Retain Revispring, the original choice. It conveys revision and a fresh start, fits the wider study workspace, and matches the existing book/bookmark identity. Revuni is shorter but less descriptive; Reviary suggests a study journal but is less obvious to spell; Revislet sounds too similar to Quizlet. Preliminary checks found no obvious matching study product for Revispring, but store/trademark clearance is still pending.
+
+Exclude Recalloom and Revora because related education/recall apps already use those names. Recavo is also an existing app name. References checked on 2026-11-23:
+- https://apps.apple.com/gb/app/recalloom/id6819160225
+- https://revora.support/
+- https://play.google.com/store/apps/details?id=com.richappz.recavo

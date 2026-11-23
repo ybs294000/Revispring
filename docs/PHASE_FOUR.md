@@ -1,6 +1,6 @@
 # Phase four: unlocked beta and public Pro preparation
 
-Approved 2026-11-23. Baseline is the Revispring 1.2 candidate; the selected shorter name for the next candidate is Revuni. The native Kotlin app and old StudyApp interchange identifiers remain distinct from the historical Flutter StudyDesk reference.
+Approved 2026-11-23. Baseline is the Revispring 1.2 candidate; the retained name is Revispring after the user requested another naming comparison. The native Kotlin app and old StudyApp interchange identifiers remain distinct from the historical Flutter StudyDesk reference.
 
 ## Deliverable
 
@@ -21,3 +21,9 @@ The owner creates and verifies the Play account and supplies final public app id
 ## Limits
 
 Do not bundle BYOK AI, image handling, Anki import, a backend, ads, analytics or hosting subscriptions into this phase. If the Pro/purchase path is not ready, ship the public core free and add the paid upgrade later. This fallback does not count unfinished paid features as completed or tested.
+
+## Progress
+
+- Pure engine foundation implemented and verified: exam-preset validation/stale edit handling, Pro access policy and managed verified-backup retention. The expanded JVM suite passes 72 tests.
+- App persistence/UI, bulk operations, automatic backup adapters and Play Billing implementation are still pending. These foundation types are not exposed as completed app features.
+- Further name comparison retained Revispring; no application rename or APK change is needed for that decision. Preliminary name research still does not establish trademark rights.
