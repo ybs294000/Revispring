@@ -62,7 +62,7 @@ LearningScheduler adapts the existing transparent interval algorithm; this is no
 
 ## ADR 012: Sessions, reflections and plans
 
-Persist closed focus intervals plus an optional running interval. Only one unfinished session is allowed. Timed sessions finish at their saved deadline; pause gaps and breaks never count as focus. Local-day totals split at midnight/DST and union imported overlapping intervals to avoid double counting. No foreground service or exact alarm is needed for elapsed-time reconstruction; timer completion does not promise a background alarm.
+Persist closed focus intervals plus an optional running interval. Only one unfinished session is allowed. Timed sessions finish at their saved deadline; pause gaps and breaks never count as focus. Local-day totals split at midnight/DST and union imported overlapping intervals to avoid double counting. No foreground service or exact alarm is needed for elapsed-time reconstruction. ADR015 adds separate background completion notifications; it does not change interval accounting.
 
 Reflection plus next-step task creation is one transaction with a deterministic task ID. Daily plans have bounded editable tasks and notes. Suggestions carry unfinished prior tasks and enabled due work under a minute budget; they require explicit application. Reminder delivery considers enabled due work and unfinished active-subject/general plan tasks, subject to permissions and quiet hours.
 
@@ -73,3 +73,31 @@ Render a bounded native Markdown subset. HTML remains plain text; there is no We
 StudyDesk commit 262af8b is a product reference. Its Flutter implementation, provider integrations and formats are not inherited. See STUDYDESK_REFERENCE.md for scope and compatibility differences.
 
 Additional features: `features/learning/ui`, `features/notes/ui`, `features/study/ui`, `features/planning/ui`; pure models/algorithms stay in `engine`.
+
+## ADR 014: Review consistency across edits
+
+Quiz saves validate a candidate full library against the same ID/reference rules as imports and learning content. Empty note drafts reserve their IDs. Unchanged question/option reorder/collection rename preserves progress; changed quiz content resets only its affected review state. Old attempts keep their grade snapshots but do not reschedule edited questions or overwrite newer manual progress.
+
+Review actions carry expected content/scheduling state and an action ID. Repository transactions reject stale screens, honor current preferences/archived subjects/shared quota, and make repeated action IDs idempotent. Completed attempt records cannot be mutated through the repository.
+
+## ADR 015: Durable timer alert claims
+
+Native AlarmManager alarms are the primary timer delivery path, using precise alarms when permitted and an inexact fallback otherwise. A unique WorkManager request per session/deadline provides recovery. The pure engine owns deadlines and eligibility. Room persists automatic completion and an at-most-once claim in existing session payloads. Android posting, channels, permission checks, bounded broadcast handling and notification intents stay in core adapters. No SQL schema change is required; JSON format v3 explicitly versions the new fields and imports versions 1/2.
+
+The alarm receiver and recovery worker share a handled-state claim that prevents duplicate/replayed alerts, with the documented crash-between-claim-and-post tradeoff. See TIMER_NOTIFICATIONS.md and its official Android scheduling reference.
+
+## ADR 016: Interruption and accessibility hardening
+
+Long operations maintain a counted busy state; cancellation propagates in user operations. Import previews clear stale candidates before parsing and only publish the latest request. UTF-8 BOM input is accepted without weakening malformed UTF-8 rejection. Save/discard confirmations survive recreation; toolbar Back dispatches through screen handlers so unsaved reflections are protected. History and rating chips wrap at large font sizes, following [Android accessibility guidance](https://developer.android.com/codelabs/jetpack-compose-accessibility). Regression tests cover 200% text and landscape draft restoration.
+
+## ADR 017: Launcher identity
+
+Use an original code-drawn open-book icon, separate adaptive layers for Android launcher masks and a monochrome layer on API33+. Keep branding outside content reading space. The original temporary StudyApp name is superseded by Revispring in ADR018; no mascot, external artwork or network feature is required. See BRANDING.md.
+
+## ADR 018: Appearance and optional capabilities
+
+Separate the serializable Sky/Forest palette from system/light/dark appearance. Missing palette fields in older preferences/backups default to Sky; both choices round-trip with the library. Preserve the technical application ID and versioned StudyApp interchange identity while adopting the Revispring display name, so test updates and old backups keep working.
+
+Root pages rely on bottom navigation without a repeated name toolbar. Nested pages retain compact Back/Save & exit navigation. The optional permissions page explains notifications, precise alarms and scoped document-picker access, queries Android capability again on resume and requests permission only on a user action. It does not gate ordinary study or silently enable reminder preferences.
+
+At font scales >=1.5, replace the five-item root bar with a labelled bottom navigation menu. Preserve all five destinations, full system text scaling and readable menu items instead of truncating labels or limiting font scaling. The 200% regression flow opens History through this menu. Note saves clear editor focus before navigating, and list tests explicitly scroll to newly saved lazy rows.

@@ -12,6 +12,10 @@ Review the installable candidate on the user's phone. Fix reported behavior/visu
 
 Flashcards, notes, Q&A, revision sheets, study-session tracking, reflections and next-day planning are implemented and verified in the 1.1 candidate. See PHASE_TWO.md for final status.
 
+## Authorized third round
+
+Release hardening and timer-completion notifications are implemented and verified in the 1.2 candidate. See PHASE_THREE.md and TIMER_NOTIFICATIONS.md. Optional user-granted precise timer alarms are included. No backend or new study module is added.
+
 ## Later releases, only when requested
 
 AI, sync, voice recall, gamification, advanced rendering and migration from other applications. No backend, auth, advertising, analytics or paid service is introduced by this roadmap.

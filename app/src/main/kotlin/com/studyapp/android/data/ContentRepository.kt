@@ -49,11 +49,12 @@ import javax.inject.Singleton
         require(items.isNotEmpty()) { "Add some content first" }
         items.forEach { item -> if (dao.getLearningState(item.itemId) == null) dao.put(LearningStateRow(item.itemId, item.sourceId, json.encodeToString(LearningState(item.itemId, item.sourceId, item.kind, now)))) }
     }
-    suspend fun rate(itemId: String, rating: Rating, response: String, scheduled: Boolean, expectedDue: Long?, actionId: String, preferences: Preferences, now: Long, zone: ZoneId = ZoneId.systemDefault()): LearningEvent = db.withTransaction {
+    suspend fun rate(itemId: String, rating: Rating, response: String, scheduled: Boolean, expectedDue: Long?, actionId: String, preferences: Preferences, now: Long, zone: ZoneId = ZoneId.systemDefault(), expectedItem: LearningSnapshot? = null): LearningEvent = db.withTransaction {
         require(validId(actionId))
         dao.getLearningEvent(actionId)?.let { row -> return@withTransaction json.decodeFromString<LearningEvent>(row.payload).also { require(it.snapshot.itemId == itemId) } }
         val pack = repository.snapshot()
         val item = LearningCatalog.items(pack.decks, pack.notes, pack.qaBanks).find { it.itemId == itemId } ?: error("This study item no longer exists")
+        require(expectedItem == null || ReviewContent.same(item, expectedItem)) { "This content changed. Reveal the current item again." }
         val subject = pack.subjects.find { it.id == item.subjectId } ?: error("Subject no longer exists")
         var next: LearningState? = null
         if (scheduled) {
@@ -82,6 +83,19 @@ import javax.inject.Singleton
         val old = dao.getStudySession(id)?.let { json.decodeFromString<StudySession>(it.payload) } ?: error("Session no longer exists")
         val next = action(SessionEngine.tick(old, now)); require(next.id == old.id); next.validate()
         if (next != old) dao.put(StudySessionRow(id, json.encodeToString(next))); next
+    }
+    suspend fun sessions(): List<StudySession> = dao.allStudySession().map { json.decodeFromString<StudySession>(it.payload) }
+    suspend fun session(id: String): StudySession? = dao.getStudySession(id)?.let { json.decodeFromString<StudySession>(it.payload) }
+
+    /** Claims once before Android posting. Denied/quiet/disabled alerts are consumed, not replayed. */
+    suspend fun consumeTimerCompletion(id: String, deadline: Long, preferences: Preferences, permission: Boolean, now: Long, zone: ZoneId = ZoneId.systemDefault()): StudySession? = db.withTransaction {
+        val old = dao.getStudySession(id)?.let { json.decodeFromString<StudySession>(it.payload) } ?: return@withTransaction null
+        val current = SessionEngine.tick(old, now)
+        if (current.timerCompletedAt != deadline || current.completionHandled) return@withTransaction null
+        val notify = TimerAlerts.shouldNotify(current, preferences, permission, now, zone)
+        val saved = current.copy(completionHandled = true); saved.validate()
+        dao.put(StudySessionRow(id, json.encodeToString(saved)))
+        if (notify) saved else null
     }
     suspend fun reflect(id: String, reflection: Reflection, now: Long) = changeSession(id, now) {
         require(it.finishedAt != null) { "Finish the timer first" }; reflection.validate(); it.copy(reflection = reflection)

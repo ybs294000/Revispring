@@ -73,4 +73,42 @@ import java.io.File
         action("Export saved") { vm.exportStudy(csv, "deck", LearningKind.FLASHCARD, "csv") }
         assertEquals(cards, FlashcardCsv.decode(context.contentResolver.openInputStream(csv)!!.bufferedReader(Charsets.UTF_8).use { it.readText() }))
     }
+    @Test fun invalidPreviewClearsPreviouslyChosenBackup() = runBlocking {
+        val valid = uri("valid.json", Portability.encode(StudyPack(subjects = listOf(subject))))
+        activity.scenario.onActivity { vm.previewImport(valid) }
+        withTimeout(10000) { while (vm.pendingImport.value == null || vm.busy.value) delay(25) }
+        val before = deps.repository().snapshot()
+        activity.scenario.onActivity { vm.message.value = null; vm.previewImport(uri("broken.json", "{broken")) }
+        withTimeout(10000) { while (vm.busy.value || vm.message.value == null) delay(25) }
+        assertNull(vm.pendingImport.value)
+        action("Choose a file first") { vm.confirmImport(false) }
+        assertEquals(before, deps.repository().snapshot())
+    }
+    @Test fun utf8BomNoteAndJsonImportThroughContentResolver() = runBlocking {
+        action("Markdown imported") { vm.importNote(uri("bom.md", "\uFEFF# ऊर्जा"), subject.id, null, false) }
+        assertEquals("# ऊर्जा", deps.repository().snapshot().notes.single().markdown)
+        val target = uri("bom.json", "\uFEFF" + Portability.encode(StudyPack(subjects = listOf(subject))))
+        activity.scenario.onActivity { vm.previewImport(target) }
+        withTimeout(10000) { while (vm.pendingImport.value == null || vm.busy.value) delay(25) }
+        assertEquals(subject, vm.pendingImport.value!!.subjects.single())
+    }
+    @Test fun overlappingOperationsRemainBusyUntilBothFinish() = runBlocking {
+        val firstEntered = CompletableDeferred<Unit>(); val secondEntered = CompletableDeferred<Unit>()
+        val releaseFirst = CompletableDeferred<Unit>(); val releaseSecond = CompletableDeferred<Unit>()
+        try {
+            activity.scenario.onActivity {
+                vm.task("First finished") { firstEntered.complete(Unit); releaseFirst.await() }
+                vm.task("Second finished") { secondEntered.complete(Unit); releaseSecond.await() }
+            }
+            withTimeout(10000) { firstEntered.await(); secondEntered.await() }
+            assertTrue(vm.busy.value)
+            releaseFirst.complete(Unit)
+            withTimeout(10000) { while (vm.message.value != "First finished") delay(25) }
+            assertTrue("Second operation is still active", vm.busy.value)
+            releaseSecond.complete(Unit)
+            withTimeout(10000) { while (vm.busy.value) delay(25) }
+            assertFalse(vm.busy.value)
+        } finally { releaseFirst.complete(Unit); releaseSecond.complete(Unit) }
+    }
+
 }

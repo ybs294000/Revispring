@@ -18,6 +18,14 @@ Engine algorithms have boundary tests. Database transactions and process-recreat
 
 Flashcards and typed Q&A recall; Markdown notes and editable revision sheets; shared due queue with independent scheduling switches; free practice and immutable review history; focus/break/stopwatch tracking with pause/resume; optional reflections and atomic next-day task creation; daily plans with explicit suggestions and completion; plan-aware reminders; full v2 backups and v1 compatibility; CSV flashcards and Markdown notes.
 
-Q&A keyword coverage is guidance and does not award objective quiz points. Generated revision sheets collect chosen local source text; they do not summarize with AI. Timers persist elapsed intervals across restarts but do not provide a background completion alarm. Native Markdown is a subset; LaTeX, wiki links, embedded images and rich HTML are outside this phase.
+Q&A keyword coverage is guidance and does not award objective quiz points. Generated revision sheets collect chosen local source text; they do not summarize with AI. In phase two, timers persisted elapsed intervals across restarts; the third round adds the completion alerts described below. Native Markdown is a subset; LaTeX, wiki links, embedded images and rich HTML are outside this phase.
 
 Deferred: AI, sync, voice recall, gamification, cross-platform support, StudyDesk-format migration and richer Markdown/LaTeX rendering. No assumption of feature parity with StudyDesk.
+
+## Authorized third round (1.2 candidate)
+
+Release hardening of the existing workspace and explicit user-requested timer-completion notifications. Optional focus/break alerts use persistent background work, separate settings/channel, permission and quiet-hour checks, at-most-once posting attempts and tap-to-session navigation. Pause/resume recalculates deadlines; manual early finishes and stopwatches do not alert. Precise native alarms are available when Android permits them, including user-granted Alarms & reminders access on newer versions. Inexact alarms and WorkManager recovery remain fallbacks; Android restrictions can delay delivery. See TIMER_NOTIFICATIONS.md.
+
+JSON v3 carries timer completion/handled state and supports v1/v2 input. Restoring finished timers consumes pending historical alerts; unfinished timers keep their deadline. Cross-content ID validation, stale-review protection, import error handling, duplicate saves and interruption/large-text behavior have regression coverage. Phone acceptance and Play publication remain separate gates.
+
+Release appearance: Revispring display name and original adaptive/themed book icon; Sky (white/light blue) and Forest palettes with system/light/dark appearance; compact navigation without repeated root branding. Settings includes an optional capability/permissions explanation page. Name research found no matching indexed study app; legal clearance and direct Play verification remain publication gates.

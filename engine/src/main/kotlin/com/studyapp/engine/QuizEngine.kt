@@ -43,13 +43,13 @@ object Grading {
 
 object QuizEngine {
     fun start(quiz: Quiz, config: QuizConfig = quiz.config, now: Long, random: Random = Random.Default): Attempt {
-        quiz.validate(false); config.validate()
+        quiz.validate(false); config.validate(); require(validTime(now))
         val ordered = if (config.shuffleQuestions) quiz.questions.shuffled(random) else quiz.questions
         val qs = ordered.map { if (config.shuffleOptions) it.copy(options = it.options.shuffled(random)) else it }
         return Attempt(quizId = quiz.id, title = quiz.title, questions = qs, config = config, startedAt = now, visitedAt = mapOf(qs.first().id to now))
     }
-    fun totalDeadline(a: Attempt): Long? = a.config.totalSeconds.takeIf { it > 0 }?.let { a.startedAt + it * 1000L }
-    fun questionDeadline(a: Attempt, id: String): Long? = a.config.questionSeconds.takeIf { it > 0 }?.let { seconds -> a.visitedAt[id]?.plus(seconds * 1000L) }
+    fun totalDeadline(a: Attempt): Long? = a.config.totalSeconds.takeIf { it > 0 }?.let { minOf(MAX_EPOCH_MILLIS, a.startedAt + it * 1000L) }
+    fun questionDeadline(a: Attempt, id: String): Long? = a.config.questionSeconds.takeIf { it > 0 }?.let { seconds -> a.visitedAt[id]?.let { minOf(MAX_EPOCH_MILLIS, it + seconds * 1000L) } }
     fun tick(a: Attempt, now: Long): Attempt {
         if (a.finishedAt != null) return a
         totalDeadline(a)?.let { if (now >= it) return completed(a, it) }
@@ -104,6 +104,7 @@ object QuizEngine {
 object RevisionScheduler {
     const val DAY = 86_400_000L
     fun review(old: ReviewState, rating: Rating, now: Long): ReviewState {
+        old.validate(); require(validTime(now))
         val ease = when (rating) { Rating.AGAIN -> old.easePermille - 200; Rating.HARD -> old.easePermille - 150; Rating.EASY -> old.easePermille + 150; Rating.GOOD -> old.easePermille }.coerceIn(1300, 3500)
         val interval = when (rating) {
             Rating.AGAIN -> 0
@@ -112,9 +113,9 @@ object RevisionScheduler {
             Rating.EASY -> maxOf(4, (old.intervalDays * ease / 1000.0 * 1.3).toInt())
         }.coerceAtMost(3650)
         val delay = if (rating == Rating.AGAIN) 10 * 60_000L else interval * DAY
-        return old.copy(dueAt = now + delay, intervalDays = interval, easePermille = ease,
-            repetitions = if (rating == Rating.AGAIN) 0 else old.repetitions + 1,
-            lapses = old.lapses + if (rating == Rating.AGAIN) 1 else 0, lastReviewedAt = now)
+        return old.copy(dueAt = minOf(MAX_EPOCH_MILLIS, now + delay), intervalDays = interval, easePermille = ease,
+            repetitions = if (rating == Rating.AGAIN) 0 else old.repetitions.coerceAtMost(Int.MAX_VALUE - 1) + 1,
+            lapses = if (rating == Rating.AGAIN) old.lapses.coerceAtMost(Int.MAX_VALUE - 1) + 1 else old.lapses, lastReviewedAt = now)
     }
     fun fromQuiz(old: ReviewState?, quizId: String, q: Question, correct: Boolean, now: Long): ReviewState {
         val base = old ?: ReviewState(q.id, quizId, now)

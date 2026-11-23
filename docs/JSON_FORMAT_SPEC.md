@@ -2,7 +2,7 @@
 
 ## JSON
 
-UTF-8 JSON, maximum 20 MiB. Root: `format: "studyapp"`, `version: 2`. Typed collections: subjects, chapters, quizzes, attempts, reviews, reviewLogs, decks, notes, qaBanks, learningStates, learningEvents, sessions, plans; optional preferences. The Kotlin serializable models in `engine` are the authoritative field definitions. Exports include default fields. V1 StudyApp input is validated and upgraded in memory; it must not contain v2-only records. Unknown fields/versions are rejected.
+UTF-8 JSON, maximum 20 MiB. Root: `format: "studyapp"`, `version: 3`. Typed collections: subjects, chapters, quizzes, attempts, reviews, reviewLogs, decks, notes, qaBanks, learningStates, learningEvents, sessions, plans; optional preferences. The Kotlin serializable models in `engine` are the authoritative field definitions. Exports include default fields. V1/v2 StudyApp input is validated and upgraded in memory; v1 must not contain v2-only records, and v1/v2 must not contain v3 timer-alert state. Unknown fields/versions are rejected. V3 adds timer notification preferences and automatic-completion/handled session state; see TIMER_NOTIFICATIONS.md.
 
 All content references and stable identifiers validate before a transaction. Existing identical IDs merge; conflicting IDs reject the entire import. Historical attempt/review/session snapshots can outlive their source subject/content. Imports preserve IDs; importing the same content as a separate copy requires new IDs. Full backups include progress and history. Collection exports include the owning subject/chapter and current definition, without history. They are portable study packs, not a replacement for full backups.
 

@@ -18,13 +18,14 @@ import com.studyapp.engine.*
 import java.time.Instant
 import java.time.ZoneId
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun HistoryScreen(state: AppState, open: (String) -> Unit) {
     var category by rememberSaveable { mutableStateOf("Quizzes") }
     var activeOnly by rememberSaveable { mutableStateOf(false) }
     val attempts = state.library.attempts.filter { !activeOnly || it.finishedAt == null }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { PageTitle("Your progress", "Every session is part of learning.") }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Quizzes", "Reviews", "Sessions").forEach { label -> FilterChip(category == label, { category = label }, label = { Text(label) }) } } }
+        item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Quizzes", "Reviews", "Sessions").forEach { label -> FilterChip(category == label, { category = label }, label = { Text(label) }) } } }
         when (category) {
             "Quizzes" -> {
                 item { FilterChip(activeOnly, { activeOnly = !activeOnly }, label = { Text("Unfinished only") }) }

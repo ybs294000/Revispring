@@ -51,7 +51,7 @@ import java.time.ZoneId
             if (!locked && answer.selected.isNotEmpty()) item { TextButton({ vm.change(id) { current, time -> QuizEngine.clear(current, time) } }) { Text("Clear answer") } }
             if (a.config.hints && q.hint.isNotBlank()) item {
                 if (answer.hinted) Text("Hint: ${q.hint}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else TextButton(onClick = { vm.change(id) { current, time -> QuizEngine.hint(current, time) } }, enabled = !locked) { Text("Show hint (−${points((q.marking ?: a.config.marking).hintPenalty)} points)") }
+                else TextButton(onClick = { vm.change(id) { current, time -> QuizEngine.hint(current, time) } }, enabled = !locked) { Text(if ((q.marking ?: a.config.marking).hintPenalty == 0L) "Show hint" else "Show hint (−${points((q.marking ?: a.config.marking).hintPenalty)} points)") }
             }
             if (locked && a.config.immediateFeedback) item { AnswerFeedback(q, answer, a.config) }
             if (locked && !a.config.immediateFeedback) item { Text("Answer locked. Review will be available after submission.", color = MaterialTheme.colorScheme.onSurfaceVariant) }

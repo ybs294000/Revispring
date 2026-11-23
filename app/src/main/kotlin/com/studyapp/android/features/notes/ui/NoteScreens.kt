@@ -43,6 +43,7 @@ import kotlinx.serialization.encodeToString
         if (draft.sourceIds.isNotEmpty()) Text("Snapshot from ${draft.sourceIds.size} local source item(s). Changes to sources do not rewrite this sheet.", style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         EditorActions(original != draft, saving, {
+            focus.clearFocus()
             runCatching { draft.validate() }.onSuccess { vm.save(draft) { vm.noteDrafts.remove(noteId); back() } }.onFailure { error = it.message }
         }, { vm.noteDrafts.remove(noteId); back() })
     }

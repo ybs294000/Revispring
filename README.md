@@ -1,6 +1,12 @@
-# StudyApp
+# Revispring
 
 Offline-first native Android study app with quizzes, flashcards, notes, Q&A recall, revision sheets, focus sessions and daily planning. Kotlin, Compose Material 3, Room, Hilt, Flow, Navigation Compose and DataStore. Android 8.0+ (API 26).
+
+## Try the current candidate
+
+Install [Revispring-LATEST-test.apk](artifacts/Revispring-LATEST-test.apk) on an Android 8.0+ phone. See [phone testing instructions](TRY_THE_APP.md) and [delivery evidence](docs/PHASE_THREE_DELIVERY.md). This APK uses a development signature; no Play publication is claimed.
+
+Rebuild and package on Windows with `./scripts/package_test.ps1` (uses the local Android development key; production keys are never used). Use `-SkipBuild` only after the checks have already passed for the current sources.
 
 ## Development
 
@@ -11,7 +17,7 @@ Install a compatible Android Studio, JDK 21 and Android SDK platform 37. Set AND
 .\gradlew.bat :app:connectedDebugAndroidTest
 ```
 
-The app requests notification permission only when reminders are enabled. All study data stays local. Export a JSON backup regularly. No network permission or account. Publication, signing and Play Console configuration are separate release steps.
+The app requests notification permission when study reminders or timer-completion alerts are enabled. All study data stays local. Export a JSON backup regularly. No network permission or account. Publication, signing and Play Console configuration are separate release steps.
 
 See docs/PRODUCT_SPEC.md, docs/ARCHITECTURE.md, docs/ROADMAP.md and docs/VERIFICATION.md. The application identifier is provisional and must be finalized before publication.
 
@@ -32,7 +38,7 @@ Installable candidate artifacts are in the ignored `artifacts/` directory. The t
 Check actual per-device execution after the test run (the runner can sometimes log an installation failure without failing the Gradle command):
 
 ```powershell
-python scripts/verify_test_results.py --expected-devices 3 --min-device-tests 40 --min-engine-tests 47
+python scripts/verify_test_results.py --expected-devices 2 --min-device-tests 69 --min-engine-tests 62
 ```
 
 These counts describe the current release verification suite; update the expected counts when intentionally changing that suite.
@@ -43,4 +49,6 @@ Organize content within subjects and optional chapters. Use Review for the share
 
 Notes support a safe native Markdown subset, including headings, emphasis, lists, quotations and fenced code. Revision sheets are editable snapshots generated from explicitly selected local content. Q&A keywords provide transparent recall guidance; you self-rate the answer.
 
-Full JSON format v2 contains study content, progress, sessions, reflections, plans and optional preferences; v1 StudyApp backups remain importable. Deck CSV and note Markdown are also supported. StudyDesk JSON uses a different schema and is not directly compatible. See [portability](docs/JSON_FORMAT_SPEC.md) and [phase two](docs/PHASE_TWO.md).
+Full JSON format v3 contains study content, progress, sessions, reflections, plans and optional preferences; v1/v2 StudyApp backups remain importable. Deck CSV and note Markdown are also supported. StudyDesk JSON uses a different schema and is not directly compatible. See [portability](docs/JSON_FORMAT_SPEC.md) and [phase two](docs/PHASE_TWO.md).
+
+Timer-completion notifications are optional and separate from daily reminders. They cover timed focus sessions and breaks, respect quiet hours and Android permissions, and offer precise-alarm access on newer Android versions. Delivery can be delayed when precise access is unavailable or Android restricts execution. See [timer behavior and verification](docs/TIMER_NOTIFICATIONS.md).

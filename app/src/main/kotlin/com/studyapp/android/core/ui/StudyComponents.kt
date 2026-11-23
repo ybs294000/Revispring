@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -38,7 +39,7 @@ import com.studyapp.engine.*
     }, confirmButton = { TextButton({ open = false }) { Text("Close") } })
 }
 @Composable fun EditorActions(dirty: Boolean, saving: Boolean, onSave: () -> Unit, onBack: () -> Unit) {
-    var discard by remember { mutableStateOf(false) }
+    var discard by rememberSaveable { mutableStateOf(false) }
     BackHandler(dirty && !saving) { discard = true }
     Button(onSave, Modifier.fillMaxWidth(), enabled = !saving) { Text(if (saving) "Saving…" else "Save") }
     TextButton({ if (dirty) discard = true else onBack() }, enabled = !saving) { Text("Cancel") }

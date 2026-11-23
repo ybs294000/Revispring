@@ -1,6 +1,7 @@
 package com.studyapp.android.features.study.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -71,7 +72,8 @@ import java.time.ZoneId
         }
     }, confirmButton = { TextButton({ val n = minutes.toIntOrNull(); if (n == null || n !in 0..480) error = "Enter 0–480 minutes" else start(subject, goal, n, kind) }) { Text("Start") } }, dismissButton = { TextButton(dismiss) { Text("Cancel") } })
 }
-@Composable fun SessionScreen(id: String, state: AppState, vm: AppViewModel, now: Long, open: (String) -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun SessionScreen(id: String, state: AppState, vm: AppViewModel, now: Long, open: (String) -> Unit, back: () -> Unit) {
     val session = state.library.study.sessions.find { it.id == id } ?: run { EmptyState("Session unavailable", "Return to Today to start a timer."); return }
     val elapsed = SessionEngine.elapsed(SessionEngine.tick(session, now), now)
     var confirm by remember { mutableStateOf(false) }
@@ -80,6 +82,11 @@ import java.time.ZoneId
     var next by rememberSaveable(id) { mutableStateOf(session.reflection?.nextStep ?: "") }
     var feeling by rememberSaveable(id) { mutableIntStateOf(session.reflection?.feeling ?: 3) }
     val saving by vm.busy.collectAsStateWithLifecycle()
+    val baseline = session.reflection ?: Reflection()
+    val dirty = worked != baseline.worked || difficult != baseline.difficult || next != baseline.nextStep || feeling != baseline.feeling
+    var discard by rememberSaveable(id) { mutableStateOf(false) }
+    BackHandler(session.finishedAt != null && dirty && !saving) { discard = true }
+    if (discard) ConfirmDialog("Discard reflection changes?", "Save your reflection to keep these changes.", { discard = false }, back)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         PageTitle(if (session.finishedAt != null) "Session complete" else if (session.kind == SessionKind.FOCUS) "Time to focus" else "Take a break", session.subjectName)
         if (session.goal.isNotBlank()) Text(session.goal, style = MaterialTheme.typography.titleLarge)
@@ -96,7 +103,7 @@ import java.time.ZoneId
                 OutlinedTextField(difficult, { difficult = it.take(4000) }, label = { Text("What was difficult?") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(next, { next = it.take(4000) }, label = { Text("Next step") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 Text("How did it feel? $feeling / 5")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (1..5).forEach { value -> FilterChip(feeling == value, { feeling = value }, label = { Text("$value") }) } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (1..5).forEach { value -> FilterChip(feeling == value, { feeling = value }, label = { Text("$value") }) } }
                 val nextDate = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().plusDays(1).toString()
                 OutlinedButton({ vm.reflectAndPlan(id, Reflection(worked, difficult, next, feeling), nextDate) { open("plan/$nextDate") } }, Modifier.fillMaxWidth(), enabled = !saving && next.isNotBlank() && next.length <= 500) { Text("Save & plan next step") }
                 if (next.length > 500) Text("Shorten the next step to 500 characters to add it as a plan task.", style = MaterialTheme.typography.bodySmall)

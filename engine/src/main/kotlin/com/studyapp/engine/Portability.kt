@@ -8,14 +8,14 @@ object Portability {
     val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = false }
     fun encode(pack: StudyPack): String {
         validate(pack)
-        return json.encodeToString(pack.copy(version = 2)).also { require(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "Backup exceeds the 20 MB format limit" } }
+        return json.encodeToString(pack.copy(version = 3)).also { require(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "Backup exceeds the 20 MB format limit" } }
     }
     fun decode(text: String): StudyPack {
         require(text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "File exceeds 20 MB" }
-        return json.decodeFromString<StudyPack>(text).also(::validate).copy(version = 2)
+        return json.decodeFromString<StudyPack>(text.removePrefix("\uFEFF")).also(::validate).copy(version = 3)
     }
     fun validate(p: StudyPack) {
-        require(p.format == "studyapp" && p.version in 1..2) { "Unsupported StudyApp format/version" }
+        require(p.format == "studyapp" && p.version in 1..3) { "Unsupported StudyApp format/version" }
         fun <T> unique(xs: List<T>, id: (T) -> String) {
             require(xs.size <= 50_000 && xs.map(id).all(::validId) && xs.map(id).toSet().size == xs.size) { "Duplicate/empty identifiers or too many records" }
         }
@@ -35,9 +35,9 @@ object Portability {
         val quizMap = p.quizzes.associateBy { it.id }
         require(p.reviews.all { r ->
             quizMap[r.quizId]?.questions?.any { it.id == r.questionId } == true &&
-                r.intervalDays in 0..3650 && r.easePermille in 1300..3500 && r.repetitions >= 0 && r.lapses >= 0
+                runCatching { r.validate() }.isSuccess
         }) { "Invalid revision state" }
-        require(p.reviewLogs.all { it.at >= 0 && it.nextDueAt >= it.at && validId(it.questionId) && it.source in setOf("QUIZ", "REVISION") }) { "Invalid review log" }
+        require(p.reviewLogs.all { validTime(it.at) && validTime(it.nextDueAt) && it.nextDueAt >= it.at && validId(it.questionId) && it.source in setOf("QUIZ", "REVISION") }) { "Invalid review log" }
         if (p.version == 1) require(p.decks.isEmpty() && p.notes.isEmpty() && p.qaBanks.isEmpty() && p.learningStates.isEmpty() && p.learningEvents.isEmpty() && p.sessions.isEmpty() && p.plans.isEmpty()) { "New study content requires format v2" }
         unique(p.decks) { it.id }; unique(p.notes) { it.id }; unique(p.qaBanks) { it.id }
         unique(p.learningStates) { it.itemId }; unique(p.learningEvents) { it.id }; unique(p.sessions) { it.id }
@@ -47,7 +47,7 @@ object Portability {
         p.notes.forEach { it.validate(); location(it.subjectId, it.chapterId) }
         p.qaBanks.forEach { it.validate(); location(it.subjectId, it.chapterId) }
         val content = LearningCatalog.items(p.decks, p.notes, p.qaBanks)
-        require((content.map { it.itemId } + allQuestions.map { it.id }).let { it.distinct().size == it.size }) { "Duplicate learning item identifiers" }
+        require((p.decks.flatMap { it.cards }.map { it.id } + p.notes.map { it.id } + p.qaBanks.flatMap { it.questions }.map { it.id } + allQuestions.map { it.id }).let { it.distinct().size == it.size }) { "Duplicate learning item identifiers" }
         require((p.quizzes.map { it.id } + p.decks.map { it.id } + p.notes.map { it.id } + p.qaBanks.map { it.id }).let { it.distinct().size == it.size }) { "Duplicate content collection identifiers" }
         val itemMap = content.associateBy { it.itemId }
         p.learningStates.forEach { state ->
@@ -55,19 +55,20 @@ object Portability {
             require(itemMap[state.itemId]?.let { it.sourceId == state.sourceId && it.kind == state.kind } == true) { "Learning schedule references missing content" }
         }
         p.learningEvents.forEach { it.validate() }
+        if (p.version < 3) require(p.sessions.none { it.timerCompletedAt != null || it.completionHandled } && p.preferences?.timerNotifications != true) { "Timer alert state requires format v3" }
         p.sessions.forEach { it.validate() }
         require(p.sessions.count { it.finishedAt == null } <= 1) { "Only one unfinished study timer is allowed" }
         p.plans.forEach { it.validate() }
         p.preferences?.validate()
     }
     fun validateAttempt(a: Attempt) {
-        require(validId(a.id) && validId(a.quizId) && a.title.isNotBlank()) { "Invalid attempt" }
+        require(validId(a.id) && validId(a.quizId) && a.title.isNotBlank() && a.title.length <= 300) { "Invalid attempt" }
         require(a.questions.isNotEmpty() && a.questions.size <= 2000 && a.index in a.questions.indices) { "Invalid attempt questions/index" }
         a.questions.forEach { it.validate() }; a.config.validate()
         val ids = a.questions.map { it.id }.toSet()
         require(ids.size == a.questions.size && ids.containsAll(a.answers.keys) && ids.containsAll(a.locked) && ids.containsAll(a.visitedAt.keys)) { "Invalid attempt references" }
-        require(a.startedAt >= 0 && (a.finishedAt == null || a.finishedAt >= a.startedAt)) { "Invalid attempt timestamps" }
-        require(a.visitedAt.values.all { it >= a.startedAt }) { "Invalid visit timestamps" }
+        require(validTime(a.startedAt) && (a.finishedAt == null || (validTime(a.finishedAt) && a.finishedAt >= a.startedAt))) { "Invalid attempt timestamps" }
+        require(a.visitedAt.values.all { validTime(it) && it >= a.startedAt && (a.finishedAt == null || it <= a.finishedAt) }) { "Invalid visit timestamps" }
         require(a.gradingVersion == 1) { "Unsupported grading version" }
         a.questions.forEach { Grading.question(it, a.answers[it.id] ?: Answer(), a.config) }
         if (a.finishedAt != null) {

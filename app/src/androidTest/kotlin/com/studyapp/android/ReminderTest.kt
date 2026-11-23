@@ -49,10 +49,10 @@ import org.junit.runner.RunWith
         assertTrue(context.getSystemService(NotificationManager::class.java).activeNotifications.isEmpty())
     }
     @Test fun settingsRoundTripPreservesAllFields() = runBlocking {
-        val value = Preferences(theme = ThemeMode.DARK, reminders = false, revisionEnabled = false, dueOnlyReminder = false,
+        val value = Preferences(theme = ThemeMode.DARK, palette = ColorPalette.FOREST, reminders = false, revisionEnabled = false, dueOnlyReminder = false,
             reminderHour = 11, reminderMinute = 37, quietStart = 20, quietEnd = 8, dailyReviewLimit = 17,
             quizRevision = false, flashcardRevision = false, noteRevision = false, qaRevision = false, sheetRevision = false,
-            reflections = false, focusMinutes = 42, breakMinutes = 11, dailyFocusMinutes = 123, shuffleCards = true, planningReminders = false,
+            reflections = false, focusMinutes = 42, breakMinutes = 11, dailyFocusMinutes = 123, shuffleCards = true, planningReminders = false, timerNotifications = true,
             defaults = QuizConfig(marking = Marking(4000, -1000, 500), partialCredit = true, hints = false, totalSeconds = 120, questionSeconds = 20, shuffleOptions = true, shuffleQuestions = true, immediateFeedback = true))
         deps.settings().update { value }
         assertEquals(value, deps.settings().preferences.first())

@@ -31,7 +31,8 @@ import java.time.ZoneId
     val contentItem = contentReview?.let { r -> state.library.study.items.find { it.itemId == r.itemId } }
     val preferContent = contentReview != null && (review == null || contentReview.dueAt <= review.dueAt)
     val question = review?.let { r -> quizzes[r.quizId]?.questions?.find { it.id == r.questionId } }
-    var revealed by rememberSaveable(review?.questionId, review?.dueAt) { mutableStateOf(false) }
+    var revealed by rememberSaveable(review?.questionId, review?.dueAt, question) { mutableStateOf(false) }
+    val actionId = rememberSaveable(review?.questionId, review?.dueAt, question) { newId() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         PageTitle("A little revision", "$reviewed reviewed today · ${queue.size + learning.due.size} due")
         when {
@@ -53,7 +54,7 @@ import java.time.ZoneId
                     Text("How well did you remember?", style = MaterialTheme.typography.titleMedium)
                     Rating.entries.forEach { rating ->
                         val next = RevisionScheduler.review(review, rating, now)
-                        OutlinedButton(onClick = { vm.task { vm.repository.rate(review.questionId, rating, System.currentTimeMillis(), state.preferences.dailyReviewLimit) } }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { vm.task { vm.repository.rate(review.questionId, rating, System.currentTimeMillis(), state.preferences.dailyReviewLimit, preferences = vm.state.value.preferences, expected = review, expectedQuestion = question, actionId = actionId) } }, modifier = Modifier.fillMaxWidth()) {
                             Text("${rating.name.lowercase().replaceFirstChar { it.uppercase() }} · ${if (rating == Rating.AGAIN) "10 minutes" else "${next.intervalDays} day(s)"}")
                         }
                     }

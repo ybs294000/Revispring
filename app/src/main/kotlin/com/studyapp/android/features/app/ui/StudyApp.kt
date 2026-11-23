@@ -13,6 +13,8 @@ import com.studyapp.android.features.study.ui.TodayScreen
 import com.studyapp.android.features.study.ui.SessionScreen
 import com.studyapp.android.features.planning.ui.PlanningScreen
 import com.studyapp.engine.LearningKind
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.compose.BackHandler
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.compose.foundation.layout.*
@@ -21,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
@@ -37,24 +40,51 @@ import com.studyapp.android.core.StudyTheme
     val latestState = rememberUpdatedState(state)
     val latestNow = rememberUpdatedState(now)
     val nav = rememberNavController()
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: initial
     val roots = listOf("library", "revision", "today", "history", "settings")
     val titles = listOf("Library", "Review", "Today", "History", "Settings")
     val icons = listOf(R.drawable.ic_library, R.drawable.ic_revision, R.drawable.ic_today, R.drawable.ic_history, R.drawable.ic_settings)
     val root = route in roots
+    val compactNavigation = LocalDensity.current.fontScale >= 1.5f
+    var navigationMenu by remember { mutableStateOf(false) }
+    fun rootNavigate(destination: String) {
+        navigationMenu = false
+        nav.navigate(destination) { popUpTo(nav.graph.startDestinationId) { saveState = true }; launchSingleTop = true; restoreState = true }
+    }
+    fun leave() {
+        if (!nav.popBackStack()) nav.navigate("today") { popUpTo(nav.graph.startDestinationId) { inclusive = true } }
+    }
+    BackHandler(!root && entry != null && nav.previousBackStackEntry == null) { leave() }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.message.value = null } }
-    StudyTheme(state.preferences.theme) {
+    StudyTheme(state.preferences.theme, state.preferences.palette) {
         Scaffold(
-            topBar = { TopAppBar(title = { Text("StudyApp", style = MaterialTheme.typography.titleLarge) }, navigationIcon = {
-                if (!root && !route.startsWith("question/") && !route.contains("-edit/")) TextButton({ nav.popBackStack() }) { Text(if (route.startsWith("attempt/")) "Save & exit" else "Back") }
-            }) },
+            topBar = {
+                if (!root && !route.startsWith("question/") && !route.contains("-edit/")) {
+                    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp)) {
+                        TextButton({ backDispatcher?.onBackPressed() ?: nav.popBackStack() }) {
+                            Text(if (route.startsWith("attempt/")) "Save & exit" else "Back")
+                        }
+                    }
+                }
+            },
             bottomBar = {
-                if (root) NavigationBar {
+                if (root && compactNavigation) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        val selected = roots.indexOf(route).coerceAtLeast(0)
+                        OutlinedButton({ navigationMenu = true }, Modifier.fillMaxWidth()) { Text("Navigate · ${titles[selected]}") }
+                        DropdownMenu(navigationMenu, { navigationMenu = false }) {
+                            roots.forEachIndexed { i, destination ->
+                                DropdownMenuItem(text = { Text(titles[i]) }, onClick = { rootNavigate(destination) }, leadingIcon = { Icon(painterResource(icons[i]), contentDescription = null) })
+                            }
+                        }
+                    }
+                } else if (root) NavigationBar {
                     roots.forEachIndexed { i, destination -> NavigationBarItem(
                         selected = route == destination,
-                        onClick = { nav.navigate(destination) { popUpTo(nav.graph.startDestinationId) { saveState = true }; launchSingleTop = true; restoreState = true } },
+                        onClick = { rootNavigate(destination) },
                         icon = { Icon(painterResource(icons[i]), contentDescription = null, modifier = Modifier.size(22.dp)) }, label = { Text(titles[i]) },
                     ) }
                 }
@@ -77,11 +107,12 @@ import com.studyapp.android.core.StudyTheme
                     composable("card-edit/{source}/{id}?create={create}", arguments = listOf(navArgument("create") { type = NavType.BoolType; defaultValue = false })) { e -> CardEditor(e.arguments?.getString("source").orEmpty(), e.arguments?.getString("id").orEmpty(), e.arguments?.getBoolean("create") ?: false, latestState.value, vm) { nav.popBackStack() } }
                     composable("recall-edit/{source}/{id}?create={create}", arguments = listOf(navArgument("create") { type = NavType.BoolType; defaultValue = false })) { e -> RecallEditor(e.arguments?.getString("source").orEmpty(), e.arguments?.getString("id").orEmpty(), e.arguments?.getBoolean("create") ?: false, latestState.value, vm) { nav.popBackStack() } }
                     composable("learn/{kind}/{source}?scheduled={scheduled}", arguments = listOf(navArgument("scheduled") { type = NavType.BoolType; defaultValue = false })) { e -> LearningStudyScreen(LearningKind.valueOf(e.arguments?.getString("kind") ?: "FLASHCARD"), e.arguments?.getString("source").orEmpty(), e.arguments?.getBoolean("scheduled") ?: false, latestState.value, vm, latestNow.value) { nav.popBackStack() } }
-                    composable("session/{id}") { e -> SessionScreen(e.arguments?.getString("id").orEmpty(), latestState.value, vm, latestNow.value) { nav.navigate(it) } }
+                    composable("session/{id}") { e -> SessionScreen(e.arguments?.getString("id").orEmpty(), latestState.value, vm, latestNow.value, { nav.navigate(it) }, { leave() }) }
                     composable("plan/{date}") { e -> PlanningScreen(e.arguments?.getString("date").orEmpty(), latestState.value, vm) { next -> nav.navigate(next) { popUpTo("plan/{date}") { inclusive = true }; launchSingleTop = true } } }
                     composable("review-event/{id}") { e -> ReviewEventScreen(e.arguments?.getString("id").orEmpty(), latestState.value) }
                     composable("history") { HistoryScreen(latestState.value) { nav.navigate(it) } }
-                    composable("settings") { SettingsScreen(latestState.value, vm) }
+                    composable("settings") { SettingsScreen(latestState.value, vm) { nav.navigate("permissions") } }
+                    composable("permissions") { PermissionsScreen() }
                     composable("subject/{id}") { e -> SubjectScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, { nav.navigate(it) }, { nav.popBackStack() }) }
                     composable("quiz/{id}") { e -> QuizScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, { nav.navigate(it) }, { nav.popBackStack() }) }
                     composable("question/{quizId}/{questionId}") { e -> QuestionEditorScreen(e.arguments?.getString("quizId") ?: "", e.arguments?.getString("questionId") ?: "new", latestState.value, vm) { nav.popBackStack() } }

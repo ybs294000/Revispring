@@ -3,6 +3,9 @@ package com.studyapp.engine
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
+const val MAX_EPOCH_MILLIS = 253402300799000L
+fun validTime(value: Long): Boolean = value in 0..MAX_EPOCH_MILLIS
+
 fun newId(): String = UUID.randomUUID().toString()
 private val idPattern = Regex("[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}")
 fun validId(value: String): Boolean = idPattern.matches(value)
@@ -74,9 +77,14 @@ fun validId(value: String): Boolean = idPattern.matches(value)
     val questionId: String, val quizId: String, val dueAt: Long,
     val intervalDays: Int = 0, val easePermille: Int = 2500, val repetitions: Int = 0,
     val lapses: Int = 0, val lastReviewedAt: Long? = null,
-)
+ ) {
+    fun validate() {
+        require(validId(questionId) && validId(quizId) && validTime(dueAt) && intervalDays in 0..3650 && easePermille in 1300..3500 && repetitions >= 0 && lapses >= 0 && (lastReviewedAt == null || validTime(lastReviewedAt))) { "Invalid revision state" }
+    }
+}
 @Serializable data class ReviewLog(val id: String = newId(), val questionId: String, val at: Long, val rating: Rating, val nextDueAt: Long, val source: String = "REVISION")
 @Serializable enum class ThemeMode { SYSTEM, LIGHT, DARK }
+@Serializable enum class ColorPalette { SKY, FOREST }
 @Serializable data class Preferences(
     val theme: ThemeMode = ThemeMode.SYSTEM, val reminders: Boolean = false,
     val revisionEnabled: Boolean = true, val dueOnlyReminder: Boolean = true,
@@ -85,7 +93,8 @@ fun validId(value: String): Boolean = idPattern.matches(value)
     val defaults: QuizConfig = QuizConfig(),
     val quizRevision: Boolean = true, val flashcardRevision: Boolean = true, val noteRevision: Boolean = true, val qaRevision: Boolean = true, val sheetRevision: Boolean = true,
     val reflections: Boolean = true, val focusMinutes: Int = 25, val breakMinutes: Int = 5, val dailyFocusMinutes: Int = 60,
-    val shuffleCards: Boolean = false, val planningReminders: Boolean = true,
+    val shuffleCards: Boolean = false, val planningReminders: Boolean = true, val timerNotifications: Boolean = false,
+    val palette: ColorPalette = ColorPalette.SKY,
 ) {
     fun validate() {
         require(reminderHour in 0..23 && reminderMinute in 0..59 && quietStart in 0..23 && quietEnd in 0..23)
@@ -93,7 +102,7 @@ fun validId(value: String): Boolean = idPattern.matches(value)
     }
 }
 @Serializable data class StudyPack(
-    val format: String = "studyapp", val version: Int = 2,
+    val format: String = "studyapp", val version: Int = 3,
     val subjects: List<Subject> = emptyList(), val chapters: List<Chapter> = emptyList(),
     val quizzes: List<Quiz> = emptyList(), val attempts: List<Attempt> = emptyList(),
     val reviews: List<ReviewState> = emptyList(), val reviewLogs: List<ReviewLog> = emptyList(),

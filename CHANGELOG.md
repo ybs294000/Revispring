@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 — release candidate, 2026-11-23
+
+- Add optional durable focus/break completion notifications using native alarms, user-granted precision access and WorkManager recovery, with permission/quiet-hour handling, stale-job suppression and session navigation.
+- Add JSON format v3 for timer delivery state; retain v1/v2 import and suppress historical alerts on restore.
+- Enforce cross-content IDs and consistent revision state across edits, old attempts, duplicate actions and archived subjects.
+- Protect completed attempts and unsaved reflections; retain discard dialogs and drafts through recreation.
+- Count overlapping operations, reject stale import previews, accept UTF-8 BOM and guard duplicate saves.
+- Adopt the Revispring display name, original adaptive/themed icon, Sky and Forest palettes, compact navigation and an optional permissions explanation page.
+- Use a readable bottom navigation menu at large font sizes, clear note editor focus on save and avoid a misleading zero-point hint penalty label.
+- Wrap controls for large text and expand boundary, Room, file I/O, permission, scheduling and UI tests.
+
 ## 1.1.0 — release candidate, 2026-11-22
 
 - Add flashcards, Markdown notes, Q&A recall and editable local revision sheets.

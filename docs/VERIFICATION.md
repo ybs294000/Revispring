@@ -1,5 +1,18 @@
 # Verification ledger
 
+## Revispring 1.2 release candidate — 2026-11-23
+
+- **62 JVM engine tests** and **69 Android tests per emulator on API26 and API37** passed, with zero failures/errors/skips: 138 Android executions. `scripts/verify_test_results.py --expected-devices 2 --min-device-tests 69 --min-engine-tests 62` independently confirmed executed reports.
+- Final debug/minified release APK and unsigned AAB builds passed in `release-acceptance-final.log`. Fresh debug lint: **0 errors, 1 reviewed API33 predictive-back attribute warning**. Release vital lint passed. No baseline/suppression was added.
+- Hardening covers snapshot consistency through edits/deletion, atomic ID validation, immutable attempts, stale/duplicate review actions, quota/switch handling, timestamps/counters, UTF-8 BOM and stale import previews, concurrent saves, unsaved drafts/reflections, 200% text, landscape and timer claims/cancellation/permissions/restore. Palette defaults preserve older backups; Sky/Forest round-trip through JSON/DataStore.
+- External coordinate-driven minified emulator smoke covers three-type quiz scoring, selected-answer/flashcard persistence across process death, focus pause/resume/finish and actual Downloads-provider v3 JSON export/import. A real API26 1.1→1.2 update preserved prior study data. See PHASE_THREE_DELIVERY.md for artifact and stage evidence.
+- API37 naturally delivered a one-minute completion after its background process was killed, and notification tapping opened the saved completed session. Real permission revocation consumed a due completion without posting or replay after permission regrant. A forced diagnostic WorkManager dispatch from an earlier experiment is **not** counted as a natural delivery pass; native alarms are now primary, with WorkManager recovery.
+- Eight representative final-release captures were reviewed for Sky/light, Forest/dark, permissions and 200% root navigation. Visual inspection found cramped five-item labels at large text; a labelled bottom navigation menu fixes this without capping font scaling. Final captures verify the change. Automated landscape tests preserve reflection drafts and usable controls.
+- An intermediate API26 note-flow test timed out looking for an uncomposed card. Note saves now clear editor focus; the test verifies persistence, then scrolls to the lazy row. The corrected full suite passes on both devices. Intermediate failures are retained in ignored logs and are not reported as passing runs.
+- APK signature and manifest metadata were checked; no Internet permission or production key. AAB remains unsigned. Phone/TalkBack/OEM battery/provider acceptance and Play identity/signing/testing/listing gates remain. Current name research is preliminary, not trademark clearance.
+
+The final-artifact background timer probe and captured file details are recorded in [delivery](PHASE_THREE_DELIVERY.md). [TRY_THE_APP.md](../TRY_THE_APP.md) is the phone handoff. Raw logs, captured test data, screenshots and binaries are ignored by Git.
+
 ## Second-phase 1.1 candidate — 2026-11-22
 
 - **47 engine tests** passed; **40 Android tests per emulator** on API26/Android 8, API35/Android 15 and API37/Android 17. Zero failures, errors or skips; independently verified JUnit XML counts.

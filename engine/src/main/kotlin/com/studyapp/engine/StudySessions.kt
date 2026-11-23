@@ -15,6 +15,7 @@ import java.time.ZoneId
     val kind: SessionKind = SessionKind.FOCUS, val targetMinutes: Int = 25, val startedAt: Long,
     val spans: List<SessionSpan> = emptyList(), val runningSince: Long? = startedAt, val finishedAt: Long? = null,
     val reflection: Reflection? = null,
+    val timerCompletedAt: Long? = null, val completionHandled: Boolean = false,
 ) {
     fun validate() {
         require(validId(id) && (subjectId == null || validId(subjectId)) && subjectName.isNotBlank() && subjectName.length <= 300 && goal.length <= 1000)
@@ -22,8 +23,11 @@ import java.time.ZoneId
         require(spans.all { it.start >= startedAt && it.end >= it.start && it.end <= 253402300799000L })
         require(spans.zipWithNext().all { (a,b) -> a.end <= b.start }) { "Study intervals overlap" }
         require(runningSince == null || (runningSince >= (spans.lastOrNull()?.end ?: startedAt) && runningSince <= 253402300799000L))
+        require(targetMinutes == 0 || runningSince == null || validTime(runningSince + targetMinutes * 60_000L - spans.sumOf { it.end - it.start })) { "Timer deadline is outside the supported date range" }
         require(runningSince == null || spans.size < 1000) { "Too many running intervals" }
         require(finishedAt == null || (finishedAt <= 253402300799000L && runningSince == null && finishedAt >= (spans.lastOrNull()?.end ?: startedAt)))
+        require(!completionHandled || timerCompletedAt != null) { "Only a timed completion can be handled" }
+        require(timerCompletedAt == null || (targetMinutes > 0 && finishedAt == timerCompletedAt && spans.sumOf { it.end - it.start } == targetMinutes * 60_000L)) { "Invalid timer completion" }
         require(reflection == null || finishedAt != null) { "Finish the session before reflecting" }; reflection?.validate()
         require(targetMinutes == 0 || spans.sumOf { it.end - it.start } <= targetMinutes * 60_000L) { "Timed session exceeded its target" }
     }
@@ -36,7 +40,7 @@ object SessionEngine {
         val remaining = s.targetMinutes * 60_000L - saved
         if (now - s.runningSince < remaining) return s
         val end = s.runningSince + remaining
-        return s.copy(spans = s.spans + SessionSpan(s.runningSince, end), runningSince = null, finishedAt = end)
+        return s.copy(spans = s.spans + SessionSpan(s.runningSince, end), runningSince = null, finishedAt = end, timerCompletedAt = end)
     }
     fun pause(s: StudySession, now: Long): StudySession {
         val current = tick(s, now)

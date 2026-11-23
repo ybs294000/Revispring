@@ -24,7 +24,7 @@ internal fun validateLocation(id: String, subjectId: String, chapterId: String?,
         validateLocation(id, subjectId, chapterId, title)
         require(markdown.length <= 80_000) { "Notes support up to 80,000 characters" }
         require(tags.size <= 30 && tags.all { it.isNotBlank() && it.length <= 50 } && tags.distinct().size == tags.size) { "Invalid tags" }
-        require(updatedAt >= 0 && sourceIds.size <= 5000 && sourceIds.all(::validId)) { "Invalid note metadata" }
+        require(validTime(updatedAt) && sourceIds.size <= 5000 && sourceIds.all(::validId)) { "Invalid note metadata" }
     }
 }
 @Serializable data class KeywordPolicy(val required: List<String> = emptyList(), val supporting: List<String> = emptyList(), val threshold: Int = 60) {
@@ -45,7 +45,7 @@ internal fun validateLocation(id: String, subjectId: String, chapterId: String?,
     val itemId: String, val sourceId: String, val kind: LearningKind, val dueAt: Long,
     val intervalDays: Int = 0, val easePermille: Int = 2500, val repetitions: Int = 0, val lapses: Int = 0, val lastReviewedAt: Long? = null,
 ) {
-    fun validate() { require(validId(itemId) && validId(sourceId) && dueAt >= 0 && intervalDays in 0..3650 && easePermille in 1300..3500 && repetitions >= 0 && lapses >= 0 && (lastReviewedAt == null || lastReviewedAt >= 0)) { "Invalid learning schedule" } }
+    fun validate() { require(validId(itemId) && validId(sourceId) && validTime(dueAt) && intervalDays in 0..3650 && easePermille in 1300..3500 && repetitions >= 0 && lapses >= 0 && (lastReviewedAt == null || validTime(lastReviewedAt))) { "Invalid learning schedule" } }
 }
 @Serializable data class LearningSnapshot(val itemId: String, val sourceId: String, val subjectId: String, val kind: LearningKind, val title: String, val prompt: String, val answer: String, val hint: String = "", val keywords: KeywordPolicy = KeywordPolicy())
 @Serializable data class LearningEvent(
@@ -53,8 +53,8 @@ internal fun validateLocation(id: String, subjectId: String, chapterId: String?,
     val at: Long, val nextDueAt: Long?, val scheduled: Boolean,
 ) {
     fun validate() {
-        require(validId(id) && validId(snapshot.itemId) && validId(snapshot.sourceId) && validId(snapshot.subjectId) && snapshot.title.isNotBlank())
-        require(at >= 0 && (nextDueAt == null || nextDueAt >= at) && response.length <= 20_000 && snapshot.prompt.length <= 80_000 && snapshot.answer.length <= 80_000)
+        require(validId(id) && validId(snapshot.itemId) && validId(snapshot.sourceId) && validId(snapshot.subjectId) && snapshot.title.isNotBlank() && snapshot.title.length <= 300 && snapshot.prompt.isNotBlank() && snapshot.answer.isNotBlank() && snapshot.hint.length <= 10_000)
+        require(validTime(at) && (nextDueAt == null || (validTime(nextDueAt) && nextDueAt >= at)) && response.length <= 20_000 && snapshot.prompt.length <= 80_000 && snapshot.answer.length <= 80_000)
         require(scheduled == (nextDueAt != null)) { "Scheduled review needs a next due date" }; snapshot.keywords.validate()
     }
 }

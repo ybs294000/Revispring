@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
         rule.runOnIdle { rule.activity.currentFocus?.clearFocus(); androidx.core.view.WindowCompat.getInsetsController(rule.activity.window, rule.activity.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
     }
     private fun waitFor(text: String) { rule.waitUntil(15000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
-    private fun click(text: String) { waitFor(text); rule.onNode(hasText(text) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) { it() } }
+    private fun click(text: String) { rule.waitUntil(15000) { rule.onAllNodes(hasText(text) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }; rule.onNode(hasText(text) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) { it() } }
     private fun input(label: String, text: String) {
         val node = rule.onNode(hasSetTextAction() and hasText(label))
         if (label != "Name" && label != "Session goal (optional)") node.performScrollTo()
@@ -46,6 +46,9 @@ import org.junit.runner.RunWith
     @Test fun markdownNoteReadingAndGeneratedRevisionSheet() {
         subject(); click("Notes"); click("New note"); input("Title", "Cell notes"); input("Markdown content", "# Cell\n\n**DNA** stores instructions.")
         rule.onNode(hasText("Save") and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick) { it() }
+        rule.waitUntil(15000) { runBlocking { deps.repository().snapshot().notes.any { it.title == "Cell notes" } } }
+        waitFor("New note")
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Cell notes"))
         click("Cell notes"); waitFor("DNA stores instructions.")
         rule.onNodeWithText("Record reading").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) { it() }
         waitFor("Reading recorded"); click("Back"); click("Revision sheets"); click("Generate from content"); click("Generate")

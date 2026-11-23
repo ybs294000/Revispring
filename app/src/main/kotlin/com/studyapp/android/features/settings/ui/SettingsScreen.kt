@@ -3,6 +3,10 @@ package com.studyapp.android.features.settings.ui
 import com.studyapp.android.features.app.*
 import com.studyapp.android.core.ui.*
 import android.Manifest
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.studyapp.android.core.TimerAlarms
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -21,9 +25,11 @@ import androidx.compose.ui.unit.dp
 import com.studyapp.engine.*
 import com.studyapp.android.BuildConfig
 
-@Composable fun SettingsScreen(state: AppState, vm: AppViewModel) {
+@Composable fun SettingsScreen(state: AppState, vm: AppViewModel, permissions: () -> Unit) {
     val p = state.preferences
     val context = LocalContext.current
+    var precise by remember { mutableStateOf(TimerAlarms.precise(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { precise = TimerAlarms.precise(context) }
     var studyDefaults by remember { mutableStateOf(false) }
     var defaults by remember { mutableStateOf(false) }
     var schedule by remember { mutableStateOf(false) }
@@ -37,11 +43,18 @@ import com.studyapp.android.BuildConfig
         PageTitle("Make it yours", "Simple preferences. Your data stays on this device.")
         Text("Appearance", style = MaterialTheme.typography.titleLarge)
         ThemeMode.entries.forEach { mode -> FilterChip(p.theme == mode, { vm.preferences { it.copy(theme = mode) } }, label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }) }
+        Text("Color palette", style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ColorPalette.entries.forEach { palette ->
+                FilterChip(p.palette == palette, { vm.preferences { it.copy(palette = palette) } }, label = { Text(if (palette == ColorPalette.SKY) "Sky · white & blue" else "Forest · soft green") })
+            }
+        }
+        OutlinedButton(permissions, Modifier.fillMaxWidth()) { Text("Permissions & device access") }
         HorizontalDivider()
         Text("Study", style = MaterialTheme.typography.titleLarge)
         OutlinedButton({ defaults = true }, Modifier.fillMaxWidth()) { Text("Default quiz configuration") }
         Text("New quizzes inherit these defaults. Existing quizzes keep their own settings.", style = MaterialTheme.typography.bodySmall)
-        SwitchRow("Spaced revision", p.revisionEnabled, "Enable due reviews for the content types below. Free practice remains available when paused.") { checked -> vm.preferences { it.copy(revisionEnabled = checked, dueOnlyReminder = if (!checked) false else it.dueOnlyReminder) } }
+        SwitchRow("Spaced revision", p.revisionEnabled, "Enable due reviews for the content types below. Free practice remains available when paused.") { checked -> vm.preferences { it.copy(revisionEnabled = checked) } }
         if (p.revisionEnabled) {
             SwitchRow("Quiz revision", p.quizRevision) { checked -> vm.preferences { it.copy(quizRevision = checked) } }
             SwitchRow("Flashcard revision", p.flashcardRevision) { checked -> vm.preferences { it.copy(flashcardRevision = checked) } }
@@ -51,6 +64,17 @@ import com.studyapp.android.BuildConfig
         }
         SwitchRow("Shuffle free-practice items", p.shuffleCards, "Applies when starting flashcard or Q&A practice.") { checked -> vm.preferences { it.copy(shuffleCards = checked) } }
         SwitchRow("Prompt for session reflections", p.reflections, "Existing reflections remain available.") { checked -> vm.preferences { it.copy(reflections = checked) } }
+        SwitchRow("Timer-completion notifications", p.timerNotifications, "Alerts for finished focus timers and breaks. Quiet hours apply; Android may delay delivery.") { enabled ->
+            vm.preferences { it.copy(timerNotifications = enabled) }
+            if (enabled && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (p.timerNotifications && Build.VERSION.SDK_INT >= 31) {
+            Text(if (precise) "Precise timer alerts are allowed." else "For on-time background alerts, allow precise timer alerts. Otherwise Android may delay them.", style = MaterialTheme.typography.bodySmall)
+            if (!precise) OutlinedButton({
+                runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri())) }
+                    .onFailure { vm.message.value = "Open Alarms & reminders in Android settings to allow precise timer alerts." }
+            }, Modifier.fillMaxWidth()) { Text("Allow precise timer alerts") }
+        }
         OutlinedButton({ studyDefaults = true }, Modifier.fillMaxWidth()) { Text("Focus, break & daily goal") }
         OutlinedButton({ limit = true }, Modifier.fillMaxWidth()) { Text("Daily revision limit · ${p.dailyReviewLimit}") }
         HorizontalDivider()
@@ -59,7 +83,7 @@ import com.studyapp.android.BuildConfig
             vm.preferences { it.copy(reminders = enabled) }
             if (enabled && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if (p.reminders) {
+        if (p.reminders || p.timerNotifications) {
             SwitchRow("Only remind about due work", p.dueOnlyReminder, "Skip reminders without due reviews or unfinished planned tasks.") { enabled -> vm.preferences { it.copy(dueOnlyReminder = enabled) } }
             SwitchRow("Include today's planned tasks", p.planningReminders, "Remind about unfinished tasks as well as due reviews.") { checked -> vm.preferences { it.copy(planningReminders = checked) } }
             OutlinedButton({ schedule = true }, Modifier.fillMaxWidth()) { Text("Time · %02d:%02d".format(p.reminderHour, p.reminderMinute)) }
@@ -73,7 +97,7 @@ import com.studyapp.android.BuildConfig
         OutlinedButton({ import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.fillMaxWidth()) { Text("Import JSON backup / study pack") }
         Text("Imports merge identical IDs and reject conflicting IDs. Nothing is silently overwritten. No cloud backup or sync.", style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()
-        Text("StudyApp ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+        Text("Revispring ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
         Text("Offline by design. No account, ads or tracking. Notes and study history stay on this device unless you export them.", style = MaterialTheme.typography.bodyMedium)
     }
     if (studyDefaults) StudyDefaultsDialog(p, { studyDefaults = false }) { value -> vm.preferences { it.copy(focusMinutes = value.focusMinutes, breakMinutes = value.breakMinutes, dailyFocusMinutes = value.dailyFocusMinutes) } }

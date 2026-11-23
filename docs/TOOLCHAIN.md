@@ -26,4 +26,4 @@ Machine SDK paths live only in ignored local.properties or ANDROID_HOME. User SD
 
 The first build exposed the API37.1 Compose requirement; compileSdk was corrected to 37.2 rather than downgrading dependencies. Initial Kotlin cross-module nullable smart casts were corrected to local values. Initial lint execution required diagnosis/retry; see VERIFICATION.md for its actual final outcome.
 
-Gradle 9.9.2 was verified as the current stable release via services.gradle.org/versions/current and the wrapper was regenerated with its published SHA-256. Compatibility is being verified with the project build/tests.
+Gradle 9.9.2 was verified as the current stable release via services.gradle.org/versions/current and the wrapper was regenerated with its published SHA-256. Compatibility is verified by the debug/release builds and tests recorded in VERIFICATION.md.

@@ -25,18 +25,21 @@ import javax.inject.Inject
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppState())
     val message = MutableStateFlow<String?>(null)
     val busy = MutableStateFlow(false)
+    private var operations = 0
+    private fun begin() { operations++; busy.value = true }
+    private fun end() { operations--; busy.value = operations > 0 }
     val pendingImport = MutableStateFlow<StudyPack?>(null)
     val now = MutableStateFlow(System.currentTimeMillis())
     init {
         viewModelScope.launch {
             while (isActive) {
                 now.value = System.currentTimeMillis()
-                state.value.library.attempts.filter { it.finishedAt == null }.forEach { a ->
+                state.value.library.attempts.filter { it.finishedAt == null && (it.config.totalSeconds > 0 || it.config.questionSeconds > 0) }.forEach { a ->
                     runCatching { repository.changeAttempt(a.id, (state.value.preferences.revisionEnabled && state.value.preferences.quizRevision), now.value) { it } }
-                        .onFailure { message.value = it.message ?: "Could not save timer state" }
+                        .onFailure { if (it is CancellationException) throw it; message.value = it.message ?: "Could not save timer state" }
                 }
                 state.value.library.study.sessions.filter { it.finishedAt == null && SessionEngine.tick(it, now.value) != it }.forEach { session ->
-                    runCatching { learning.changeSession(session.id, now.value) { it } }.onFailure { message.value = it.message ?: "Could not save timer completion" }
+                    runCatching { learning.changeSession(session.id, now.value) { it } }.onFailure { if (it is CancellationException) throw it; message.value = it.message ?: "Could not save timer completion" }
                 }
                 delay(1000)
             }
@@ -44,32 +47,17 @@ import javax.inject.Inject
     }
     fun task(success: String? = null, block: suspend () -> Unit) {
         viewModelScope.launch {
-            busy.value = true
+            begin()
             try { withContext(Dispatchers.IO) { block() }; if (success != null) message.value = success }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { message.value = e.message ?: "Something went wrong. Try again." }
-            finally { busy.value = false }
+            finally { end() }
         }
     }
     fun preferences(transform: (Preferences) -> Preferences) = task { settings.update(transform) }
-    fun start(quiz: Quiz, config: QuizConfig, onStarted: (String) -> Unit) {
-        viewModelScope.launch {
-            try { val a = withContext(Dispatchers.IO) { repository.start(quiz, config, System.currentTimeMillis()) }; onStarted(a.id) }
-            catch (e: Exception) { message.value = e.message ?: "Could not start quiz" }
-        }
-    }
-    fun saveQuiz(quiz: Quiz, onSaved: () -> Unit) {
-        viewModelScope.launch {
-            try { withContext(Dispatchers.IO) { repository.save(quiz) }; onSaved() }
-            catch (e: Exception) { message.value = e.message ?: "Could not save quiz" }
-        }
-    }
-    fun retry(id: String, onStarted: (String) -> Unit) {
-        viewModelScope.launch {
-            try { val a = withContext(Dispatchers.IO) { repository.retry(id, System.currentTimeMillis()) }; onStarted(a.id) }
-            catch (e: Exception) { message.value = e.message ?: "Could not retry" }
-        }
-    }
+    fun start(quiz: Quiz, config: QuizConfig, onStarted: (String) -> Unit) = result({ repository.start(quiz, config, System.currentTimeMillis()) }, "start-quiz:${quiz.id}") { onStarted(it.id) }
+    fun saveQuiz(quiz: Quiz, onSaved: () -> Unit) = result({ repository.save(quiz) }, "save-quiz:${quiz.id}") { onSaved() }
+    fun retry(id: String, onStarted: (String) -> Unit) = result({ repository.retry(id, System.currentTimeMillis()) }, "retry:$id") { onStarted(it.id) }
     fun change(id: String, action: (Attempt, Long) -> Attempt) {
         viewModelScope.launch {
             try {
@@ -79,9 +67,17 @@ import javax.inject.Inject
             catch (e: Exception) { message.value = e.message ?: "Could not save your answer" }
         }
     }
-    fun previewImport(uri: Uri) = task {
-        val text = read(uri)
-        pendingImport.value = Portability.decode(text)
+    private val importRequest = java.util.concurrent.atomic.AtomicLong()
+    fun previewImport(uri: Uri) {
+        val request = importRequest.incrementAndGet()
+        pendingImport.value = null
+        task {
+            try {
+                val pack = Portability.decode(read(uri))
+                if (importRequest.get() == request) pendingImport.value = pack
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (importRequest.get() == request) throw e }
+        }
     }
     fun confirmImport(restorePreferences: Boolean) = task("Import complete") {
         val pack = pendingImport.value ?: error("Choose a file first")
@@ -103,7 +99,7 @@ import javax.inject.Inject
             }
             out.toByteArray() } ?: error("Unable to open file")
         require(bytes.size <= Portability.MAX_BYTES) { "File exceeds 20 MB" }
-        return Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+        return Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
     }
     fun importCsv(uri: Uri, quizId: String) = task("Questions imported") {
         val questions = QuizCsv.decode(read(uri))
@@ -121,23 +117,25 @@ import javax.inject.Inject
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("Unable to write file")
     }
 
-    private fun <T> result(block: suspend () -> T, success: (T) -> Unit) {
+    private val pendingActions = mutableSetOf<String>()
+    private fun <T> result(block: suspend () -> T, key: String? = null, success: (T) -> Unit) {
+        if (key != null && !pendingActions.add(key)) return
         viewModelScope.launch {
-            busy.value = true
+            begin()
             try { val value = withContext(Dispatchers.IO) { block() }; success(value) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { message.value = e.message ?: "Could not save your changes" }
-            finally { busy.value = false }
+            finally { key?.let { pendingActions.remove(it) }; end() }
         }
     }
     fun deleteSubject(id: String, done: () -> Unit) = result({ repository.deleteSubject(id) }) { done() }
     fun deleteStudy(kind: LearningKind, id: String, done: () -> Unit) = result({ learning.delete(kind, id) }) { done() }
-    fun save(deck: Deck, done: () -> Unit) = result({ learning.save(deck) }) { done() }
-    fun save(note: Note, done: () -> Unit) = result({ learning.save(note) }) { done() }
-    fun save(bank: QaBank, done: () -> Unit) = result({ learning.save(bank) }) { done() }
+    fun save(deck: Deck, done: () -> Unit) = result({ learning.save(deck) }, "save:${deck.id}") { done() }
+    fun save(note: Note, done: () -> Unit) = result({ learning.save(note) }, "save:${note.id}") { done() }
+    fun save(bank: QaBank, done: () -> Unit) = result({ learning.save(bank) }, "save:${bank.id}") { done() }
     fun openReview(sourceId: String, done: () -> Unit) = result({ learning.scheduleSource(sourceId) }) { done() }
     fun review(item: LearningSnapshot, rating: Rating, response: String, scheduled: Boolean, expectedDue: Long?, actionId: String, done: () -> Unit) = result({
-        learning.rate(item.itemId, rating, response, scheduled, expectedDue, actionId, state.value.preferences, System.currentTimeMillis())
+        learning.rate(item.itemId, rating, response, scheduled, expectedDue, actionId, state.value.preferences, System.currentTimeMillis(), expectedItem = item)
     }) { done() }
     fun startStudy(subjectId: String?, goal: String, minutes: Int, kind: SessionKind, started: (String) -> Unit) = result({
         learning.startSession(subjectId, goal, minutes, kind, System.currentTimeMillis())
