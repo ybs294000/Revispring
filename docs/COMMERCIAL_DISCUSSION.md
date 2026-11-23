@@ -1,6 +1,6 @@
 # Release business discussion — 2026-11-23
 
-This is a proposal for discussion, not an approved change to the app. No purchase product, paywall or AI integration exists in the current candidate.
+The user approved the staged release plan on 2026-11-23: an unlocked private beta first, then free core plus a target INR149 one-time Pro upgrade for public launch if ready. If paid features or purchases remain unreliable, the public release stays free and Pro follows later. The current candidate still has no purchase product, paywall or AI integration.
 
 ## Name
 
@@ -16,9 +16,11 @@ The alternative is an entirely free first release to test retention, followed by
 
 BYOK AI is a later optional Pro workflow: each user supplies their supported provider credentials and pays their own API usage. Do not bundle unlimited owner-funded cloud AI with a lifetime purchase. No AI/hosting subscription, ads, backend or paid marketing is introduced by this proposal.
 
-## Open decision
+## Approved next phase
 
-Should the first public release include paid Pro, or should it launch free and introduce Pro later? The user has been asked this single scope question. Until answered, do not add purchases, paywalls or speculative paid features. Existing app verification and account guidance do not depend on that decision.
+Keep private beta fully unlocked. Implement useful Pro conveniences (reusable exam presets, bulk collection management and automatic backups to a user-chosen folder), plus tested purchase/restore/pending/cancellation handling for a future public build. Existing core quiz controls, correctness, accessibility, manual backup/restore and access to saved content remain free. Live purchases require the owner's Play account/product configuration and license testing; a beta build must never charge users. No backend, paid hosting, ads or owner-funded AI is introduced.
+
+See PHASE_FOUR.md for the concrete engineering scope. The current app name and binary do not change merely because this plan is approved; rebranding to the selected shorter name Revuni is included in the next implementation.
 
 ## Current evidence rechecked
 
