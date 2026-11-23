@@ -4,6 +4,8 @@ Offline-first native Android study app with quizzes, flashcards, notes, Q&A reca
 
 ## Try the current candidate
 
+[Public early-beta download and screenshots](https://github.com/ybs294000/Revispring-beta/releases/tag/v1.2.0-beta.1). This is a direct APK prerelease, separate from Google Play testing.
+
 Install [Revispring-LATEST-test.apk](artifacts/Revispring-LATEST-test.apk) on an Android 8.0+ phone. See [phone testing instructions](TRY_THE_APP.md) and [delivery evidence](docs/PHASE_THREE_DELIVERY.md). This APK uses a development signature; no Play publication is claimed.
 
 Rebuild and package on Windows with `./scripts/package_test.ps1` (uses the local Android development key; production keys are never used). Use `-SkipBuild` only after the checks have already passed for the current sources.

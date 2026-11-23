@@ -24,4 +24,4 @@ Core engine: 62 tests passed. Android integration/UI: 69 tests per emulator on A
 
 At system text sizes of 150% and above, use the bottom **Navigate** button to open all five destinations. This keeps navigation labels readable without shrinking your chosen font size.
 
-The first public release still requires your phone acceptance, final identity/branding, production signing and Play account/testing/listing steps. Nothing has been uploaded or published.
+The first public release still requires your phone acceptance, final identity/branding, production signing and Play account/testing/listing steps. The early APK beta is published at https://github.com/ybs294000/Revispring-beta/releases/tag/v1.2.0-beta.1 . No Google Play upload or publication has occurred.
