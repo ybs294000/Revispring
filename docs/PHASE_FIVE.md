@@ -21,4 +21,8 @@ Newer APKG formats use Zstandard-compressed database/media plus a protobuf media
 
 ## Evidence checklist
 
-Implementation, adapters, renderer, migrations, real-format fixtures, round-trip proofs, regression suites, visual cases and final APK delivery are currently pending. Accepted scope is not reduced by this status. Public Play/account verification remains an external owner-controlled release gate.
+Initial implementation is in progress: JVM rich-text sanitization/math scanning, Anki templates/cloze and protobuf metadata; vendored offline KaTeX/mhchem; Room schema 3 with immutable/checksummed chunks; independent Anki fixtures and Android database/decompression tests. See ANKI_COMPATIBILITY.md and VERIFICATION.md for precise evidence.
+
+Still required: Android rich renderer/editor previews; private media validation/storage/attachment/zoom/history retention; native bundle manifest/import/export/preview/cancellation/atomic conflicts; complete APKG adapters/import/export/schedule choice/provenance; larger-library benchmarks and coherent chunk reclamation; phase-four Pro app integration; targeted expanded visual acceptance and final exact-artifact delivery. The new engine types/assets are not a claim that these app features are available in the public 1.2 beta.
+
+Accepted scope is not reduced by this status. Public Play/account verification remains an external owner-controlled release gate.

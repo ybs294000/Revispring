@@ -32,7 +32,7 @@ import org.junit.runner.RunWith
             query("SELECT payload FROM attempts").use { assertTrue(it.moveToFirst()); assertEquals(attemptJson, it.getString(0)) }
             close()
         }
-        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2).build()
+        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         try {
             val pack = StudyRepository(db).snapshot()
             assertEquals(quiz, pack.quizzes.single()); assertEquals(attempt, pack.attempts.single())

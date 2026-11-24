@@ -40,5 +40,5 @@ data class QuizRow(@PrimaryKey val id: String, val subjectId: String, val payloa
     @Query("DELETE FROM quizzes WHERE id = :id") suspend fun deleteQuiz(id: String)
     @Query("DELETE FROM reviews WHERE questionId = :id") suspend fun deleteReview(id: String)
 }
-@Database(entities = [SubjectRow::class, ChapterRow::class, QuizRow::class, AttemptRow::class, ReviewRow::class, ReviewLogRow::class, DeckRow::class, NoteRow::class, QaBankRow::class, LearningStateRow::class, LearningEventRow::class, StudySessionRow::class, DailyPlanRow::class], version = 2, exportSchema = true)
-abstract class StudyDatabase : RoomDatabase() { abstract fun dao(): StudyDao; abstract fun contentDao(): ContentDao }
+@Database(entities = [SubjectRow::class, ChapterRow::class, QuizRow::class, AttemptRow::class, ReviewRow::class, ReviewLogRow::class, DeckRow::class, NoteRow::class, QaBankRow::class, LearningStateRow::class, LearningEventRow::class, StudySessionRow::class, DailyPlanRow::class, PayloadPart::class], version = 3, exportSchema = true)
+abstract class StudyDatabase : RoomDatabase() { abstract fun dao(): StudyDao; abstract fun contentDao(): ContentDao; abstract fun payloadDao(): PayloadDao }

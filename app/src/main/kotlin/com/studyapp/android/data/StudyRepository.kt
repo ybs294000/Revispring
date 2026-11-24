@@ -17,11 +17,11 @@ import javax.inject.Singleton
     private val dao get() = db.dao()
     private val json get() = Portability.json
     private val content = combine(dao.subjects(), dao.chapters(), dao.quizzes()) { s, c, q ->
-        Library(s.map { Subject(it.id, it.name, it.archived) }, c.map { Chapter(it.id, it.subjectId, it.name) }, q.map { json.decodeFromString<Quiz>(it.payload) })
+        Library(s.map { Subject(it.id, it.name, it.archived) }, c.map { Chapter(it.id, it.subjectId, it.name) }, q.map { PayloadStorage.decode<Quiz>(db, it.payload) })
     }
     private val quizLibrary = combine(content, dao.attempts(), dao.reviews(), dao.logs()) { c, a, r, l ->
-        c.copy(attempts = a.map { json.decodeFromString<Attempt>(it.payload) }.sortedByDescending { it.startedAt },
-            reviews = r.map { json.decodeFromString<ReviewState>(it.payload) }, logs = l.map { json.decodeFromString<ReviewLog>(it.payload) })
+        c.copy(attempts = a.map { PayloadStorage.decode<Attempt>(db, it.payload) }.sortedByDescending { it.startedAt },
+            reviews = r.map { PayloadStorage.decode<ReviewState>(db, it.payload) }, logs = l.map { PayloadStorage.decode<ReviewLog>(db, it.payload) })
     }
     val library = combine(quizLibrary, ContentStorage.observe(db)) { base, extra -> base.copy(study = extra) }
     suspend fun save(subject: Subject) { require(validId(subject.id) && subject.name.isNotBlank() && subject.name.length <= 300); dao.put(SubjectRow(subject.id, subject.name.trim(), subject.archived)) }
@@ -43,28 +43,28 @@ import javax.inject.Singleton
             }
         }
         Portability.validate(pack.copy(quizzes = pack.quizzes.filter { it.id != quiz.id } + quiz, reviews = reviews))
-        dao.put(QuizRow(quiz.id, quiz.subjectId, json.encodeToString(quiz)))
+        dao.put(QuizRow(quiz.id, quiz.subjectId, PayloadStorage.encode(db, quiz)))
         pack.reviews.filter { it.quizId == quiz.id }.forEach { dao.deleteReview(it.questionId) }
-        reviews.filter { it.quizId == quiz.id }.forEach { dao.put(ReviewRow(it.questionId, json.encodeToString(it))) }
+        reviews.filter { it.quizId == quiz.id }.forEach { dao.put(ReviewRow(it.questionId, PayloadStorage.encode(db, it))) }
     }
     suspend fun deleteSubject(id: String) = db.withTransaction {
         ContentStorage.cleanupSubject(db, id)
-        dao.allQuizzes().map { json.decodeFromString<Quiz>(it.payload) }.filter { it.subjectId == id }.flatMap { it.questions }.forEach { dao.deleteReview(it.id) }
+        dao.allQuizzes().map { PayloadStorage.decode<Quiz>(db, it.payload) }.filter { it.subjectId == id }.flatMap { it.questions }.forEach { dao.deleteReview(it.id) }
         dao.deleteSubject(id)
     }
     suspend fun deleteChapter(id: String) = db.withTransaction {
         ContentStorage.detachChapter(db, id)
-        dao.allQuizzes().map { json.decodeFromString<Quiz>(it.payload) }.filter { it.chapterId == id }.forEach { q -> dao.put(QuizRow(q.id, q.subjectId, json.encodeToString(q.copy(chapterId = null)))) }
+        dao.allQuizzes().map { PayloadStorage.decode<Quiz>(db, it.payload) }.filter { it.chapterId == id }.forEach { q -> dao.put(QuizRow(q.id, q.subjectId, PayloadStorage.encode(db, q.copy(chapterId = null)))) }
         dao.deleteChapter(id)
     }
     suspend fun deleteQuiz(id: String) = db.withTransaction {
-        dao.quiz(id)?.let { json.decodeFromString<Quiz>(it.payload).questions.forEach { q -> dao.deleteReview(q.id) } }
+        dao.quiz(id)?.let { PayloadStorage.decode<Quiz>(db, it.payload).questions.forEach { q -> dao.deleteReview(q.id) } }
         dao.deleteQuiz(id)
     }
     suspend fun start(quiz: Quiz, config: QuizConfig, now: Long): Attempt = db.withTransaction {
-        val current = dao.quiz(quiz.id)?.let { json.decodeFromString<Quiz>(it.payload) } ?: error("Quiz no longer exists")
+        val current = dao.quiz(quiz.id)?.let { PayloadStorage.decode<Quiz>(db, it.payload) } ?: error("Quiz no longer exists")
         val a = QuizEngine.start(current, config, now)
-        dao.put(AttemptRow(a.id, json.encodeToString(a))); a
+        dao.put(AttemptRow(a.id, PayloadStorage.encode(db, a))); a
     }
     suspend fun retry(id: String, now: Long): Attempt = db.withTransaction {
         val old = loadAttempt(id)
@@ -72,9 +72,9 @@ import javax.inject.Singleton
         val q = QuizEngine.retryQuiz(old)
         q.validate(false)
         val a = QuizEngine.start(q, now = now).copy(quizId = old.quizId)
-        dao.put(AttemptRow(a.id, json.encodeToString(a))); a
+        dao.put(AttemptRow(a.id, PayloadStorage.encode(db, a))); a
     }
-    private suspend fun loadAttempt(id: String) = dao.attempt(id)?.let { json.decodeFromString<Attempt>(it.payload) } ?: error("Attempt not found")
+    private suspend fun loadAttempt(id: String) = dao.attempt(id)?.let { PayloadStorage.decode<Attempt>(db, it.payload) } ?: error("Attempt not found")
     suspend fun changeAttempt(id: String, revision: Boolean, now: Long, action: (Attempt) -> Attempt): Attempt = db.withTransaction {
         val old = loadAttempt(id)
         val next = action(QuizEngine.tick(old, now))
@@ -82,18 +82,18 @@ import javax.inject.Singleton
         require(old.finishedAt == null || next == old) { "Completed attempts are immutable" }
         if (next != old) {
             Portability.validateAttempt(next)
-            dao.put(AttemptRow(next.id, json.encodeToString(next)))
+            dao.put(AttemptRow(next.id, PayloadStorage.encode(db, next)))
             val finished = next.finishedAt
             if (old.finishedAt == null && finished != null && revision) {
-                val source = dao.quiz(next.quizId)?.let { json.decodeFromString<Quiz>(it.payload) }
+                val source = dao.quiz(next.quizId)?.let { PayloadStorage.decode<Quiz>(db, it.payload) }
                 next.questions.filter { q -> source?.questions?.any { ReviewContent.same(it, q) } == true }.forEach { q ->
-                    val state = dao.review(q.id)?.let { json.decodeFromString<ReviewState>(it.payload) }
+                    val state = dao.review(q.id)?.let { PayloadStorage.decode<ReviewState>(db, it.payload) }
                     if ((state?.lastReviewedAt ?: 0) > finished) return@forEach
                     val correct = Grading.question(q, next.answers[q.id] ?: Answer(), next.config).correct
                     val reviewed = RevisionScheduler.fromQuiz(state, next.quizId, q, correct, finished)
-                    dao.put(ReviewRow(q.id, json.encodeToString(reviewed)))
+                    dao.put(ReviewRow(q.id, PayloadStorage.encode(db, reviewed)))
                     val log = ReviewLog(questionId = q.id, at = finished, rating = if (correct) Rating.GOOD else Rating.AGAIN, nextDueAt = reviewed.dueAt, source = "QUIZ")
-                    dao.put(ReviewLogRow(log.id, json.encodeToString(log)))
+                    dao.put(ReviewLogRow(log.id, PayloadStorage.encode(db, log)))
                 }
             }
         }
@@ -102,10 +102,10 @@ import javax.inject.Singleton
     suspend fun rate(questionId: String, rating: Rating, now: Long, dailyLimit: Int = 500, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
         preferences: Preferences? = null, expected: ReviewState? = null, expectedQuestion: Question? = null, actionId: String? = null) = db.withTransaction {
         require(validTime(now) && (actionId == null || validId(actionId)))
-        val logs = dao.allLogs().map { json.decodeFromString<ReviewLog>(it.payload) }
+        val logs = dao.allLogs().map { PayloadStorage.decode<ReviewLog>(db, it.payload) }
         logs.find { it.id == actionId }?.let { require(it.questionId == questionId && it.source == "REVISION"); return@withTransaction }
-        val old = dao.review(questionId)?.let { json.decodeFromString<ReviewState>(it.payload) } ?: error("Review no longer exists")
-        val quiz = dao.quiz(old.quizId)?.let { json.decodeFromString<Quiz>(it.payload) } ?: error("Quiz no longer exists")
+        val old = dao.review(questionId)?.let { PayloadStorage.decode<ReviewState>(db, it.payload) } ?: error("Review no longer exists")
+        val quiz = dao.quiz(old.quizId)?.let { PayloadStorage.decode<Quiz>(db, it.payload) } ?: error("Quiz no longer exists")
         val question = quiz.questions.find { it.id == questionId } ?: error("Question no longer exists")
         require(dao.allSubjects().any { it.id == quiz.subjectId && !it.archived }) { "This subject is archived" }
         preferences?.let { it.validate(); require(it.revisionEnabled && it.quizRevision) { "Quiz revision is paused" } }
@@ -114,15 +114,15 @@ import javax.inject.Singleton
         require(old.dueAt <= now) { "This question is not due yet" }
         val limit = preferences?.dailyReviewLimit ?: dailyLimit
         require(limit in 1..500)
-        require(RevisionPlanner.reviewedToday(logs, now, zone) + LearningPlanner.reviewedToday(db.contentDao().allLearningEvent().map { json.decodeFromString<LearningEvent>(it.payload) }, now, zone) < limit) { "Daily revision limit reached" }
+        require(RevisionPlanner.reviewedToday(logs, now, zone) + LearningPlanner.reviewedToday(db.contentDao().allLearningEvent().map { PayloadStorage.decode<LearningEvent>(db, it.payload) }, now, zone) < limit) { "Daily revision limit reached" }
         val next = RevisionScheduler.review(old, rating, now)
-        dao.put(ReviewRow(questionId, json.encodeToString(next)))
+        dao.put(ReviewRow(questionId, PayloadStorage.encode(db, next)))
         val log = ReviewLog(id = actionId ?: newId(), questionId = questionId, at = now, rating = rating, nextDueAt = next.dueAt)
-        dao.put(ReviewLogRow(log.id, json.encodeToString(log)))
+        dao.put(ReviewLogRow(log.id, PayloadStorage.encode(db, log)))
     }
     suspend fun scheduleQuiz(id: String, now: Long) = db.withTransaction {
-        val q = dao.quiz(id)?.let { json.decodeFromString<Quiz>(it.payload) } ?: error("Quiz no longer exists")
-        q.questions.forEach { question -> if (dao.review(question.id) == null) dao.put(ReviewRow(question.id, json.encodeToString(ReviewState(question.id, id, now)))) }
+        val q = dao.quiz(id)?.let { PayloadStorage.decode<Quiz>(db, it.payload) } ?: error("Quiz no longer exists")
+        q.questions.forEach { question -> if (dao.review(question.id) == null) dao.put(ReviewRow(question.id, PayloadStorage.encode(db, ReviewState(question.id, id, now)))) }
     }
     suspend fun snapshot(preferences: Preferences? = null): StudyPack = db.withTransaction { snapshotInternal(preferences) }
     private suspend fun snapshotInternal(preferences: Preferences? = null): StudyPack {
@@ -130,10 +130,10 @@ import javax.inject.Singleton
         return StudyPack(
         subjects = dao.allSubjects().map { Subject(it.id, it.name, it.archived) },
         chapters = dao.allChapters().map { Chapter(it.id, it.subjectId, it.name) },
-        quizzes = dao.allQuizzes().map { json.decodeFromString<Quiz>(it.payload) },
-        attempts = dao.allAttempts().map { json.decodeFromString<Attempt>(it.payload) },
-        reviews = dao.allReviews().map { json.decodeFromString<ReviewState>(it.payload) },
-        reviewLogs = dao.allLogs().map { json.decodeFromString<ReviewLog>(it.payload) }, preferences = preferences,
+        quizzes = dao.allQuizzes().map { PayloadStorage.decode<Quiz>(db, it.payload) },
+        attempts = dao.allAttempts().map { PayloadStorage.decode<Attempt>(db, it.payload) },
+        reviews = dao.allReviews().map { PayloadStorage.decode<ReviewState>(db, it.payload) },
+        reviewLogs = dao.allLogs().map { PayloadStorage.decode<ReviewLog>(db, it.payload) }, preferences = preferences,
         decks = extra.decks, notes = extra.notes, qaBanks = extra.qaBanks, learningStates = extra.learningStates, learningEvents = extra.learningEvents, sessions = extra.sessions, plans = extra.plans,
     )
     }
@@ -158,10 +158,10 @@ import javax.inject.Singleton
         Portability.validate(combined)
         incoming.subjects.forEach { dao.put(SubjectRow(it.id, it.name, it.archived)) }
         incoming.chapters.forEach { dao.put(ChapterRow(it.id, it.subjectId, it.name)) }
-        incoming.quizzes.forEach { dao.put(QuizRow(it.id, it.subjectId, json.encodeToString(it))) }
-        incoming.attempts.forEach { dao.put(AttemptRow(it.id, json.encodeToString(it))) }
-        incoming.reviews.forEach { dao.put(ReviewRow(it.questionId, json.encodeToString(it))) }
-        incoming.reviewLogs.forEach { dao.put(ReviewLogRow(it.id, json.encodeToString(it))) }
+        incoming.quizzes.forEach { dao.put(QuizRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
+        incoming.attempts.forEach { dao.put(AttemptRow(it.id, PayloadStorage.encode(db, it))) }
+        incoming.reviews.forEach { dao.put(ReviewRow(it.questionId, PayloadStorage.encode(db, it))) }
+        incoming.reviewLogs.forEach { dao.put(ReviewLogRow(it.id, PayloadStorage.encode(db, it))) }
         ContentStorage.write(db, incoming)
     }
 }

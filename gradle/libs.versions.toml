@@ -8,8 +8,19 @@ room = "2.8.5"
 lifecycle = "2.11.1"
 coroutines = "1.11.0"
 serialization = "1.13.0"
+commonmark = "0.33.0"
+jsoup = "1.24.1"
+zstd = "1.5.7-29"
 
 [libraries]
+zstd = { module = "com.github.luben:zstd-jni", version.ref = "zstd" }
+commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
+commonmark-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
+commonmark-strike = { module = "org.commonmark:commonmark-ext-gfm-strikethrough", version.ref = "commonmark" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+webkit = { module = "androidx.webkit:webkit", version = "1.18.0" }
+desugar-nio = { module = "com.android.tools:desugar_jdk_libs_nio", version = "2.1.5" }
+
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-tooling = { module = "androidx.compose.ui:ui-tooling" }

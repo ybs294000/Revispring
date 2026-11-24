@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — rich-content expansion in progress
+
+- Add testable Markdown/math sanitization, Anki template/cloze and package metadata foundations; vendor offline KaTeX/mhchem assets. App rendering and package import/export remain pending.
+- Add Room schema 3 and checksum-verified chunk storage for large collections/history, preserving schema 1/2 migration paths.
+- Add independently Anki-generated format fixtures, native decompression and multi-megabyte storage tests.
+- Keep the public 1.2 beta and installable checkpoint unchanged until expanded release verification is complete.
+
 ## 1.2.0 — release candidate, 2026-11-23
 
 - Add optional durable focus/break completion notifications using native alarms, user-granted precision access and WorkManager recovery, with permission/quiet-hour handling, stale-job suppression and session navigation.

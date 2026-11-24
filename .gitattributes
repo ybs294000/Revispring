@@ -2,3 +2,13 @@
 *.sh text eol=lf
 gradlew text eol=lf
 *.bat text eol=crlf
+
+# Preserve content-addressed assets and independent protocol fixtures byte for byte.
+*.bin binary
+*.zst binary
+*.woff2 binary
+*.apkg binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.wav binary
