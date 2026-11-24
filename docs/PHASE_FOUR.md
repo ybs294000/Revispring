@@ -20,7 +20,7 @@ The owner creates and verifies the Play account and supplies final public app id
 
 ## Limits
 
-Do not bundle BYOK AI, image handling, Anki import, a backend, ads, analytics or hosting subscriptions into this phase. If the Pro/purchase path is not ready, ship the public core free and add the paid upgrade later. This fallback does not count unfinished paid features as completed or tested.
+The 2026-11-24 expansion in PHASE_FIVE.md additionally authorizes image handling and Anki compatibility. BYOK AI, a backend, ads, analytics and hosting subscriptions remain outside the approved implementation. If the Pro/purchase path is not ready, ship the public core free and add the paid upgrade later. This fallback does not count unfinished paid features as completed or tested.
 
 ## Progress
 
