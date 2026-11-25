@@ -1,6 +1,6 @@
 # Anki compatibility implementation record
 
-This is an implementation record, not a claim that the published 1.2 APK imports Anki packages. Package import/export, media persistence and app preview integration remain in progress under PHASE_FIVE.md.
+This is an implementation record, not a claim that the published 1.2 APK imports Anki packages. APKG import/export, provenance and app preview integration remain in progress under PHASE_FIVE.md. Generic private raster-media persistence and native/Markdown bundles are implemented separately; that does not establish APKG compatibility.
 
 ## Independent fixtures
 
@@ -36,3 +36,12 @@ The Android compression dependency is the Android AAR, not the desktop JAR. All 
 - [Anki templates](https://docs.ankiweb.net/templates/intro.html)
 - [Anki cloze notes](https://docs.ankiweb.net/editing.html#cloze-deletion)
 - [zstd-jni](https://github.com/luben/zstd-jni)
+
+
+## Current transport and database-schema probe — 2026-11-25
+
+`artifacts/compat-tools/Scripts/python.exe -X utf8 scripts/probe_anki_transport.py` independently repacks the schema-11 database from the official legacy fixture into current compressed package transport, preserving the official modern media index/bytes. Official Anki 26.9.4 imported **13 cards, 8 notes and all 3 byte-identical media**. Receipt is under `artifacts/anki-fixtures/transport-probe.json`. Only generated fixtures and a disposable collection are opened.
+
+This establishes that the current compressed container does not require the exporter to construct a normalized schema-18 database. A native writer can target the documented legacy database schema in either transport, subject to subsequent independent round trips of its actual output. The probe does not test a Revispring-generated database or app adapter and does not replace modern schema-18 import coverage.
+
+Local descriptor inspection of the pinned independent backend confirms modern notetype config fields kind=1/css=3, and template config q_format=1/a_format=2. The normalized fields/templates tables carry explicit ntid/ord and config blobs; use their order, not query row order. Legacy col.models/col.decks JSON and modern normalized tables require separate readers. Proto unknown fields remain bounded/skippable; malformed/duplicate required values and unsupported schema versions must fail explicitly. These are adapter design inputs, not implemented app behavior.
