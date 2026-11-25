@@ -75,7 +75,7 @@ class LearningEngineTest {
     @Test fun legacyVersionOneImportsUpgradeWithoutLosingQuizData() {
         val text = """{"format":"studyapp","version":1,"subjects":[{"id":"subject","name":"Biology"}]}"""
         val p = Portability.decode(text)
-        assertEquals(3, p.version); assertEquals(listOf(subject), p.subjects); assertTrue(p.decks.isEmpty())
+        assertEquals(4, p.version); assertEquals(listOf(subject), p.subjects); assertTrue(p.decks.isEmpty())
     }
     @Test fun orphanAndDuplicateLearningRecordsRejectEntirePack() {
         val p = StudyPack(subjects = listOf(subject), decks = listOf(deck))

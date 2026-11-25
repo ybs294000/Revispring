@@ -37,6 +37,7 @@ object StudyBundle {
             }
         }
         visit(Portability.json.encodeToJsonElement(pack))
+        pack.ankiArchives.forEach { ids += it.mediaNames.values }
         return ids
     }
 

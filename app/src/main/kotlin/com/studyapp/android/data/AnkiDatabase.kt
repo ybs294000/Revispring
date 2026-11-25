@@ -5,11 +5,7 @@ import com.studyapp.engine.*
 import java.io.File
 import kotlinx.serialization.json.*
 
-internal data class AnkiRawCard(
-    val id: String, val noteId: String, val deckId: String, val ordinal: Int,
-    val type: Int, val queue: Int, val due: Long, val interval: Int,
-    val factor: Int, val repetitions: Int, val lapses: Int, val originalDue: Long, val originalDeckId: Long,
-)
+internal typealias AnkiRawCard = AnkiCardRecord
 internal data class AnkiCollectionData(
     val createdSeconds: Long, val decks: Map<String, String>, val models: Map<String, AnkiModel>,
     val notes: Map<String, AnkiNote>, val cards: List<AnkiRawCard>,

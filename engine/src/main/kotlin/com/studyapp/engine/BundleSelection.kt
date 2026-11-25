@@ -38,7 +38,7 @@ object SelectedBundle {
         val questionIds = (quizzes.flatMap { it.questions } + attempts.flatMap { it.questions }).map { it.id }.toSet()
         return StudyPack(
             subjects = library.subjects.filter { it.id in subjects }, chapters = chapters,
-            quizzes = quizzes, decks = library.decks.filter { it.id in sourceIds },
+            quizzes = quizzes, decks = library.decks.filter { it.id in sourceIds }.map { it.copy(ankiArchiveId = null, cards = it.cards.map { c -> c.copy(ankiOrigin = null) }) },
             notes = library.notes.filter { it.id in sourceIds }, qaBanks = library.qaBanks.filter { it.id in sourceIds },
             attempts = attempts,
             reviews = if (includeHistory) library.reviews.filter { it.quizId in quizIds } else emptyList(),

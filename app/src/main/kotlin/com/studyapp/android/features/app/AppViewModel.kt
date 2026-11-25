@@ -235,7 +235,10 @@ import javax.inject.Inject
         val text = when {
             kind == LearningKind.FLASHCARD -> {
                 val deck = pack.decks.find { it.id == sourceId } ?: error("Deck no longer exists")
-                if (format == "csv") FlashcardCsv.encode(deck.cards) else Portability.encode(StudyPack(subjects = pack.subjects.filter { it.id == deck.subjectId }, chapters = pack.chapters.filter { it.id == deck.chapterId }, decks = listOf(deck)))
+                if (format == "csv") FlashcardCsv.encode(deck.cards) else {
+                    val selection = BundleSelection(collectionIds = setOf(deck.id))
+                    Portability.encode(SelectedBundle.select(pack, selection))
+                }
             }
             kind == LearningKind.QA -> {
                 val bank = pack.qaBanks.find { it.id == sourceId } ?: error("Q&A bank no longer exists")

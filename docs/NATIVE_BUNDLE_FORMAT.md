@@ -5,7 +5,7 @@ Development builds expose full-library bundle export/import in Settings. The pub
 A UTF-8 ZIP contains exactly these regular files:
 
 - `manifest.json`: strict JSON with `format: "studyapp-bundle"`, `version: 1`, `librarySha256` and `media` (MediaAsset records).
-- `library.json`: existing versioned StudyApp JSON, currently v3. Retains subjects, units/chapters, quizzes, attempts, schedules, decks, notes/sheets, Q&A, review snapshots, sessions, reflections, plans and optional preferences.
+- `library.json`: existing versioned StudyApp JSON, currently development v4 (public 1.2 uses v3). Retains subjects, units/chapters, quizzes, attempts, schedules, decks, notes/sheets, Q&A, review snapshots, sessions, reflections, plans and optional preferences.
 - `media/<id>` for each declared asset, where `id` is the lowercase SHA-256 of its exact bytes. Filenames and MIME/dimensions are metadata, never imported filesystem paths.
 
 The manifest lists exactly the embedded images referenced by the serialized content, including historical snapshots. Code examples do not create image references. Missing/unreferenced/duplicate entries, unsupported versions, invalid UTF-8, size/CRC/hash failures and unsafe or ambiguous paths reject the candidate. Limits match MEDIA_AND_ARCHIVES.md; manifest is at most 4 MiB, library JSON at most 20 MiB and media at most 19998 objects. Larger-library support remains a separate requirement before expanded release acceptance.
@@ -26,3 +26,5 @@ The same version-1 container carries a selected subject, chapter or individual c
 Sharing excludes progress by default. An explicit Include review history switch adds matching quiz attempts, review logs/schedules and learning snapshots/schedules, including snapshots for deleted items within the selected current collection. Media needed by those snapshots travels too. Deleted collections cannot be selected; quiz logs whose removed question has no surviving selected attempt cannot be attributed back to a collection. Use full-library backup for complete historical recovery. Personal preferences, daily plans, timers and focus-session reflections are always excluded from selected exports.
 
 Links/source IDs pointing outside the selection remain textual references; other private notes are not automatically pulled into a shared file. The export dialog explains this and the history choice. Picker cancellation writes nothing. Scope/history are saved before opening the system picker so recreation or a later screen selection cannot silently widen the export. Existing import preview/conflict rules apply; a selected export does not enable overwriting changed records.
+
+Full-library development v4 packs retain shared Anki provenance and source-media mappings. Selected sharing exports retain current card IDs/content and optional native review history, while omitting original hidden Anki fields/templates. Use full-library backup for complete original-source recovery.

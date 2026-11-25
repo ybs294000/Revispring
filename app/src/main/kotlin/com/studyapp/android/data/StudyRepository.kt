@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import com.studyapp.engine.*
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.encodeToString
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,7 +25,7 @@ import javax.inject.Singleton
         c.copy(attempts = a.map { PayloadStorage.decode<Attempt>(db, it.payload) }.sortedByDescending { it.startedAt },
             reviews = r.map { PayloadStorage.decode<ReviewState>(db, it.payload) }, logs = l.map { PayloadStorage.decode<ReviewLog>(db, it.payload) })
     }
-    val library = combine(quizLibrary, ContentStorage.observe(db)) { base, extra -> base.copy(study = extra) }
+    val library = combine(quizLibrary, ContentStorage.observe(db)) { base, extra -> base.copy(study = extra) }.flowOn(Dispatchers.Default)
     suspend fun save(subject: Subject) { require(validId(subject.id) && subject.name.isNotBlank() && subject.name.length <= 300); dao.put(SubjectRow(subject.id, subject.name.trim(), subject.archived)) }
     suspend fun save(chapter: Chapter) { require(validId(chapter.id) && chapter.name.isNotBlank() && chapter.name.length <= 300); dao.put(ChapterRow(chapter.id, chapter.subjectId, chapter.name.trim())) }
     suspend fun save(quiz: Quiz, now: Long = System.currentTimeMillis()) = db.withTransaction {
@@ -135,6 +137,7 @@ import javax.inject.Singleton
         reviews = dao.allReviews().map { PayloadStorage.decode<ReviewState>(db, it.payload) },
         reviewLogs = dao.allLogs().map { PayloadStorage.decode<ReviewLog>(db, it.payload) }, preferences = preferences,
         decks = extra.decks, notes = extra.notes, qaBanks = extra.qaBanks, learningStates = extra.learningStates, learningEvents = extra.learningEvents, sessions = extra.sessions, plans = extra.plans,
+        ankiArchives = extra.ankiArchives,
     )
     }
     suspend fun checkImport(pack: StudyPack) = db.withTransaction {
@@ -157,7 +160,7 @@ import javax.inject.Singleton
             reviews = merged(old.reviews, incoming.reviews) { it.questionId }, reviewLogs = merged(old.reviewLogs, incoming.reviewLogs) { it.id },
             decks = merged(old.decks, incoming.decks) { it.id }, notes = merged(old.notes, incoming.notes) { it.id }, qaBanks = merged(old.qaBanks, incoming.qaBanks) { it.id },
             learningStates = merged(old.learningStates, incoming.learningStates) { it.itemId }, learningEvents = merged(old.learningEvents, incoming.learningEvents) { it.id },
-            sessions = merged(old.sessions, incoming.sessions) { it.id }, plans = merged(old.plans, incoming.plans) { it.date })
+            sessions = merged(old.sessions, incoming.sessions) { it.id }, plans = merged(old.plans, incoming.plans) { it.date }, ankiArchives = merged(old.ankiArchives, incoming.ankiArchives) { it.id })
         Portability.validate(combined)
         return incoming
     }

@@ -18,6 +18,10 @@ data class LearningStateRow(@PrimaryKey val itemId: String, val sourceId: String
 @Entity(tableName = "daily_plans") data class DailyPlanRow(@PrimaryKey val date: String, val payload: String)
 
 @Dao interface ContentDao {
+    @Query("SELECT * FROM anki_archives") fun observeAnkiArchive(): Flow<List<AnkiArchiveRow>>
+    @Query("SELECT * FROM anki_archives") suspend fun allAnkiArchive(): List<AnkiArchiveRow>
+    @Upsert suspend fun put(row: AnkiArchiveRow)
+    @Query("DELETE FROM anki_archives WHERE id = :id") suspend fun deleteAnkiArchive(id: String)
     @Query("SELECT * FROM decks") fun observeDeck(): Flow<List<DeckRow>>
     @Query("SELECT * FROM decks") suspend fun allDeck(): List<DeckRow>
     @Query("SELECT * FROM decks WHERE id = :id") suspend fun getDeck(id: String): DeckRow?

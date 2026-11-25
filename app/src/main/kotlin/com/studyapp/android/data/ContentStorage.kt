@@ -9,6 +9,7 @@ data class StudyLibrary(
     val decks: List<Deck> = emptyList(), val notes: List<Note> = emptyList(), val qaBanks: List<QaBank> = emptyList(),
     val learningStates: List<LearningState> = emptyList(), val learningEvents: List<LearningEvent> = emptyList(),
     val sessions: List<StudySession> = emptyList(), val plans: List<DailyPlan> = emptyList(),
+    val ankiArchives: List<AnkiArchive> = emptyList(),
 ) { val items: List<LearningSnapshot> get() = LearningCatalog.items(decks, notes, qaBanks) }
 internal object ContentStorage {
     private val json get() = Portability.json
@@ -19,16 +20,18 @@ internal object ContentStorage {
         val history = combine(dao.observeLearningState(), dao.observeLearningEvent(), dao.observeStudySession(), dao.observeDailyPlan()) { s,e,t,p -> StudyLibrary(
             learningStates = s.map { PayloadStorage.decode<LearningState>(db, it.payload) }, learningEvents = e.map { PayloadStorage.decode<LearningEvent>(db, it.payload) },
             sessions = t.map { PayloadStorage.decode<StudySession>(db, it.payload) }.sortedByDescending { it.startedAt }, plans = p.map { PayloadStorage.decode<DailyPlan>(db, it.payload) }) }
-        return combine(content, history) { c,h -> c.copy(learningStates = h.learningStates, learningEvents = h.learningEvents, sessions = h.sessions, plans = h.plans) }
+        val complete = combine(content, dao.observeAnkiArchive()) { c, a -> c.copy(ankiArchives = a.map { PayloadStorage.decode<AnkiArchive>(db, it.payload) }) }
+        return combine(complete, history) { c,h -> c.copy(learningStates = h.learningStates, learningEvents = h.learningEvents, sessions = h.sessions, plans = h.plans) }
     }
     suspend fun snapshot(db: StudyDatabase): StudyLibrary {
         val d = db.contentDao()
         return StudyLibrary(d.allDeck().map { PayloadStorage.decode<Deck>(db, it.payload) }, d.allNote().map { PayloadStorage.decode<Note>(db, it.payload) }, d.allQaBank().map { PayloadStorage.decode<QaBank>(db, it.payload) },
             d.allLearningState().map { PayloadStorage.decode<LearningState>(db, it.payload) }, d.allLearningEvent().map { PayloadStorage.decode<LearningEvent>(db, it.payload) },
-            d.allStudySession().map { PayloadStorage.decode<StudySession>(db, it.payload) }, d.allDailyPlan().map { PayloadStorage.decode<DailyPlan>(db, it.payload) })
+            d.allStudySession().map { PayloadStorage.decode<StudySession>(db, it.payload) }, d.allDailyPlan().map { PayloadStorage.decode<DailyPlan>(db, it.payload) }, d.allAnkiArchive().map { PayloadStorage.decode<AnkiArchive>(db, it.payload) })
     }
     suspend fun write(db: StudyDatabase, pack: StudyPack) {
         val d = db.contentDao()
+        pack.ankiArchives.forEach { d.put(AnkiArchiveRow(it.id, PayloadStorage.encode(db, it))) }
         pack.decks.forEach { d.put(DeckRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
         pack.notes.forEach { d.put(NoteRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
         pack.qaBanks.forEach { d.put(QaBankRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }

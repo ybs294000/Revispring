@@ -8,11 +8,11 @@ internal fun validateLocation(id: String, subjectId: String, chapterId: String?,
     require(validId(id) && validId(subjectId) && (chapterId == null || validId(chapterId))) { "Invalid content identifiers" }
     text(title, 300, "Title")
 }
-@Serializable data class Flashcard(val id: String = newId(), val front: String, val back: String, val hint: String = "") {
-    fun validate() { require(validId(id)); text(front, 20_000, "Card front"); text(back, 40_000, "Card back"); require(hint.length <= 10_000) }
+@Serializable data class Flashcard(val id: String = newId(), val front: String, val back: String, val hint: String = "", val ankiOrigin: AnkiCardOrigin? = null) {
+    fun validate() { require(validId(id)); text(front, 20_000, "Card front"); text(back, 40_000, "Card back"); require(hint.length <= 10_000); ankiOrigin?.validate() }
 }
-@Serializable data class Deck(val id: String = newId(), val subjectId: String, val chapterId: String? = null, val title: String, val cards: List<Flashcard> = emptyList()) {
-    fun validate() { validateLocation(id, subjectId, chapterId, title); require(cards.size <= 2000 && cards.map { it.id }.distinct().size == cards.size) { "Too many or duplicate cards" }; cards.forEach { it.validate() } }
+@Serializable data class Deck(val id: String = newId(), val subjectId: String, val chapterId: String? = null, val title: String, val cards: List<Flashcard> = emptyList(), val ankiArchiveId: String? = null) {
+    fun validate() { validateLocation(id, subjectId, chapterId, title); require(cards.size <= 2000 && cards.map { it.id }.distinct().size == cards.size) { "Too many or duplicate cards" }; cards.forEach { it.validate() }; require(ankiArchiveId == null || validId(ankiArchiveId)) }
 }
 @Serializable data class Note(
     val id: String = newId(), val subjectId: String, val chapterId: String? = null, val title: String,

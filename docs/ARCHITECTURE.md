@@ -150,3 +150,10 @@ Progress/history is opt-in. Match attempts to selected quizzes and learning snap
 ## ADR 026: Plain SVG validation and immutable originals
 
 Use a pure SAX validator for a bounded inert SVG subset, without adding a graphics SDK or converting vector originals into raster bytes. Disable external entities, reject DTD/processing instructions, allowlist drawing markup/styles and bound references/depth/coordinates. Preserve exact UTF-8 bytes under their SHA-256 identity. Read verification repeats subset/dimension checks as well as digest verification. Android serves SVG only as pinned image resources; it never inserts imported vector markup inline into the trusted renderer document. Existing image authoring/zoom, native/Markdown bundles and damaged-object repair use the shared media adapter. Unsupported editor extensions are explicit errors/warnings, not silent conversions. See SVG_SUPPORT.md and VERIFICATION.md.
+
+
+## ADR 027: Shared Anki provenance and format 4
+
+Normalize original import metadata into one immutable source archive per import rather than copying all notes/models into every deck. Room schema 4 adds only the archive table; its payload uses the existing verified chunk adapter. JSON format 4 carries archives and optional native deck/card origins while retaining validated v1–3 input. Keep original scheduler fields separate from native learning history. Hashes allow an eventual exporter to detect edited native content. Do not infer ownership or activate original scripts from this metadata.
+
+Full-library backups retain originals and all referenced source media. Sharing selected current collections omits hidden original fields and origins, retaining current native IDs/content and explicitly requested native review snapshots. Complete original-source recovery requires a full backup. Source deletion retains current review snapshots; coherent archive/chunk/media maintenance remains required. Decode observed large payloads upstream of flowOn(Dispatchers.Default), leaving UI consumers with materialized values.

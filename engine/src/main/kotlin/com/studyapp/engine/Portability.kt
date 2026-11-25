@@ -8,14 +8,14 @@ object Portability {
     val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = false }
     fun encode(pack: StudyPack): String {
         validate(pack)
-        return json.encodeToString(pack.copy(version = 3)).also { require(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "Backup exceeds the 20 MB format limit" } }
+        return json.encodeToString(pack.copy(version = 4)).also { require(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "Backup exceeds the 20 MB format limit" } }
     }
     fun decode(text: String): StudyPack {
         require(text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "File exceeds 20 MB" }
-        return json.decodeFromString<StudyPack>(text.removePrefix("\uFEFF")).also(::validate).copy(version = 3)
+        return json.decodeFromString<StudyPack>(text.removePrefix("\uFEFF")).also(::validate).copy(version = 4)
     }
     fun validate(p: StudyPack) {
-        require(p.format == "studyapp" && p.version in 1..3) { "Unsupported StudyApp format/version" }
+        require(p.format == "studyapp" && p.version in 1..4) { "Unsupported StudyApp format/version" }
         fun <T> unique(xs: List<T>, id: (T) -> String) {
             require(xs.size <= 50_000 && xs.map(id).all(::validId) && xs.map(id).toSet().size == xs.size) { "Duplicate/empty identifiers or too many records" }
         }
@@ -44,6 +44,23 @@ object Portability {
         require(p.plans.size <= 5000 && p.plans.map { it.date }.distinct().size == p.plans.size) { "Duplicate/too many daily plans" }
         fun location(subject: String, chapter: String?) { require(subject in subjects && (chapter == null || chapters[chapter]?.subjectId == subject)) { "Study content has missing subject/chapter" } }
         p.decks.forEach { it.validate(); location(it.subjectId, it.chapterId) }
+        unique(p.ankiArchives) { it.id }; p.ankiArchives.forEach { it.validate() }
+        if (p.version < 4) require(p.ankiArchives.isEmpty() && p.decks.all { it.ankiArchiveId == null && it.cards.all { c -> c.ankiOrigin == null } }) { "Anki provenance requires format v4" }
+        val archives = p.ankiArchives.associateBy { it.id }
+        val archiveModels = p.ankiArchives.associate { a ->
+            val types = a.models.associateBy { it.id }
+            a.id to a.notes.associate { it.id to types.getValue(it.modelId) }
+        }
+        p.decks.forEach { deck ->
+            val archive = deck.ankiArchiveId?.let { requireNotNull(archives[it]) { "Missing Anki provenance archive" } }
+            deck.cards.forEach { card -> card.ankiOrigin?.let { origin ->
+                val source = requireNotNull(archive) { "Missing Anki provenance archive" }
+                val original = source.cards[card.id]
+                require(original != null && original.noteId == origin.noteId) { "Missing Anki card provenance" }
+                val model = archiveModels.getValue(source.id).getValue(original.noteId)
+                require(origin.templateOrdinal == (if (model.cloze) 0 else original.ordinal) && origin.clozeOrdinal == (if (model.cloze) original.ordinal + 1 else null)) { "Anki card provenance ordinal mismatch" }
+            } }
+        }
         p.notes.forEach { it.validate(); location(it.subjectId, it.chapterId) }
         p.qaBanks.forEach { it.validate(); location(it.subjectId, it.chapterId) }
         val content = LearningCatalog.items(p.decks, p.notes, p.qaBanks)

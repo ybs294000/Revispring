@@ -14,6 +14,24 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class) class DatabaseMigrationTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     @get:Rule val helper = MigrationTestHelper(instrumentation, StudyDatabase::class.java)
+    @Test fun versionThreeUpgradeAddsSharedProvenanceWithoutChangingExistingRows() = runBlocking {
+        val name = "migration-provenance-${newId()}.db"
+        val note = Note("old-note", "subject", title = "Existing note", markdown = "Keep my text")
+        val payload = Portability.json.encodeToString(Note.serializer(), note)
+        helper.createDatabase(name, 3).apply {
+            execSQL("INSERT INTO subjects(id,name,archived) VALUES('subject','Existing',0)")
+            execSQL("INSERT INTO notes(id,subjectId,payload) VALUES(?,?,?)", arrayOf(note.id, note.subjectId, payload))
+            close()
+        }
+        helper.runMigrationsAndValidate(name, 4, true, MIGRATION_3_4).apply {
+            query("SELECT payload FROM notes").use { assertTrue(it.moveToFirst()); assertEquals(payload, it.getString(0)) }
+            query("SELECT COUNT(*) FROM anki_archives").use { assertTrue(it.moveToFirst()); assertEquals(0, it.getInt(0)) }
+            close()
+        }
+        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        try { assertEquals(note, StudyRepository(db).snapshot().notes.single()) }
+        finally { db.close(); instrumentation.targetContext.deleteDatabase(name) }
+    }
     @Test fun versionOneUpgradePreservesQuizAndAttemptBytesAndAddsAllTables() = runBlocking {
         val name = "migration-${newId()}.db"
         val quiz = Quiz(id = "quiz", subjectId = "subject", title = "Existing quiz", questions = listOf(Question(id = "q", prompt = "Q", options = listOf(Option("a","A"),Option("b","B")), correctIds = setOf("a"))))
@@ -32,7 +50,7 @@ import org.junit.runner.RunWith
             query("SELECT payload FROM attempts").use { assertTrue(it.moveToFirst()); assertEquals(attemptJson, it.getString(0)) }
             close()
         }
-        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
         try {
             val pack = StudyRepository(db).snapshot()
             assertEquals(quiz, pack.quizzes.single()); assertEquals(attempt, pack.attempts.single())
