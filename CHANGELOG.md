@@ -7,6 +7,7 @@
 - Add independently Anki-generated format fixtures, native decompression and multi-megabyte storage tests.
 - Add private raster-image staging/deduplication, integrity-checked local renderer serving and bounded ZIP staging with path/conflict/CRC/cancellation checks. Add Settings actions for full-library native bundle export/import, including historical images, preview, cancellation and conflict rechecks. Add common Markdown/image ZIP import patterns from Obsidian/Notion exports, folder mapping and full warning previews, stable source-path IDs and safe native note links. Add image attachment actions across editors, meaningful descriptions and a native zoomable inspection gallery. Preserve current drafts across asynchronous attachment import and recreation; repair damaged image objects from validated identical bytes. Anki adapters remain in progress.
 - Add selected subject/chapter/collection bundles with required parent labels and images, opt-in matching history, saved picker scope and destination validation before writing. Personal settings/plans/focus reflections stay out of these sharing exports.
+- Add bounded plain SVG attachments, offline image display and native/Markdown bundle restoration with exact byte identity; reject active/external content and excessive reference expansion.
 - Keep the public 1.2 beta and installable checkpoint unchanged until expanded release verification is complete.
 
 ## 1.2.0 — release candidate, 2026-11-23

@@ -205,4 +205,29 @@ import org.junit.runner.RunWith
         assertEquals(before, deps.repository().snapshot())
         assertArrayEquals(bytes, images.readVerified(asset.id)!!.open().use { it.readBytes() })
     }
+    @Test fun markdownSvgBundleImportsExportsAndRestoresTheExactVectorBytes() = runBlocking {
+        val bytes = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"60\"><circle cx=\"50\" cy=\"30\" r=\"20\" fill=\"blue\"/></svg>".toByteArray()
+        val target = uri("vector-notes.zip")
+        context.contentResolver.openOutputStream(target)!!.use { output -> java.util.zip.ZipOutputStream(output).use { zip ->
+            for ((name, data) in mapOf("Page.md" to "# Vector\n![Vector](diagram.svg)".toByteArray(), "diagram.svg" to bytes)) {
+                zip.putNextEntry(java.util.zip.ZipEntry(name)); zip.write(data); zip.closeEntry()
+            }
+        } }
+        activity.scenario.onActivity { vm.message.value = null; vm.previewMarkdownBundle(target, subject.id, null) }
+        withTimeout(20000) { while (vm.busy.value) delay(25) }
+        assertNull(vm.message.value); assertTrue(vm.importWarnings.value.isEmpty())
+        assertEquals(1, vm.pendingMediaCount.value)
+        action("Import complete") { vm.confirmImport(false) }
+        val pack = deps.repository().snapshot(); val id = StudyBundle.mediaIds(pack).single()
+        cleanup += images.readVerified(id)!!.file.parentFile!!
+        assertArrayEquals(bytes, images.readVerified(id)!!.file.readBytes())
+        val exported = uri("vector-native.zip")
+        action("Bundle exported") { vm.exportBundle(exported) }
+        deps.database().clearAllTables(); images.readVerified(id)!!.file.parentFile!!.deleteRecursively()
+        preview(exported)
+        assertNull(images.readVerified(id))
+        action("Import complete") { vm.confirmImport(false) }
+        assertEquals(pack, deps.repository().snapshot())
+        assertArrayEquals(bytes, images.readVerified(id)!!.file.readBytes())
+    }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import com.studyapp.engine.MediaAsset
 import com.studyapp.engine.Portability
+import com.studyapp.engine.SafeSvg
 import com.studyapp.engine.validMediaId
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -48,7 +49,7 @@ import kotlinx.serialization.encodeToString
             }
             require(count > 0) { "Empty image" }
             val id = digest.digest().joinToString("") { "%02x".format(it) }
-            val asset = validateRaster(bytes, id, count, name)
+            val asset = validateImage(bytes, id, count, name)
             File(stage, "metadata.json").outputStream().use { output ->
                 output.write(Portability.json.encodeToString(asset).toByteArray(Charsets.UTF_8)); output.fd.sync()
             }
@@ -86,14 +87,19 @@ import kotlinx.serialization.encodeToString
                 count += read; require(count <= MAX_BYTES) { "Image exceeds 20 MiB" }; digest.update(buffer, 0, read)
             }
         }
-        return validateRaster(file, digest.digest().joinToString("") { "%02x".format(it) }, count, name)
+        return validateImage(file, digest.digest().joinToString("") { "%02x".format(it) }, count, name)
     }
 
-    private fun validateRaster(file: File, id: String, count: Long, name: String): MediaAsset {
+    private fun validateImage(file: File, id: String, count: Long, name: String): MediaAsset {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         val mime = bounds.outMimeType
-        require(mime in RASTER_TYPES) { "Unsupported image; use PNG, JPEG, WebP or GIF" }
+        if (mime !in RASTER_TYPES) {
+            val prefix = file.inputStream().use { input -> val buffer = ByteArray(512); val read = input.read(buffer); if (read > 0) String(buffer, 0, read, Charsets.UTF_8) else "" }
+            require(count <= 2 * 1024 * 1024 && prefix.trimStart('\uFEFF', ' ', '\t', '\r', '\n').startsWith('<')) { "Unsupported image; use PNG, JPEG, WebP, GIF or a plain SVG up to 2 MiB" }
+            val size = SafeSvg.inspect(file.readBytes())
+            return MediaAsset(id, name, "image/svg+xml", count, size.width, size.height).also { it.validate() }
+        }
         val asset = MediaAsset(id, name, mime, count, bounds.outWidth, bounds.outHeight)
         asset.validate()
         // Bounds alone accept corrupt/truncated inputs. Require an actual bounded decode too.
@@ -121,13 +127,17 @@ import kotlinx.serialization.encodeToString
         return try {
             val asset = Portability.json.decodeFromString<MediaAsset>(metadata.readText(Charsets.UTF_8))
             asset.validate()
-            if (asset.id != id || asset.mimeType !in RASTER_TYPES || asset.bytes != content.length()) return null
+            if (asset.id != id || asset.mimeType !in RASTER_TYPES + "image/svg+xml" || asset.bytes != content.length()) return null
             val digest = MessageDigest.getInstance("SHA-256")
             content.inputStream().use { input ->
                 val buffer = ByteArray(32 * 1024)
                 while (true) { val read = input.read(buffer); if (read == -1) break; digest.update(buffer, 0, read) }
             }
             if (digest.digest().joinToString("") { "%02x".format(it) } != id) return null
+            if (asset.mimeType == "image/svg+xml") {
+                val size = SafeSvg.inspect(content.readBytes())
+                return if (size.width == asset.width && size.height == asset.height) VerifiedImage(asset, content) else null
+            }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(content.path, bounds)
             if (bounds.outMimeType != asset.mimeType || bounds.outWidth != asset.width || bounds.outHeight != asset.height) null else VerifiedImage(asset, content)

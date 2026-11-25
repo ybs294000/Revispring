@@ -82,6 +82,24 @@ import org.junit.runner.RunWith
             }
         } finally { stored.file.parentFile!!.deleteRecursively() }
     }
+    @Test fun safeSvgDecodesAsAnImageAndItsActualPixelsAreAvailableOffline() {
+        val storage = ImageStorage(ApplicationProvider.getApplicationContext<Context>())
+        val bytes = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"60\"><rect width=\"100\" height=\"60\" fill=\"#1234cc\"/></svg>".toByteArray()
+        val asset = storage.import(bytes.inputStream(), "vector.svg")
+        val stored = storage.readVerified(asset.id)!!
+        try {
+            show("![Blue vector](media:${asset.id})")
+            assertEquals("100", evaluate("document.querySelector('img').naturalWidth"))
+            assertEquals("60", evaluate("document.querySelector('img').naturalHeight"))
+            assertEquals("true", evaluate("document.querySelector('svg') === null"))
+            assertEquals("\"18,52,204,255\"", evaluate("(function(){var c=document.createElement('canvas');c.width=100;c.height=60;c.getContext('2d').drawImage(document.querySelector('img'),0,0);return Array.from(c.getContext('2d').getImageData(50,30,1,1).data).join(',')})()"))
+            activity.scenario.onActivity {
+                web.resource(Uri.parse(RichDocument.ORIGIN + "/media/" + asset.id)).also { response ->
+                    assertEquals(200, response.statusCode); assertEquals("image/svg+xml", response.mimeType); response.data.close()
+                }
+            }
+        } finally { stored.file.parentFile!!.deleteRecursively() }
+    }
     @Test fun localNoteLinkInvokesOnlyNativeNavigationAndKeepsPinnedDocument() {
         show("[Read the next note](note:local-note)")
         val opened = AtomicReference<String>()

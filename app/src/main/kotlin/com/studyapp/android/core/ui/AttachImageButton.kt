@@ -63,12 +63,12 @@ data class ImageField(val id: String, val label: String)
             }
             OutlinedTextField(description, { description = it.take(300).replace('\n', ' ').replace('\r', ' ').replace('\t', ' '); error = null }, singleLine = true,
                 enabled = pendingUri == null, label = { Text("Image description") }, modifier = Modifier.fillMaxWidth())
-            Text("Describe what matters for someone who cannot see the image. It will be inserted at the end of the selected field. PNG, JPEG, WebP and GIF, up to 20 MiB.", style = MaterialTheme.typography.bodySmall)
+            Text("Describe what matters for someone who cannot see the image. It will be inserted at the end of the selected field. Raster images up to 20 MiB; plain SVG drawings up to 2 MiB.", style = MaterialTheme.typography.bodySmall)
             if (pendingUri != null) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Importing image…") }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }, confirmButton = {
-        TextButton({ focus.clearFocus(); error = null; picker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/gif")) },
+        TextButton({ focus.clearFocus(); error = null; picker.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml")) },
             enabled = description.isNotBlank() && fields.any { it.id == field } && pendingUri == null) { Text("Choose image") }
     }, dismissButton = { TextButton({ pendingUri = null; show = false }) { Text("Cancel") } })
 }

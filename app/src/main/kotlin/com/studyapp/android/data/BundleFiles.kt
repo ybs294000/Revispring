@@ -36,7 +36,7 @@ import kotlinx.coroutines.*
                         require(textBytes <= Portability.MAX_BYTES) { "Markdown bundle text exceeds 20 MiB" }
                         markdown[path] = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(file.readBytes())).toString()
                     }
-                    "png", "jpg", "jpeg", "webp", "gif" -> try {
+                    "png", "jpg", "jpeg", "webp", "gif", "svg" -> try {
                         media[path] = images.inspect(file, path.substringAfterLast('/'), checkActive)
                     } catch (error: IllegalArgumentException) { warnings += "$path: ${error.message ?: "Unsupported image"}" }
                     else -> warnings += "$path: File type not imported"

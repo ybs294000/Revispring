@@ -33,6 +33,24 @@ import org.junit.runner.RunWith
         return ByteArrayOutputStream().use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output); bitmap.recycle(); output.toByteArray() }
     }
     private fun reject(block: () -> Unit) { try { block(); fail("Invalid image accepted") } catch (_: IllegalArgumentException) {} }
+    @Test fun safeSvgKeepsExactBytesDimensionsAndRepairableIdentity() {
+        val bytes = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 60\"><rect width=\"100\" height=\"60\" fill=\"#123456\"/></svg>".toByteArray()
+        val asset = storage.import(bytes.inputStream(), "diagram.svg")
+        assertEquals("image/svg+xml", asset.mimeType); assertEquals(100, asset.width); assertEquals(60, asset.height)
+        val content = storage.readVerified(asset.id)!!.file
+        assertArrayEquals(bytes, content.readBytes())
+        val output = ByteArrayOutputStream(); storage.export(asset.id, output); assertArrayEquals(bytes, output.toByteArray())
+        content.writeText("bad")
+        assertNull(storage.readVerified(asset.id)); assertEquals(asset.id, storage.import(bytes.inputStream(), "diagram.svg").id)
+        assertArrayEquals(bytes, storage.readVerified(asset.id)!!.file.readBytes())
+    }
+    @Test fun svgScriptsExternalEntitiesResourcesAndCyclesNeverPublish() {
+        listOf("<script>alert(1)</script>", "<use href=\"https://invalid.example/x\"/>", "<use id=\"self\" href=\"#self\"/>", "<rect onload=\"alert(1)\"/>").forEach { body ->
+            reject { storage.import("<svg xmlns=\"http://www.w3.org/2000/svg\">$body</svg>".toByteArray().inputStream(), "unsafe.svg") }
+        }
+        reject { storage.import("<!DOCTYPE svg SYSTEM \"file:///etc/passwd\"><svg xmlns=\"http://www.w3.org/2000/svg\"/>".toByteArray().inputStream(), "external.svg") }
+        assertTrue(File(root, "study-media").list()!!.isEmpty())
+    }
     @Test fun deduplicatesExactBytesAndRoundTripsWithoutUsingNameAsPath() {
         val data = png()
         val first = storage.import(data.inputStream(), "../../lecture.png")
