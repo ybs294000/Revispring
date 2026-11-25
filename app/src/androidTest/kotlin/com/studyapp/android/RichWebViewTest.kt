@@ -7,6 +7,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.studyapp.android.core.ui.RichWebView
 import com.studyapp.engine.Portability
 import com.studyapp.engine.RichDocument
+import com.studyapp.android.data.ImageStorage
+import androidx.test.core.app.ApplicationProvider
+import android.content.Context
+import android.graphics.Bitmap
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -56,5 +61,24 @@ import org.junit.runner.RunWith
                 web.resource(Uri.parse(uri)).also { response -> assertEquals(uri, 404, response.statusCode); response.data.close() }
             }
         }
+    }
+    @Test fun privateImageRendersOfflineAndTamperedBytesAreBlocked() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val bitmap = Bitmap.createBitmap(43, 27, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.GREEN)
+        val bytes = ByteArrayOutputStream().use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output); bitmap.recycle(); output.toByteArray() }
+        val storage = ImageStorage(context)
+        val asset = storage.import(bytes.inputStream(), "diagram.png")
+        val stored = storage.readVerified(asset.id)!!
+        try {
+            show("![A labelled diagram](media:${asset.id})")
+            assertEquals("43", evaluate("document.querySelector('img').naturalWidth"))
+            assertEquals("27", evaluate("document.querySelector('img').naturalHeight"))
+            assertEquals("\"A labelled diagram\"", evaluate("document.querySelector('img').alt"))
+            stored.file.writeBytes(byteArrayOf(1, 2, 3))
+            activity.scenario.onActivity {
+                web.resource(Uri.parse(RichDocument.ORIGIN + "/media/" + asset.id)).also { response -> assertEquals(404, response.statusCode); response.data.close() }
+            }
+        } finally { stored.file.parentFile!!.deleteRecursively() }
     }
 }

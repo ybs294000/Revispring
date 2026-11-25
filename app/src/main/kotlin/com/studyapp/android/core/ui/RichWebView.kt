@@ -11,6 +11,8 @@ import android.webkit.*
 import androidx.annotation.Keep
 import androidx.webkit.WebViewAssetLoader
 import com.studyapp.engine.RichDocument
+import com.studyapp.engine.validMediaId
+import com.studyapp.android.data.ImageStorage
 import java.io.ByteArrayInputStream
 import java.util.UUID
 
@@ -20,6 +22,7 @@ import java.util.UUID
 @SuppressLint("SetJavaScriptEnabled")
 internal class RichWebView(context: Context, private val ready: (String, Int, Int) -> Unit, private val failed: () -> Unit = {}) : WebView(context) {
     private val assets = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context)).build()
+    private val images = ImageStorage(context.applicationContext)
     private data class Document(val html: String, val path: String)
     @Volatile private var currentDocument: Document? = null
     private var closed = false
@@ -68,6 +71,14 @@ internal class RichWebView(context: Context, private val ready: (String, Int, In
         val local = uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && (uri.port == -1 || uri.port == 443) && uri.query == null && uri.fragment == null
         val document = currentDocument
         if (local && document != null && path == document.path) return WebResourceResponse("text/html", "UTF-8", 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(document.html.toByteArray(Charsets.UTF_8)))
+        if (local && path.startsWith("/media/")) {
+            val id = path.removePrefix("/media/")
+            if (!validMediaId(id)) return blocked()
+            val image = images.readVerified(id) ?: return blocked()
+            return try {
+                WebResourceResponse(image.asset.mimeType, null, 200, "OK", mapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff"), image.open())
+            } catch (_: java.io.IOException) { blocked() }
+        }
         val allowed = local && (
             path in setOf("/assets/math/katex.min.js", "/assets/math/katex.min.css", "/assets/math/contrib/mhchem.min.js", "/assets/study-renderer.js") ||
                 path.matches(Regex("/assets/math/fonts/[A-Za-z0-9_-]+\\.woff2"))

@@ -1,0 +1,116 @@
+package com.studyapp.android.data
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import com.studyapp.engine.MediaAsset
+import com.studyapp.engine.Portability
+import com.studyapp.engine.validMediaId
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.serialization.encodeToString
+
+/** Blocking private-file adapter; callers use Dispatchers.IO. Imported names never become paths.
+ * Immutable objects are retained until coherent library/history-aware reclamation is available.
+ */
+@Singleton class ImageStorage @Inject constructor(@ApplicationContext context: Context) {
+    private val root = File(context.filesDir, "study-media")
+    private val lock = Any()
+
+    /** The caller owns [input]. Cancellation checks run between bounded reads and before publication. */
+    fun import(input: InputStream, name: String, checkActive: () -> Unit = {}): MediaAsset {
+        require(name.isNotBlank() && name.length <= 255 && name.none { it.code < 32 }) { "Invalid image name" }
+        synchronized(lock) { require(root.isDirectory || root.mkdirs()) { "Cannot create private media storage" } }
+        val stage = File(root, ".stage-${UUID.randomUUID()}")
+        require(stage.mkdir()) { "Cannot stage image" }
+        try {
+            val bytes = File(stage, "content")
+            val digest = MessageDigest.getInstance("SHA-256")
+            var count = 0L
+            bytes.outputStream().use { output ->
+                val buffer = ByteArray(32 * 1024)
+                while (true) {
+                    checkActive()
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    if (read == 0) continue
+                    count += read
+                    require(count <= MAX_BYTES) { "Image exceeds 20 MiB" }
+                    output.write(buffer, 0, read); digest.update(buffer, 0, read)
+                }
+                output.fd.sync()
+            }
+            require(count > 0) { "Empty image" }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(bytes.path, bounds)
+            val mime = bounds.outMimeType
+            require(mime in RASTER_TYPES) { "Unsupported image; use PNG, JPEG, WebP or GIF" }
+            val id = digest.digest().joinToString("") { "%02x".format(it) }
+            val asset = MediaAsset(id, name, mime, count, bounds.outWidth, bounds.outHeight)
+            asset.validate()
+            // Bounds alone accept corrupt/truncated inputs. Require an actual bounded decode too.
+            val sample = BitmapFactory.Options().apply {
+                inSampleSize = 1
+                while (bounds.outWidth / inSampleSize > 1024 || bounds.outHeight / inSampleSize > 1024) inSampleSize *= 2
+            }
+            val bitmap = BitmapFactory.decodeFile(bytes.path, sample)
+            require(bitmap != null) { "Image data could not be decoded" }
+            bitmap.recycle()
+            File(stage, "metadata.json").outputStream().use { output ->
+                output.write(Portability.json.encodeToString(asset).toByteArray(Charsets.UTF_8)); output.fd.sync()
+            }
+            checkActive()
+            synchronized(lock) {
+                val target = File(root, id)
+                if (target.exists()) {
+                    // Never overwrite an existing immutable object, even if its file was damaged.
+                    require(readVerified(id) != null) { "Existing image is damaged; restore it from a backup" }
+                } else require(stage.renameTo(target)) { "Cannot save image" }
+            }
+            return asset
+        } finally {
+            // Only this adapter's generated staging directory, never any caller-provided path.
+            stage.deleteRecursively()
+        }
+    }
+
+    data class VerifiedImage(val asset: MediaAsset, val file: File) {
+        fun open(): InputStream = FileInputStream(file)
+    }
+
+    /** Verify bytes before serving/exporting; a missing or corrupt image is never a successful read. */
+    fun readVerified(id: String): VerifiedImage? {
+        if (!validMediaId(id)) return null
+        val folder = File(root, id)
+        val metadata = File(folder, "metadata.json")
+        val content = File(folder, "content")
+        if (!metadata.isFile || metadata.length() !in 1..4096 || !content.isFile || content.length() !in 1..MAX_BYTES) return null
+        return try {
+            val asset = Portability.json.decodeFromString<MediaAsset>(metadata.readText(Charsets.UTF_8))
+            asset.validate()
+            if (asset.id != id || asset.mimeType !in RASTER_TYPES || asset.bytes != content.length()) return null
+            val digest = MessageDigest.getInstance("SHA-256")
+            content.inputStream().use { input ->
+                val buffer = ByteArray(32 * 1024)
+                while (true) { val read = input.read(buffer); if (read == -1) break; digest.update(buffer, 0, read) }
+            }
+            if (digest.digest().joinToString("") { "%02x".format(it) } != id) null else VerifiedImage(asset, content)
+        } catch (_: IllegalArgumentException) { null } catch (_: java.io.IOException) { null }
+    }
+
+    fun export(id: String, output: OutputStream) {
+        val image = requireNotNull(readVerified(id)) { "Image is missing or damaged" }
+        image.open().use { it.copyTo(output) }
+    }
+
+    companion object {
+        private const val MAX_BYTES = 20 * 1024 * 1024L
+        private val RASTER_TYPES = setOf("image/png", "image/jpeg", "image/webp", "image/gif")
+    }
+}

@@ -1,0 +1,11 @@
+# Private media and archive boundary
+
+Implementation is in progress. The public 1.2 beta does not yet provide attachments or bundle imports.
+
+`ImageStorage` stages raster images in app-private storage. Imported filenames are display metadata only. The SHA-256 of the bytes identifies an immutable object containing content and metadata. PNG, JPEG, WebP and GIF require recognized decoder MIME, bounded dimensions (12000 per axis, 40 million pixels), at most 20 MiB and a successful sampled bitmap decode. Other types, including SVG for now, fail explicitly. This decoder check is not a promise that every image frame or format extension is supported. Read/export verifies stored metadata, size and digest. Failed/cancelled imports clean their own staging directory. Existing damaged objects are reported, never silently replaced.
+
+The restricted rich renderer serves verified images only at its pinned local `/media/<sha256>` address. All other media URLs remain blocked. User-facing attachment controls, zoom/accessibility acceptance, SVG handling, backup manifests, history-aware reclamation and native/Anki bundle integration are unfinished. Immutable objects currently remain on disk; future reclamation must consider historical snapshots and in-progress imports.
+
+`SafeZip` first copies a bounded archive into private staging, then uses the central directory plus streamed size/CRC checks to validate every file before returning a staged candidate. It never extracts directly into the library. Paths cannot be absolute, traverse parents, contain backslashes/drive syntax or collide under Unicode normalization/case folding. Members become ordinary files, never symlinks. Default bounds: 256 MiB compressed, 512 MiB expanded, 128 MiB per entry, 20000 entries and maximum expansion ratio 2000. Callers can supply smaller limits. Cancellation propagates; failure cleans only generated staging. Caller-owned input streams remain caller-owned. Staged candidates must be closed after preview/import.
+
+This boundary does not itself validate a native manifest, resolve Markdown assets, parse APKG data or commit content. Those adapters must validate their complete candidate and conflicts before a transaction. Imported media must be represented in portable backups before attachment authoring is exposed as finished functionality.

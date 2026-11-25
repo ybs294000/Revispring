@@ -1,0 +1,79 @@
+package com.studyapp.android
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.studyapp.android.data.ImageStorage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
+import java.util.UUID
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class) class ImageStorageTest {
+    private lateinit var root: File
+    private lateinit var storage: ImageStorage
+    @Before fun setup() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        root = File(app.cacheDir, "image-test-${UUID.randomUUID()}").apply { mkdirs() }
+        storage = ImageStorage(object : ContextWrapper(app) { override fun getFilesDir(): File = root })
+    }
+    @After fun cleanup() { root.deleteRecursively() }
+    private fun png(): ByteArray {
+        val bitmap = Bitmap.createBitmap(40, 24, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.BLUE)
+        return ByteArrayOutputStream().use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output); bitmap.recycle(); output.toByteArray() }
+    }
+    private fun reject(block: () -> Unit) { try { block(); fail("Invalid image accepted") } catch (_: IllegalArgumentException) {} }
+    @Test fun deduplicatesExactBytesAndRoundTripsWithoutUsingNameAsPath() {
+        val data = png()
+        val first = storage.import(data.inputStream(), "../../lecture.png")
+        val second = storage.import(data.inputStream(), "Renamed.jpg")
+        assertEquals(first.id, second.id)
+        assertEquals("image/png", second.mimeType)
+        assertEquals(40, second.width); assertEquals(24, second.height)
+        val output = ByteArrayOutputStream(); storage.export(first.id, output)
+        assertArrayEquals(data, output.toByteArray())
+        assertEquals(listOf(first.id), File(root, "study-media").list()!!.toList())
+        assertNull(storage.readVerified("../../lecture.png"))
+        assertEquals("../../lecture.png", storage.readVerified(first.id)!!.asset.name)
+    }
+    @Test fun rejectsSpoofedEmptyBrokenAndHugeInputsWithoutPublishingFiles() {
+        reject { storage.import(byteArrayOf().inputStream(), "empty.png") }
+        reject { storage.import("<svg onload='alert(1)'></svg>".byteInputStream(), "looks-like.png") }
+        reject { storage.import(png().take(25).toByteArray().inputStream(), "broken.png") }
+        val huge = object : InputStream() {
+            private var remaining = 21 * 1024 * 1024
+            override fun read(): Int = if (remaining-- > 0) 0 else -1
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (remaining <= 0) return -1
+                val n = minOf(remaining, len); b.fill(0, off, off + n); remaining -= n; return n
+            }
+        }
+        reject { storage.import(huge, "huge.png") }
+        assertTrue(File(root, "study-media").list()!!.isEmpty())
+    }
+    @Test fun cancellationLeavesNoPartialObjectAndCallerRetainsStreamOwnership() {
+        var closed = false
+        val stream = object : ByteArrayInputStream(png()) { override fun close() { closed = true; super.close() } }
+        try { storage.import(stream, "test.png") { throw java.util.concurrent.CancellationException() }; fail("Cancellation swallowed") }
+        catch (_: java.util.concurrent.CancellationException) {}
+        assertFalse(closed)
+        assertTrue(File(root, "study-media").list()!!.isEmpty())
+        stream.close()
+    }
+    @Test fun corruptionIsDetectedAndNeverOverwrittenByDeduplication() {
+        val data = png(); val image = storage.import(data.inputStream(), "test.png")
+        val file = storage.readVerified(image.id)!!.file
+        file.writeBytes(data.clone().apply { this[lastIndex] = (this[lastIndex].toInt() xor 1).toByte() })
+        assertNull(storage.readVerified(image.id))
+        reject { storage.import(data.inputStream(), "test.png") }
+        reject { storage.export(image.id, ByteArrayOutputStream()) }
+    }
+}
