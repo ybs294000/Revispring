@@ -14,7 +14,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixtures", type=Path, default=Path("artifacts/anki-fixtures"))
     parser.add_argument("--output", type=Path, default=Path("engine/src/test/resources/anki/model-formats.json"))
+    parser.add_argument("--write-android-database-fixture", action="store_true")
     args = parser.parse_args()
+    if args.write_android_database_fixture:
+        for kind in ("legacy", "modern"):
+            with zipfile.ZipFile(args.fixtures / f"{kind}-scheduled.apkg") as source:
+                data = source.read("collection.anki21" if kind == "legacy" else "collection.anki21b")
+            target = Path(f"app/src/androidTest/assets/anki/{kind}-collection.zst")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(zstandard.ZstdCompressor().compress(data) if kind == "legacy" else data)
     with tempfile.TemporaryDirectory(prefix="anki-model-fixtures-") as temporary:
         def database(kind):
             with zipfile.ZipFile(args.fixtures / f"{kind}-content.apkg") as package:
