@@ -19,6 +19,8 @@ object SafeSvg {
     private val tags = setOf("svg", "g", "defs", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan", "textPath", "linearGradient", "radialGradient", "stop", "clipPath", "mask", "pattern", "marker", "symbol", "use", "title", "desc")
     private val properties = setOf("fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "opacity", "color", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline", "alignment-baseline", "letter-spacing", "word-spacing", "stop-color", "stop-opacity", "clip-path", "clip-rule", "mask", "marker-start", "marker-mid", "marker-end", "paint-order", "vector-effect", "visibility", "display", "shape-rendering", "text-rendering", "image-rendering")
     private val attributes = properties + setOf("id", "class", "style", "version", "width", "height", "x", "y", "x1", "x2", "y1", "y2", "dx", "dy", "r", "rx", "ry", "cx", "cy", "fx", "fy", "fr", "d", "points", "transform", "viewBox", "preserveAspectRatio", "href", "gradientUnits", "gradientTransform", "spreadMethod", "offset", "clipPathUnits", "maskUnits", "maskContentUnits", "patternUnits", "patternContentUnits", "patternTransform", "markerUnits", "markerWidth", "markerHeight", "refX", "refY", "orient", "startOffset", "textLength", "lengthAdjust", "role", "aria-label")
+    private val numericStyles = setOf("fill-opacity", "stroke-width", "stroke-opacity", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "opacity", "font-size", "letter-spacing", "word-spacing", "stop-opacity")
+    private val numericAttributes = numericStyles + setOf("width", "height", "x", "y", "x1", "x2", "y1", "y2", "dx", "dy", "r", "rx", "ry", "cx", "cy", "fx", "fy", "fr", "points", "transform", "viewBox", "gradientTransform", "patternTransform", "offset", "markerWidth", "markerHeight", "refX", "refY", "orient", "startOffset", "textLength")
     private val identifier = Regex("[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}")
     private val number = Regex("[-+]?(?:[0-9]*\\.[0-9]+|[0-9]+\\.?[0-9]*)(?:[eE][-+]?[0-9]+)?")
     private val localUrl = Regex("""url\(\s*(['"]?)#([A-Za-z0-9_.:-]+)\1\s*\)""", RegexOption.IGNORE_CASE)
@@ -83,11 +85,12 @@ object SafeSvg {
                         val split = declaration.indexOf(':'); require(split > 0) { "Invalid SVG style" }
                         val property = declaration.substring(0, split).trim()
                         require(property in properties) { "SVG style property is unsupported: $property" }
-                        paint(declaration.substring(split + 1).trim(), node)
+                        val styleValue = declaration.substring(split + 1).trim()
+                        paint(styleValue, node); if (property in numericStyles) numbers(styleValue)
                     }
                     "d" -> { require(value.matches(Regex("[MmLlHhVvCcSsQqTtAaZz0-9eE+.,\\s-]*"))) { "Invalid SVG path" }; numbers(value) }
                     "aria-label", "class", "role" -> Unit
-                    else -> { paint(value, node); if (name !in setOf("font-family", "id")) numbers(value) }
+                    else -> { paint(value, node); if (name in numericAttributes) numbers(value) }
                 }
             }
             stack += node

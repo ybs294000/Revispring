@@ -127,6 +127,13 @@ import com.studyapp.android.core.StudyTheme
                 }
             }
         }
+        val exportWarnings by vm.exportWarnings.collectAsStateWithLifecycle()
+        if (exportWarnings.isNotEmpty()) AlertDialog(onDismissRequest = { vm.exportWarnings.value = emptyList() },
+            title = { Text("Anki export details") }, text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    exportWarnings.forEach { Text(it) }
+                }
+            }, confirmButton = { TextButton({ vm.exportWarnings.value = emptyList() }) { Text("Done") } })
         pending?.let { pack ->
             val mediaCount by vm.pendingMediaCount.collectAsStateWithLifecycle()
             val warnings by vm.importWarnings.collectAsStateWithLifecycle()
@@ -139,8 +146,8 @@ import com.studyapp.android.core.StudyTheme
                     Text("${pack.attempts.size} quiz attempts · ${pack.learningEvents.size} study reviews · ${pack.sessions.size} sessions · ${pack.plans.size} daily plans")
                     if (mediaCount > 0) Text("$mediaCount verified images included")
                     if (locations.isNotEmpty()) {
-                        Text("Folder mapping", style = MaterialTheme.typography.titleSmall)
-                        Text("A shared enclosing folder is treated as the bundle wrapper. Subfolders become units; importing inside an existing unit uses that unit for every note.", style = MaterialTheme.typography.bodySmall)
+                        Text("Content mapping", style = MaterialTheme.typography.titleSmall)
+                        Text(if (pack.ankiArchives.isNotEmpty()) "Anki parent deck paths become unit labels. Importing inside an existing unit uses it for all imported decks." else "A shared enclosing folder is treated as the bundle wrapper. Subfolders become units; importing inside an existing unit uses that unit for every note.", style = MaterialTheme.typography.bodySmall)
                         locations.take(3).forEach { Text("${it.sourcePath} → ${it.unitName ?: "Subject root"}", style = MaterialTheme.typography.bodySmall) }
                     }
                     if (warnings.isNotEmpty()) {

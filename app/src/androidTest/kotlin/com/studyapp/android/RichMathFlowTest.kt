@@ -25,6 +25,7 @@ import dagger.hilt.android.EntryPointAccessors
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.*
@@ -32,7 +33,7 @@ import org.junit.Assert.*
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class) class RichMathFlowTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>(ComposeUiTestConfig())
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>(ComposeUiTestConfig(testTimeout = 3.minutes))
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val deps get() = EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(), TestDependencies::class.java)
     private val settings get() = EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(), ReminderDependencies::class.java).settings()
@@ -55,8 +56,12 @@ import org.junit.runner.RunWith
     private fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText().trim() }
     private fun waitFor(text: String) { rule.waitUntil(20_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
     private fun click(text: String) {
-        rule.waitUntil(20_000) { rule.onAllNodes(hasText(text) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNode(hasText(text) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) { it() }
+        val matcher = hasText(text) and hasClickAction()
+        if (rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) {
+            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(matcher)
+        }
+        rule.waitUntil("Clickable control: $text", 20_000) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(matcher).performSemanticsAction(SemanticsActions.OnClick) { it() }
     }
     @SuppressLint("PrivateApi") // Test-only root discovery on API26, before WindowInspector existed.
     private fun views(): List<RichWebView> {
@@ -135,7 +140,10 @@ import org.junit.runner.RunWith
     @Test fun cardMathPreviewRetainsDraftAtLargeTextInLandscape() {
         shell("settings put system font_scale 2.0"); rule.activityRule.scenario.recreate()
         rule.waitUntil(15_000) { rule.activity.resources.configuration.fontScale >= 1.9f }
-        click("Mathematics"); click("Flashcards"); click("Formula cards"); click("Edit")
+        click("Mathematics"); click("Flashcards"); click("Formula cards")
+        // Large fonts place the first card below the collection controls in the lazy list.
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Edit") and hasClickAction())
+        click("Edit")
         rule.onNode(hasSetTextAction() and hasText("Front")).performScrollTo().performTextReplacement("Draft water \\(H_2O\\)")
         rule.onNodeWithText("Preview content").performScrollTo(); click("Preview content"); waitFor("Card preview")
         rule.activityRule.scenario.recreate(); waitFor("Card preview")

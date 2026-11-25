@@ -6,10 +6,7 @@ import java.io.File
 import kotlinx.serialization.json.*
 
 internal typealias AnkiRawCard = AnkiCardRecord
-internal data class AnkiCollectionData(
-    val createdSeconds: Long, val decks: Map<String, String>, val models: Map<String, AnkiModel>,
-    val notes: Map<String, AnkiNote>, val cards: List<AnkiRawCard>,
-)
+internal typealias AnkiCollectionData = AnkiCollection
 
 /** Bounded read-only adapter, not an Anki scheduler. No imported SQL or template is executed. */
 internal object AnkiDatabase {

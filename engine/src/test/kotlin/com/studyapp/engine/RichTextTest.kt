@@ -5,6 +5,14 @@ import org.junit.Test
 import org.jsoup.Jsoup
 
 class RichTextTest {
+    @Test fun htmlCodeAndQuotedTagAttributesKeepLiteralDelimitersWhileRealMathStillRenders() {
+        val source = "<div><pre><code>\\(literal\\)</code></pre><img alt=\"a > b <code> \\(label\\)\" src=\"missing.png\"><span title=\"\\(title\\)\">\\(actual\\)</span></div>"
+        val rendered = RichText.render(source)
+        assertEquals(1, rendered.mathCount)
+        assertTrue(rendered.html.contains("literal")); assertFalse(rendered.html.contains("RVMATH"))
+        assertEquals("actual", org.jsoup.Jsoup.parseBodyFragment(rendered.html).selectFirst(".math-source")!!.attr("data-tex"))
+        assertEquals(1, MathText.ranges("`<code>` then \\(real\\)").size)
+    }
     private val media = "a".repeat(64)
     private fun rejects(block: () -> Unit) { try { block(); fail("Expected validation failure") } catch (_: IllegalArgumentException) {} }
 

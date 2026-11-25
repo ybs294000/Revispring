@@ -22,7 +22,7 @@ import com.studyapp.engine.MarkdownLocation
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (warnings.isNotEmpty()) item { Text("${warnings.size} warnings", style = MaterialTheme.typography.titleMedium) }
                     items(warnings) { Text(it) }
-                    if (locations.isNotEmpty()) item { Text("Folder mapping", style = MaterialTheme.typography.titleMedium) }
+                    if (locations.isNotEmpty()) item { Text("Content mapping", style = MaterialTheme.typography.titleMedium) }
                     items(locations) { location -> Text("${location.sourcePath}\n→ ${location.unitName ?: "Subject root"}") }
                 }
             }

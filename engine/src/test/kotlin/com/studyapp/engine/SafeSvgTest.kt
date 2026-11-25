@@ -48,4 +48,9 @@ class SafeSvgTest {
         assertEquals(SafeSvg.Dimensions(100, 60), inspect("<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + svg("")))
         rejects(svg("", "width=\"NaN%\"")); rejects(svg("", "width=\"-2%\""))
     }
+    @Test fun hexColourDigitsAndResourceNamesAreNotMisreadAsCoordinateExponents() {
+        assertEquals(SafeSvg.Dimensions(100, 60), inspect(svg("<rect width=\"100\" height=\"60\" fill=\"#d8e7ff\"/><path id=\"p1e99\" d=\"M0 0h1\"/><use href=\"#p1e99\"/>")))
+        rejects(svg("<text style=\"font-size:1e99px\">Too big</text>"))
+        rejects(svg("<rect style=\"stroke-width:1e99\"/>"))
+    }
 }

@@ -17,6 +17,8 @@ import javax.inject.Inject
 @HiltViewModel class AppViewModel @Inject constructor(
     val repository: StudyRepository, val learning: ContentRepository, private val settings: SettingsRepository,
     private val bundles: BundleFiles,
+    private val anki: AnkiFiles,
+    private val ankiExporter: AnkiExporter,
     private val images: ImageStorage,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -30,6 +32,7 @@ import javax.inject.Inject
     private var operations = 0
     private fun begin() { operations++; busy.value = true }
     private fun end() { operations--; busy.value = operations > 0 }
+    val exportWarnings = MutableStateFlow<List<String>>(emptyList())
     val pendingImport = MutableStateFlow<StudyPack?>(null)
     val pendingMediaCount = MutableStateFlow(0)
     val importProgress = MutableStateFlow<String?>(null)
@@ -100,10 +103,11 @@ import javax.inject.Inject
     fun previewImport(uri: Uri) = previewData(uri, false)
     fun previewBundle(uri: Uri) = previewData(uri, true)
     fun previewMarkdownBundle(uri: Uri, subjectId: String, unitId: String?) = previewData(uri, true, subjectId, unitId)
-    private fun previewData(uri: Uri, bundle: Boolean, notesSubject: String? = null, notesUnit: String? = null) {
+    fun previewAnki(uri: Uri, subjectId: String, unitId: String?, keepSchedule: Boolean) = previewData(uri, true, subjectId, unitId, true, keepSchedule)
+    private fun previewData(uri: Uri, bundle: Boolean, notesSubject: String? = null, notesUnit: String? = null, ankiPackage: Boolean = false, keepSchedule: Boolean = false) {
         cancelImport()
         val request = importRequest.get()
-        importProgress.value = if (bundle) "Reading bundle…" else "Reading study data…"
+        importProgress.value = if (ankiPackage) "Reading Anki package…" else if (bundle) "Reading bundle…" else "Reading study data…"
         viewModelScope.launch {
             begin()
             var candidate: StudyImportCandidate? = null
@@ -119,7 +123,11 @@ import javax.inject.Inject
                             if (notesSubject != null) {
                                 val current = repository.snapshot()
                                 val subject = current.subjects.find { it.id == notesSubject } ?: error("Subject is unavailable")
-                                bundles.previewMarkdown(input, subject, current.chapters, notesUnit, ::checkCurrent)
+                                if (ankiPackage) {
+                                    val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                                        ?.take(255)?.takeIf { it.isNotBlank() && it.none { c -> c.code < 32 } } ?: "Anki package.apkg"
+                                    anki.preview(input, subject, current, notesUnit, keepSchedule, name, checkActive = ::checkCurrent)
+                                } else bundles.previewMarkdown(input, subject, current.chapters, notesUnit, ::checkCurrent)
                             } else bundles.preview(input, ::checkCurrent)
                         } ?: error("Unable to open bundle")
                         candidate = parsed
@@ -156,6 +164,18 @@ import javax.inject.Inject
                 pack.preferences?.let { prefs -> if (restorePreferences) settings.update { prefs } }
             } finally { candidate?.close() }
         }
+    }
+    fun exportAnki(uri: Uri, sourceId: String, modern: Boolean, progress: Boolean) = task("Anki package exported") {
+        val job = currentCoroutineContext()
+        val snapshot = repository.snapshot()
+        val result = ankiExporter.export(snapshot, setOf(sourceId), modern, progress) { job.ensureActive() }
+        try {
+            context.contentResolver.openOutputStream(uri, "wt")?.use { output -> result.file.inputStream().use { input ->
+                val buffer = ByteArray(32 * 1024)
+                while (true) { job.ensureActive(); val n = input.read(buffer); if (n == -1) break; output.write(buffer, 0, n) }
+            } } ?: error("Unable to write Anki package")
+            exportWarnings.value = result.warnings
+        } finally { result.file.delete() }
     }
     fun exportBundle(uri: Uri) = writeBundle(uri, null, false)
     fun exportSelection(uri: Uri, selection: BundleSelection, includeHistory: Boolean) = writeBundle(uri, selection, includeHistory)

@@ -16,6 +16,47 @@ data class RenderedRichText(val html: String, val mediaIds: Set<String>, val mat
 
 /** Delimiter scanning deliberately skips fenced/inline code and never evaluates TeX. */
 object MathText {
+    private data class Tag(val name: String, val end: Int, val closing: Boolean, val selfClosing: Boolean)
+    private fun tag(text: String, at: Int): Tag? {
+        var p = at + 1
+        val closing = text.getOrNull(p) == '/'; if (closing) p++
+        val first = text.getOrNull(p) ?: return null
+        if (first !in 'A'..'Z' && first !in 'a'..'z') return null
+        val start = p
+        while (p < text.length && (text[p].isLetterOrDigit() || text[p] in "-:_")) p++
+        if (p < text.length && !text[p].isWhitespace() && text[p] !in "/>") return null
+        val name = text.substring(start, p).lowercase(java.util.Locale.ROOT)
+        var quote: Char? = null
+        while (p < text.length) {
+            val c = text[p]
+            if (quote != null) { if (c == quote) quote = null }
+            else if (c == '\'' || c == '"') quote = c
+            else if (c == '>') return Tag(name, p + 1, closing, text.getOrNull(p - 1) == '/')
+            p++
+        }
+        // An unterminated raw HTML header is kept literal; stop scanning it in one pass.
+        return Tag(name, text.length, closing, false)
+    }
+    private fun codeEnd(text: String, opening: Tag): Int {
+        val stack = mutableListOf(opening.name)
+        var at = opening.end
+        while (at < text.length && stack.isNotEmpty()) {
+            val next = text.indexOf('<', at); if (next < 0) return text.length
+            val current = tag(text, next)
+            if (current == null) { at = next + 1; continue }
+            if (current.name == "code" || current.name == "pre") {
+                if (current.closing) {
+                    val found = stack.indexOfLast { it == current.name }
+                    if (found >= 0) while (stack.size > found) stack.removeAt(stack.lastIndex)
+                } else if (!current.selfClosing) {
+                    if (stack.size >= 64) return text.length
+                    stack += current.name
+                }
+            }
+            at = current.end
+        }
+        return if (stack.isEmpty()) at else text.length
+    }
     fun ranges(text: String): List<MathRange> {
         val result = mutableListOf<MathRange>()
         var i = 0
@@ -54,6 +95,13 @@ object MathText {
                 val close = text.indexOf("`".repeat(n), i + n)
                 if (close >= 0) { i = close + n; continue }
             }
+            if (text[i] == '<' && !escaped(i)) {
+                val html = tag(text, i)
+                if (html != null) {
+                    i = if (!html.closing && !html.selfClosing && html.name in setOf("pre", "code")) codeEnd(text, html) else html.end
+                    continue
+                }
+            }
             val delimiter = when {
                 escaped(i) -> null
                 text.startsWith("$$", i) -> "$$" to "$$"
@@ -77,6 +125,10 @@ object MathText {
 }
 
 object RichText {
+    /** For adapters that protect maths separately and need editable, inert HTML source. */
+    internal fun cleanHtmlSource(source: String): String = Cleaner(safelist()).clean(Jsoup.parseBodyFragment(source)).let {
+        it.outputSettings().prettyPrint(false); it.body().html()
+    }
     private val extensions = listOf(TablesExtension.create(), StrikethroughExtension.create())
     private val parser = Parser.builder().extensions(extensions).build()
     private val renderer = HtmlRenderer.builder().extensions(extensions).build()

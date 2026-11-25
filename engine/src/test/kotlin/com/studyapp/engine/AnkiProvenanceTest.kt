@@ -42,4 +42,10 @@ class AnkiProvenanceTest {
         assertTrue(StudyBundle.mediaIds(shared).isEmpty())
         assertEquals(archive, changed.ankiArchives.single())
     }
+    @Test fun originalAnkiTextIsNotInterpretedAsNativeMarkdownDuringBackupEnumeration() {
+        val raw = note.copy(fields = listOf("Example: ![literal](media:not-a-native-image)", "Back"))
+        val p = pack.copy(ankiArchives = listOf(archive.copy(notes = listOf(raw))))
+        Portability.validate(p)
+        assertEquals(setOf("b".repeat(64)), StudyBundle.mediaIds(p))
+    }
 }

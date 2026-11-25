@@ -15,7 +15,15 @@ def main():
     parser.add_argument("--fixtures", type=Path, default=Path("artifacts/anki-fixtures"))
     parser.add_argument("--output", type=Path, default=Path("engine/src/test/resources/anki/model-formats.json"))
     parser.add_argument("--write-android-database-fixture", action="store_true")
+    parser.add_argument("--write-android-package-fixtures", action="store_true")
     args = parser.parse_args()
+    if args.write_android_package_fixtures:
+        import shutil
+        for kind in ("legacy", "modern"):
+            for schedule in ("content", "scheduled"):
+                path = Path(f"app/src/androidTest/assets/anki/{kind}-{schedule}.apkg")
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(args.fixtures / path.name, path)
     if args.write_android_database_fixture:
         for kind in ("legacy", "modern"):
             with zipfile.ZipFile(args.fixtures / f"{kind}-scheduled.apkg") as source:

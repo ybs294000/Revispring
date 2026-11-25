@@ -230,4 +230,41 @@ import org.junit.runner.RunWith
         assertEquals(pack, deps.repository().snapshot())
         assertArrayEquals(bytes, images.readVerified(id)!!.file.readBytes())
     }
+    @Test fun realAnkiPackageImportsRecreatesReimportsWithoutResetAndBacksUpOriginalsImagesAndHistory() = runBlocking {
+        val target = uri("real-anki.apkg")
+        context.contentResolver.openOutputStream(target)!!.use { output ->
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets.open("anki/modern-scheduled.apkg").use { it.copyTo(output) }
+        }
+        suspend fun previewAnki() {
+            activity.scenario.onActivity { vm.message.value = null; vm.previewAnki(target, subject.id, null, true) }
+            withTimeout(30000) { while (vm.busy.value) delay(25) }
+            assertNull(vm.message.value); assertNotNull(vm.pendingImport.value)
+        }
+        previewAnki()
+        assertEquals(13, vm.pendingImport.value!!.decks.sumOf { it.cards.size })
+        assertEquals(2, vm.pendingMediaCount.value)
+        assertTrue(vm.importWarnings.value.any { it.contains("pronunciation.wav") })
+        assertTrue(deps.repository().snapshot().decks.isEmpty())
+        activity.scenario.recreate()
+        assertEquals(1, vm.pendingImport.value!!.ankiArchives.size)
+        action("Import complete") { vm.confirmImport(false) }
+        val imported = deps.repository().snapshot()
+        val media = StudyBundle.mediaIds(imported).associateWith { id -> images.readVerified(id)!!.file.readBytes() }
+        media.keys.forEach { cleanup += images.readVerified(it)!!.file.parentFile!! }
+        assertEquals(8, imported.ankiArchives.single().notes.size)
+        val fresh = imported.learningStates.first { it.repetitions == 0 }
+        deps.content().rate(fresh.itemId, Rating.GOOD, "Native review", true, fresh.dueAt, "anki-native-review", Preferences(), System.currentTimeMillis() + 1000)
+        val before = deps.repository().snapshot()
+        previewAnki()
+        action("Import complete") { vm.confirmImport(false) }
+        assertEquals(before, deps.repository().snapshot())
+        val backup = uri("anki-with-history.zip")
+        action("Bundle exported") { vm.exportBundle(backup) }
+        deps.database().clearAllTables(); media.keys.forEach { images.readVerified(it)!!.file.parentFile!!.deleteRecursively() }
+        preview(backup)
+        assertEquals(1, vm.pendingImport.value!!.ankiArchives.size)
+        action("Import complete") { vm.confirmImport(false) }
+        assertEquals(before, deps.repository().snapshot())
+        media.forEach { (id, bytes) -> assertArrayEquals(bytes, images.readVerified(id)!!.file.readBytes()) }
+    }
 }

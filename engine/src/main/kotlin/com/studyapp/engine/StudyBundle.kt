@@ -36,7 +36,9 @@ object StudyBundle {
                 is JsonPrimitive -> if (value.isString && value.content.contains("media:", ignoreCase = true)) ids += RichText.mediaIds(value.content)
             }
         }
-        visit(Portability.json.encodeToJsonElement(pack))
+        // Original Anki HTML is source metadata, not native Markdown. Its assets are
+        // enumerated by the validated filename map, never by interpreting hidden fields.
+        visit(Portability.json.encodeToJsonElement(pack.copy(ankiArchives = emptyList())))
         pack.ankiArchives.forEach { ids += it.mediaNames.values }
         return ids
     }

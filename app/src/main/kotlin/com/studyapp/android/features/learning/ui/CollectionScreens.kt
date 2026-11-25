@@ -30,6 +30,7 @@ import kotlinx.serialization.encodeToString
     val schedules = state.library.study.learningStates.filter { it.sourceId == id }
     val due = schedules.count { it.dueAt <= now }
     var rename by remember { mutableStateOf(false) }; var delete by remember { mutableStateOf(false) }; var chapter by remember { mutableStateOf(false) }
+    var ankiExport by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }; var remove by remember { mutableStateOf<String?>(null) }
     val jsonExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let { uri -> vm.exportStudy(uri, id, kind) } }
     val csvExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let { uri -> vm.exportStudy(uri, id, kind, "csv") } }
@@ -49,6 +50,7 @@ import kotlinx.serialization.encodeToString
                 DropdownMenuItem({ Text("Choose chapter") }, { menu = false; chapter = true })
                 DropdownMenuItem({ Text("Export JSON") }, { menu = false; jsonExport.launch("study-$id.json") })
                 if (kind == LearningKind.FLASHCARD) {
+                    DropdownMenuItem({ Text("Export Anki package") }, { menu = false; ankiExport = true })
                     DropdownMenuItem({ Text("Export card CSV") }, { menu = false; csvExport.launch("cards-$id.csv") })
                     DropdownMenuItem({ Text("Import card CSV") }, { menu = false; csvImport.launch(arrayOf("text/*", "application/octet-stream")) })
                 }
@@ -62,6 +64,7 @@ import kotlinx.serialization.encodeToString
             Row { TextButton({ edit(item.itemId) }) { Text("Edit") }; TextButton({ remove = item.itemId }) { Text("Delete") } }
         } } }
     }
+    if (ankiExport) AnkiExportDialog(id, { ankiExport = false }, vm::exportAnki)
     if (rename) NameDialog("Rename collection", title, { rename = false }) { name -> if (kind == LearningKind.FLASHCARD) vm.save(deck!!.copy(title = name)) {} else vm.save(bank!!.copy(title = name)) {} }
     if (chapter) AlertDialog(onDismissRequest = { chapter = false }, title = { Text("Choose chapter") }, text = { ChapterPicker(state.library.chapters.filter { it.subjectId == subjectId }, chapterId) { selected ->
         if (kind == LearningKind.FLASHCARD) vm.save(deck!!.copy(chapterId = selected)) {} else vm.save(bank!!.copy(chapterId = selected)) {}; chapter = false

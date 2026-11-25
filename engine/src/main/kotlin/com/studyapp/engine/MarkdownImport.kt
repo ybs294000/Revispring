@@ -8,7 +8,8 @@ import org.commonmark.node.*
 import org.commonmark.parser.IncludeSourceSpans
 import org.commonmark.parser.Parser
 
-data class MarkdownLocation(val sourcePath: String, val noteId: String, val unitName: String?)
+data class ImportLocation(val sourcePath: String, val itemId: String, val unitName: String?)
+typealias MarkdownLocation = ImportLocation
 data class MarkdownImportPlan(val pack: StudyPack, val media: List<MediaAsset>, val locations: List<MarkdownLocation>, val warnings: List<String>)
 
 /** Converts exported Markdown into editable local notes. Every lookup uses supplied archive

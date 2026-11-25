@@ -73,6 +73,10 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
     val study = state.library.study
     val importMd = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> vm.importNote(uri, id, selectedChapter, tab == StudyCategory.SHEETS) } }
     val importNotes = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> vm.previewMarkdownBundle(uri, id, selectedChapter) } }
+    var ankiOptions by rememberSaveable { mutableStateOf(false) }
+    var keepAnkiSchedule by rememberSaveable { mutableStateOf(false) }
+    var ankiUnit by rememberSaveable { mutableStateOf<String?>(null) }
+    val importAnki = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> vm.previewAnki(uri, id, ankiUnit, keepAnkiSchedule) } }
     fun matches(subjectId: String, chapterId: String?, text: String) = subjectId == id && (selectedChapter == null || chapterId == selectedChapter) && text.contains(search, true)
     fun addNote(sheet: Boolean) { open("note-edit/$id/${newId()}?create=true&sheet=$sheet&chapter=${selectedChapter.orEmpty()}") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -89,6 +93,7 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
             )
             if (tab in listOf(StudyCategory.NOTES, StudyCategory.SHEETS)) TextButton({ importMd.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Import Markdown") }
             if (tab == StudyCategory.NOTES) TextButton({ importNotes.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Import Markdown bundle") }
+            if (tab == StudyCategory.DECKS) TextButton({ ankiOptions = true }) { Text("Import Anki package") }
         } }
         if (chapters.isNotEmpty()) item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ manageChapters = true }) { Text("Chapters") }
@@ -132,6 +137,12 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
         StudyCategory.QA -> { val q = QaBank(subjectId = id, chapterId = selectedChapter, title = name); vm.save(q) { open("qa/${q.id}") } }
         else -> { val q = Quiz(subjectId = id, chapterId = selectedChapter, title = name, config = state.preferences.defaults); vm.saveQuiz(q) { open("quiz/${q.id}") } }
     } }
+    if (ankiOptions) AlertDialog(onDismissRequest = { ankiOptions = false }, title = { Text("Import Anki package") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Choose an .apkg file. Decks become self-rated flashcards. Original notes/templates are retained for compatibility; scripts, players and unsupported content are listed in the preview.")
+            SwitchRow("Import existing due dates", keepAnkiSchedule, "Off starts a fresh native schedule. On maps common due dates/intervals; Revispring does not run Anki's FSRS algorithm. Existing local progress is never reset by reimport.") { keepAnkiSchedule = it }
+        }
+    }, confirmButton = { TextButton({ ankiUnit = selectedChapter; ankiOptions = false; importAnki.launch(arrayOf("*/*")) }) { Text("Choose .apkg file") } }, dismissButton = { TextButton({ ankiOptions = false }) { Text("Cancel") } })
     if (generate) SheetGenerator(subject.name, { generate = false }) { title, notes, cards, qa, quizzes ->
         vm.generateSheet(id, selectedChapter, title, notes, cards, qa, quizzes) { noteId -> generate = false; open("note-edit/$id/$noteId?create=true&sheet=true&chapter=${selectedChapter.orEmpty()}") }
     }
