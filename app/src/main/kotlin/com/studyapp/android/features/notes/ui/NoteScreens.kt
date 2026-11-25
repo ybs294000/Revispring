@@ -33,7 +33,11 @@ import kotlinx.serialization.encodeToString
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!preview, { preview = false }, label = { Text("Write") }); FilterChip(preview, { focus.clearFocus(); preview = true }, label = { Text("Preview") }) }
         if (preview) MarkdownContent(draft.markdown)
         else OutlinedTextField(draft.markdown, { update(draft.copy(markdown = it.take(80_000))) }, label = { Text("Markdown content") }, minLines = 10, maxLines = 20, modifier = Modifier.fillMaxWidth())
-        Text("Headings, lists, quotes, emphasis and fenced code. HTML stays plain text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AttachImageButton(listOf(ImageField("body", "Note")), vm::importImage) { _, asset, description ->
+            val current = Portability.json.decodeFromString<Note>(encoded)
+            update(current.copy(markdown = ImageMarkup.append(current.markdown, asset.id, description, 80_000)))
+        }
+        Text("Markdown, offline maths and local images. Executable HTML and remote resources are disabled.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton({ metadata = !metadata }) { Text("Chapter & tags") }
         if (metadata) {
             ChapterPicker(state.library.chapters.filter { it.subjectId == subjectId }, draft.chapterId) { update(draft.copy(chapterId = it)) }

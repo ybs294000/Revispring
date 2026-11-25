@@ -7,6 +7,8 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.studyapp.android.data.ImageStorage
+import com.studyapp.engine.Portability
+import kotlinx.serialization.encodeToString
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -68,12 +70,27 @@ import org.junit.runner.RunWith
         assertTrue(File(root, "study-media").list()!!.isEmpty())
         stream.close()
     }
-    @Test fun corruptionIsDetectedAndNeverOverwrittenByDeduplication() {
+    @Test fun corruptionIsDetectedAndMatchingValidatedBytesRepairTheSameIdentity() {
         val data = png(); val image = storage.import(data.inputStream(), "test.png")
         val file = storage.readVerified(image.id)!!.file
         file.writeBytes(data.clone().apply { this[lastIndex] = (this[lastIndex].toInt() xor 1).toByte() })
         assertNull(storage.readVerified(image.id))
-        reject { storage.import(data.inputStream(), "test.png") }
         reject { storage.export(image.id, ByteArrayOutputStream()) }
+        val repaired = storage.import(data.inputStream(), "test.png")
+        assertEquals(image.id, repaired.id)
+        assertArrayEquals(data, storage.readVerified(image.id)!!.open().use { it.readBytes() })
+    }
+    @Test fun incorrectMetadataAndMissingContentAreRepairableWithoutDeletingTheObjectFolder() {
+        val data = png(); val image = storage.import(data.inputStream(), "test.png")
+        val content = storage.readVerified(image.id)!!.file
+        val metadata = File(content.parentFile, "metadata.json")
+        metadata.writeText(Portability.json.encodeToString(image.copy(width = image.width + 1)), Charsets.UTF_8)
+        assertNull(storage.readVerified(image.id))
+        storage.import(data.inputStream(), "test.png")
+        assertEquals(image, storage.readVerified(image.id)!!.asset)
+        assertTrue(content.delete())
+        assertNull(storage.readVerified(image.id))
+        storage.import(data.inputStream(), "test.png")
+        assertArrayEquals(data, storage.readVerified(image.id)!!.open().use { it.readBytes() })
     }
 }

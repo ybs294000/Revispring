@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studyapp.engine.*
 import kotlinx.serialization.encodeToString
 
@@ -31,6 +32,7 @@ import kotlinx.serialization.encodeToString
     var override by remember { mutableStateOf(false) }
     var exitConfirm by remember { mutableStateOf(false) }
     val dirty = original != draft
+    val saving by vm.busy.collectAsStateWithLifecycle()
     androidx.activity.compose.BackHandler(dirty) { exitConfirm = true }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageTitle(if (original == null) "New question" else "Edit question", "Keep the question clear. Give every option room to read.")
@@ -55,6 +57,20 @@ import kotlinx.serialization.encodeToString
         OutlinedTextField(draft.explanation, { update(draft.copy(explanation = it)) }, label = { Text("Explanation (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(draft.hint, { update(draft.copy(hint = it)) }, label = { Text("Hint (optional)") }, modifier = Modifier.fillMaxWidth())
         PreviewContentButton { preview = true }
+        AttachImageButton(listOf(ImageField("prompt", "Question"), ImageField("explanation", "Explanation"), ImageField("hint", "Hint")) +
+            if (draft.type == QuestionType.TRUE_FALSE) emptyList() else draft.options.mapIndexed { index, option -> ImageField("option:${option.id}", "Option ${index + 1}") }, vm::importImage) { field, asset, description ->
+            val current = Portability.json.decodeFromString<Question>(draftJson)
+            update(when (field) {
+                "prompt" -> current.copy(prompt = ImageMarkup.append(current.prompt, asset.id, description, 100_000))
+                "explanation" -> current.copy(explanation = ImageMarkup.append(current.explanation, asset.id, description, 100_000))
+                "hint" -> current.copy(hint = ImageMarkup.append(current.hint, asset.id, description, 100_000))
+                else -> {
+                    val id = field.removePrefix("option:")
+                    require(current.type != QuestionType.TRUE_FALSE && current.options.any { it.id == id }) { "That answer option is no longer available" }
+                    current.copy(options = current.options.map { if (it.id == id) it.copy(text = ImageMarkup.append(it.text, asset.id, description, 20_000)) else it })
+                }
+            })
+        }
         Text("Marking: ${draft.marking?.let { "${points(it.correct)} correct / ${points(it.wrong)} wrong" } ?: "Quiz defaults"}")
         Row { TextButton({ override = true }) { Text("Override marking") }; if (draft.marking != null) TextButton({ update(draft.copy(marking = null)) }) { Text("Use defaults") } }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -63,7 +79,7 @@ import kotlinx.serialization.encodeToString
                 val questions = if (original == null) quiz.questions + draft else quiz.questions.map { if (it.id == draft.id) draft else it }
                 vm.saveQuiz(quiz.copy(questions = questions), back)
             }.onFailure { error = it.message }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Save question") }
+        }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Save question") }
         TextButton({ if (dirty) exitConfirm = true else back() }) { Text("Cancel") }
     }
     if (preview) RichPreviewDialog("Question preview", listOf("Question" to draft.prompt) + draft.options.mapIndexed { index, option -> "Option ${index + 1}" to option.text } + listOf("Hint" to draft.hint, "Explanation" to draft.explanation)) { preview = false }

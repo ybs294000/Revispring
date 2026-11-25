@@ -159,4 +159,19 @@ import org.junit.runner.RunWith
         assertNull(vm.pendingImport.value)
         assertTrue(deps.repository().snapshot().notes.isEmpty())
     }
+    @Test fun backupRestoresDamagedImageBytesWithoutReplacingStudyRecords() = runBlocking {
+        val (asset, bytes) = image()
+        deps.content().save(Note("repair-note", subject.id, title = "Diagram", markdown = "![Cell](media:${asset.id})"), 1000)
+        val before = deps.repository().snapshot()
+        val target = uri("image-repair.zip")
+        action("Bundle exported") { vm.exportBundle(target) }
+        val content = images.readVerified(asset.id)!!.file
+        content.writeBytes(byteArrayOf(0, 1, 2))
+        assertNull(images.readVerified(asset.id))
+        preview(target)
+        assertNull(images.readVerified(asset.id))
+        action("Import complete") { vm.confirmImport(false) }
+        assertEquals(before, deps.repository().snapshot())
+        assertArrayEquals(bytes, images.readVerified(asset.id)!!.open().use { it.readBytes() })
+    }
 }

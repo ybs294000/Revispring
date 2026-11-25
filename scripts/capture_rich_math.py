@@ -1,4 +1,4 @@
-"""Run the maths UI acceptance cases with opt-in captures on an existing test emulator.
+"""Run maths or image-reader UI acceptance cases with opt-in captures on an existing test emulator.
 
 Build debug + debugAndroidTest first. Regular Gradle tests do not write screenshots.
 This explicit run verifies its JUnit summary and pulls fresh images before any uninstall.
@@ -17,6 +17,7 @@ root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--serial", required=True)
 parser.add_argument("--adb", type=Path)
+parser.add_argument("--suite", choices=("maths", "images"), default="maths")
 args = parser.parse_args()
 sdk = Path(os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME") or str(Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Android/Sdk"))
 adb = str(args.adb or sdk / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb"))
@@ -33,7 +34,7 @@ test_apk = root / "app/build/outputs/apk/androidTest/debug/app-debug-androidTest
 assert apk.is_file() and test_apk.is_file(), "Build :app:assembleDebug :app:assembleDebugAndroidTest first."
 run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
 device_name = re.sub(r"[^A-Za-z0-9_.-]", "_", args.serial)
-output = root / "artifacts/verification/rich-math-manual" / f"{run_id}-{device_name}"
+output = root / "artifacts/verification" / ("rich-math-manual" if args.suite == "maths" else "image-inspection-manual") / f"{run_id}-{device_name}"
 output.mkdir(parents=True)
 device_output = f"/sdcard/Android/media/{package}/additional_test_output/rich-{run_id}"
 command("install", "-r", apk)
@@ -42,11 +43,14 @@ command("shell", "input", "keyevent", "KEYCODE_WAKEUP")
 command("shell", "wm", "dismiss-keyguard")
 command("shell", "mkdir", "-p", device_output)
 command("shell", "chmod", "777", device_output)
-result = command("shell", "am", "instrument", "-w", "-r", "-e", "class", "com.studyapp.android.RichMathFlowTest", "-e", "captureRichScreenshots", "true", "-e", "additionalTestOutputDir", device_output, package + ".test/androidx.test.runner.AndroidJUnitRunner", timeout=300)
+test_class = "com.studyapp.android.RichMathFlowTest" if args.suite == "maths" else "com.studyapp.android.ImageStudyFlowTest"
+capture_flag = "captureRichScreenshots" if args.suite == "maths" else "captureImageScreenshots"
+expected_tests = 2 if args.suite == "maths" else 1
+result = command("shell", "am", "instrument", "-w", "-r", "-e", "class", test_class, "-e", capture_flag, "true", "-e", "additionalTestOutputDir", device_output, package + ".test/androidx.test.runner.AndroidJUnitRunner", timeout=300)
 (output / "instrumentation.log").write_text(result, encoding="utf-8")
-assert re.search(r"OK\s*\(2 tests\)", result) and "FAILURES!!!" not in result, f"Visual acceptance cases failed; inspect {output / 'instrumentation.log'}"
-names = ["rich-maths-sky-light.png"]
-if sdk_level >= 37:
+assert re.search(r"OK\s*\(" + str(expected_tests) + r" tests?\)", result) and "FAILURES!!!" not in result, f"Visual acceptance cases failed; inspect {output / 'instrumentation.log'}"
+names = ["image-inspector-large-landscape.png"] if args.suite == "images" else ["rich-maths-sky-light.png"]
+if args.suite == "maths" and sdk_level >= 37:
     names += ["rich-maths-forest-dark.png", "rich-card-large-landscape.png"]
 images = {}
 for name in names:
@@ -57,6 +61,6 @@ for name in names:
     width, height = struct.unpack_from(">II", data, 16)
     assert width > 100 and height > 100
     images[name] = {"width": width, "height": height, "sha256": hashlib.sha256(data).hexdigest()}
-receipt = {"serial": args.serial, "sdk": sdk_level, "tests": 2, "apkSha256": hashlib.sha256(apk.read_bytes()).hexdigest(), "captures": images}
+receipt = {"serial": args.serial, "sdk": sdk_level, "tests": expected_tests, "suite": args.suite, "apkSha256": hashlib.sha256(apk.read_bytes()).hexdigest(), "captures": images}
 (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-print(f"PASS: two UI acceptance cases, {len(images)} fresh verified captures; {output}")
+print(f"PASS: {expected_tests} UI acceptance cases, {len(images)} fresh verified captures; {output}")

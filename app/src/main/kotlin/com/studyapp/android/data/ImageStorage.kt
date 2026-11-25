@@ -56,8 +56,14 @@ import kotlinx.serialization.encodeToString
             synchronized(lock) {
                 val target = File(root, id)
                 if (target.exists()) {
-                    // Never overwrite an existing immutable object, even if its file was damaged.
-                    require(readVerified(id) != null) { "Existing image is damaged; restore it from a backup" }
+                    // Good objects remain immutable. Validated bytes with this exact SHA can
+                    // repair a damaged/missing file or sidecar without changing any references.
+                    if (readVerified(id) == null) {
+                        require(target.isDirectory) { "Image storage is damaged" }
+                        require(File(stage, "metadata.json").renameTo(File(target, "metadata.json"))) { "Could not repair image metadata" }
+                        require(bytes.renameTo(File(target, "content"))) { "Could not repair image bytes" }
+                        require(readVerified(id) != null) { "Image repair verification failed" }
+                    }
                 } else require(stage.renameTo(target)) { "Cannot save image" }
             }
             return asset
@@ -121,7 +127,10 @@ import kotlinx.serialization.encodeToString
                 val buffer = ByteArray(32 * 1024)
                 while (true) { val read = input.read(buffer); if (read == -1) break; digest.update(buffer, 0, read) }
             }
-            if (digest.digest().joinToString("") { "%02x".format(it) } != id) null else VerifiedImage(asset, content)
+            if (digest.digest().joinToString("") { "%02x".format(it) } != id) return null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(content.path, bounds)
+            if (bounds.outMimeType != asset.mimeType || bounds.outWidth != asset.width || bounds.outHeight != asset.height) null else VerifiedImage(asset, content)
         } catch (_: IllegalArgumentException) { null } catch (_: java.io.IOException) { null }
     }
 

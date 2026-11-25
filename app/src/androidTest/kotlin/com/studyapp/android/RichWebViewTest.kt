@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.studyapp.android.core.ui.RichWebView
 import com.studyapp.engine.Portability
 import com.studyapp.engine.RichDocument
+import com.studyapp.engine.ImageMarkup
 import com.studyapp.android.data.ImageStorage
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
@@ -90,5 +91,37 @@ import org.junit.runner.RunWith
         assertTrue("Local note callback was not invoked", latch.await(10, TimeUnit.SECONDS))
         assertEquals("local-note", opened.get())
         assertEquals("true", evaluate("location.href.startsWith('https://appassets.androidplatform.net/document/')"))
+    }
+    @Test fun scriptFreeImageDocumentSupportsNativeZoomAndReset() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val bitmap = Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.BLUE)
+        val bytes = ByteArrayOutputStream().use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output); bitmap.recycle(); output.toByteArray() }
+        val storage = ImageStorage(context)
+        val asset = storage.import(bytes.inputStream(), "zoom-fixture.png")
+        val file = storage.readVerified(asset.id)!!.file
+        val loaded = CountDownLatch(1)
+        val scale = AtomicReference(1f)
+        try {
+            activity.scenario.onActivity {
+                web = RichWebView(it, { _, _, _ -> })
+                web.enableImageZoom { value -> scale.set(value) }
+                web.onImageLoaded = { loaded.countDown() }
+                it.setContentView(web)
+                web.showImage(asset.id, "Blue diagram")
+            }
+            assertTrue(loaded.await(30, TimeUnit.SECONDS))
+            assertEquals("1200", evaluate("document.querySelector('img').naturalWidth"))
+            assertEquals("0", evaluate("document.querySelectorAll('script').length"))
+            assertEquals(1f, scale.get(), .05f)
+            activity.scenario.onActivity { assertTrue(web.zoomIn()) }
+            val zoomDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (scale.get() <= 1.05f && System.nanoTime() < zoomDeadline) Thread.sleep(25)
+            assertTrue("Zoom did not increase", scale.get() > 1.05f)
+            activity.scenario.onActivity { web.resetImageZoom() }
+            val resetDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (kotlin.math.abs(scale.get() - 1f) > .05f && System.nanoTime() < resetDeadline) Thread.sleep(25)
+            assertEquals(1f, scale.get(), .05f)
+        } finally { file.parentFile!!.deleteRecursively() }
     }
 }

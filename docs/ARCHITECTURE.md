@@ -120,7 +120,7 @@ Unreferenced immutable chunks currently remain in the database so concurrent rea
 
 ## ADR 021: Restricted offline rich rendering
 
-Plain content uses native Compose text. Mathematical and rich fields use bounded, sanitized documents served from opaque local HTTPS addresses through a strict resource allowlist. Vendored KaTeX/mhchem runs application code only; CSP forbids imported executable HTML and remote resources. File/content URLs and navigation are blocked. The narrow token-checked bridge reports layout readiness and height only. Preserve original source on failure and MathML for accessible formula output. Editor previews and historical snapshots share the renderer. Full-document measurement handles collapsed margins; long content opens a dedicated reader. The separate image adapter now serves verified private raster images; attachment authoring and zoom remain unfinished.
+Plain content uses native Compose text. Mathematical and rich fields use bounded, sanitized documents served from opaque local HTTPS addresses through a strict resource allowlist. Vendored KaTeX/mhchem runs application code only; CSP forbids imported executable HTML and remote resources. File/content URLs and navigation are blocked. The narrow token-checked bridge reports layout readiness and height only. Preserve original source on failure and MathML for accessible formula output. Editor previews and historical snapshots share the renderer. Full-document measurement handles collapsed margins; long content opens a dedicated reader. The separate image adapter now serves verified private raster images; attachment authoring and native inspection/zoom are now implemented (ADR024).
 
 ## ADR 022: Versioned bundles and immutable media publication
 
@@ -129,3 +129,12 @@ Keep native bundle versioning separate from the existing StudyPack JSON schema. 
 ## ADR 023: External Markdown planning and native note links
 
 Keep external Markdown path resolution and rewriting in the JVM engine. CommonMark source spans preserve surrounding authored content; code, escaped embeds and maths are excluded from rewriting. Archive keys are the only lookup authority. Stable subject/path identities and explicit folder mapping preserve grouping without creating a second folder tree. Android validates raster bytes and owns staging, preview and publication through the shared StudyImportCandidate interface. Warn about missing/unsupported constructs rather than executing plugins or silently claiming full Obsidian/Notion parity. Permit only validated `note:` anchors through the sanitizer; Android dispatches them to existing local notes while keeping the WebView pinned and every other navigation blocked. See MARKDOWN_IMPORT.md.
+
+
+## ADR 024: Image authoring and native inspection
+
+Attach images through the scoped document picker, validate and copy bytes privately, then append a content-addressed Markdown reference to the current editor state. Save the target/description/pending URI across recreation; use composition-owned cancellation and the shared busy state. Preserve meaningful descriptions without interpreting their punctuation as Markdown or maths. Return sanitized HTML and image descriptions in one formatting pass.
+
+Use a script-free, pinned local image document with native WebView zoom/pan and labelled controls. Generate explicit CSS viewport dimensions only after the native view has a positive measured size: relative viewport constraints produced a decoded but zero-height image during emulator verification. Clip both the Compose frame and native view bounds; [AndroidView documentation](https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/ui/ui/src/androidMain/kotlin/androidx/compose/ui/viewinterop/AndroidView.android.kt) specifies that the hosted view is not clipped automatically. Respect safe drawing/cutouts and theme-appropriate system-bar icon contrast. Readiness requires a current-document visual-state callback. Density-aware zoom resets to fit after recreation.
+
+Keep verified media immutable. Validated bytes whose digest matches a damaged object's identity may repair its files/sidecar, including during backup restore; verify metadata against decoded dimensions. Recovery changes no study IDs or historical references. See IMAGE_AUTHORING.md and MEDIA_AND_ARCHIVES.md.

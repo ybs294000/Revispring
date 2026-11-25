@@ -7,12 +7,14 @@ import android.net.Uri
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.webkit.*
 import androidx.annotation.Keep
 import androidx.webkit.WebViewAssetLoader
 import com.studyapp.engine.RichDocument
 import com.studyapp.engine.validMediaId
 import com.studyapp.engine.NoteLinks
+import com.studyapp.engine.ImageMarkup
 import com.studyapp.android.data.ImageStorage
 import java.io.ByteArrayInputStream
 import java.util.UUID
@@ -29,12 +31,20 @@ internal class RichWebView(context: Context, private val ready: (String, Int, In
     private var closed = false
     var onContentTap: (() -> Unit)? = null
     var onOpenNote: ((String) -> Unit)? = null
+    var onImageScale: ((Float) -> Unit)? = null
+    var onImageLoaded: (() -> Unit)? = null
+    var onImageLoading: (() -> Unit)? = null
+    private var imageDocument: Pair<String, String>? = null
+    private var initialImageScale: Float? = null
+    private var imageScale = 1f
     private var previousY = 0f
     private val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onSingleTapUp(e: MotionEvent): Boolean = onContentTap?.let { it(); true } ?: false
     })
     init {
         setBackgroundColor(Color.TRANSPARENT)
+        outlineProvider = ViewOutlineProvider.BOUNDS
+        clipToOutline = true
         settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false
@@ -51,6 +61,22 @@ internal class RichWebView(context: Context, private val ready: (String, Int, In
             override fun onPermissionRequest(request: PermissionRequest) = request.deny()
         }
         webViewClient = object : WebViewClient() {
+            override fun onScaleChanged(view: WebView, oldScale: Float, newScale: Float) {
+                if (!closed && onImageScale != null && newScale.isFinite() && newScale > 0f) {
+                    imageScale = newScale
+                    onImageScale?.invoke(newScale / (initialImageScale ?: 1f))
+                }
+            }
+            override fun onPageFinished(view: WebView, url: String) {
+                val path = currentDocument?.path
+                if (!closed && onImageScale != null && path != null && url == RichDocument.ORIGIN + path) {
+                    postVisualStateCallback(0L, object : VisualStateCallback() {
+                        override fun onComplete(requestId: Long) {
+                            if (!closed && currentDocument?.path == path) { onImageScale?.invoke(imageScale / (initialImageScale ?: 1f)); onImageLoaded?.invoke() }
+                        }
+                    })
+                }
+            }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val id = if (request.isForMainFrame) NoteLinks.target(request.url.toString()) else null
                 if (id != null) post { if (!closed) onOpenNote?.invoke(id) }
@@ -61,6 +87,34 @@ internal class RichWebView(context: Context, private val ready: (String, Int, In
                 failed(); dispose(); return true
             }
         }
+    }
+    fun enableImageZoom(changed: (Float) -> Unit) {
+        onImageScale = changed
+        // The image viewport explicitly starts at CSS scale 1; Android reports physical/CSS
+        // scale, including density. Page-finished can precede the first scale callback.
+        initialImageScale = resources.displayMetrics.density
+        imageScale = initialImageScale ?: 1f
+        settings.setSupportZoom(true)
+        settings.builtInZoomControls = true
+        settings.displayZoomControls = false
+        settings.useWideViewPort = true
+    }
+    fun resetImageZoom() { if (!closed) zoomBy((initialImageScale ?: 1f) / imageScale.coerceAtLeast(.01f)) }
+    fun showImage(id: String, description: String) {
+        imageDocument = id to description
+        updateImageDocument()
+    }
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        updateImageDocument()
+    }
+    private fun updateImageDocument() {
+        val source = imageDocument ?: return
+        if (closed || width <= 0 || height <= 0) return
+        val density = resources.displayMetrics.density
+        val html = ImageMarkup.document(source.first, source.second, (width / density).toInt().coerceAtLeast(1), (height / density).toInt().coerceAtLeast(1))
+        if (currentDocument?.html != html) onImageLoading?.invoke()
+        showDocument(html, 1f)
     }
     fun showDocument(html: String, fontScale: Float) {
         if (closed) return

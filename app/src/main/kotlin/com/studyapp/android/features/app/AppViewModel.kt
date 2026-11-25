@@ -17,6 +17,7 @@ import javax.inject.Inject
 @HiltViewModel class AppViewModel @Inject constructor(
     val repository: StudyRepository, val learning: ContentRepository, private val settings: SettingsRepository,
     private val bundles: BundleFiles,
+    private val images: ImageStorage,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val reload = MutableStateFlow(0)
@@ -61,6 +62,16 @@ import javax.inject.Inject
         }
     }
     fun preferences(transform: (Preferences) -> Preferences) = task { settings.update(transform) }
+    suspend fun importImage(uri: Uri): MediaAsset = withContext(Dispatchers.Main.immediate) {
+        begin()
+        try { withContext(Dispatchers.IO) {
+            val job = currentCoroutineContext()
+            val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }?.take(255)?.takeIf { it.isNotBlank() } ?: "Image"
+            context.contentResolver.openInputStream(uri)?.use { images.import(it, name) { job.ensureActive() } } ?: error("Unable to open image")
+        } } finally { end() }
+    }
     fun start(quiz: Quiz, config: QuizConfig, onStarted: (String) -> Unit) = result({ repository.start(quiz, config, System.currentTimeMillis()) }, "start-quiz:${quiz.id}") { onStarted(it.id) }
     fun saveQuiz(quiz: Quiz, onSaved: () -> Unit) = result({ repository.save(quiz) }, "save-quiz:${quiz.id}") { onSaved() }
     fun retry(id: String, onStarted: (String) -> Unit) = result({ repository.retry(id, System.currentTimeMillis()) }, "retry:$id") { onStarted(it.id) }

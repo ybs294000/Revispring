@@ -85,6 +85,15 @@ import kotlinx.serialization.encodeToString
         OutlinedTextField(draft.back, { update(draft.copy(back = it.take(40_000))) }, label = { Text("Back") }, minLines = 4, maxLines = 10, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(draft.hint, { update(draft.copy(hint = it.take(10_000))) }, label = { Text("Hint (optional)") }, modifier = Modifier.fillMaxWidth())
         PreviewContentButton { preview = true }
+        AttachImageButton(listOf(ImageField("front", "Front"), ImageField("back", "Back"), ImageField("hint", "Hint")), vm::importImage) { field, asset, description ->
+            val current = Portability.json.decodeFromString<Flashcard>(encoded)
+            update(when (field) {
+                "front" -> current.copy(front = ImageMarkup.append(current.front, asset.id, description, 20_000))
+                "back" -> current.copy(back = ImageMarkup.append(current.back, asset.id, description, 40_000))
+                "hint" -> current.copy(hint = ImageMarkup.append(current.hint, asset.id, description, 10_000))
+                else -> kotlin.error("Card field is unavailable")
+            })
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         EditorActions(original != draft, saving, {
             runCatching { draft.validate() }.onSuccess { vm.save(deck.copy(cards = if (create) deck.cards + draft else deck.cards.map { if (it.id == cardId) draft else it }), back) }.onFailure { error = it.message }
@@ -111,6 +120,13 @@ import kotlinx.serialization.encodeToString
         OutlinedTextField(prompt, { prompt = it.take(20_000) }, label = { Text("Recall question") }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(answer, { answer = it.take(40_000) }, label = { Text("Model answer") }, minLines = 5, maxLines = 10, modifier = Modifier.fillMaxWidth())
         PreviewContentButton { preview = true }
+        AttachImageButton(listOf(ImageField("prompt", "Recall question"), ImageField("answer", "Model answer")), vm::importImage) { field, asset, description ->
+            when (field) {
+                "prompt" -> prompt = ImageMarkup.append(prompt, asset.id, description, 20_000)
+                "answer" -> answer = ImageMarkup.append(answer, asset.id, description, 40_000)
+                else -> kotlin.error("Recall field is unavailable")
+            }
+        }
         TextButton({ guide = !guide }) { Text(if (guide) "Hide keyword guidance" else "Optional keyword guidance") }
         if (guide) {
             Text("Keywords guide recall; they cannot determine whether an explanation is semantically correct.")

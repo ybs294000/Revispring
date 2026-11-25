@@ -12,7 +12,7 @@ Rebuild and package on Windows with `./scripts/package_test.ps1` (uses the local
 
 ## Rich-content development checkpoint
 
-The public 1.2 assets remain frozen while the expanded release is in progress. Current source adds offline mathematical rendering, full-library ZIP bundles with verified raster images including historical snapshots, and common Obsidian/Notion-style Markdown/image ZIP imports with local note links and warning/mapping previews. See [bundle format](docs/NATIVE_BUNDLE_FORMAT.md), [remaining requirements](docs/PHASE_FIVE.md) and [actual test evidence](docs/VERIFICATION.md). Attachment authoring, Anki adapters, SVG/zoom and scoped recall are unfinished. Save development APKs under `artifacts/checkpoints`; do not run the default public packaging command against this unversioned work and overwrite the preserved 1.2 artifacts.
+The public 1.2 assets remain frozen while the expanded release is in progress. Current source adds offline mathematical rendering, full-library ZIP bundles with verified raster images including historical snapshots, and common Obsidian/Notion-style Markdown/image ZIP imports with local note links and warning/mapping previews. See [bundle format](docs/NATIVE_BUNDLE_FORMAT.md), [remaining requirements](docs/PHASE_FIVE.md) and [actual test evidence](docs/VERIFICATION.md). Image attachment controls and native inspection/zoom are implemented in the development source. Anki adapters, SVG, selected-collection bundles, scoped recall and Pro integration remain unfinished. Save development APKs under `artifacts/checkpoints`; do not run the default public packaging command against this unversioned work and overwrite the preserved 1.2 artifacts.
 
 ## Development
 

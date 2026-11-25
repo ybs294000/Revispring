@@ -12,7 +12,7 @@ import org.jsoup.safety.Safelist
 import java.util.UUID
 
 data class MathRange(val start: Int, val end: Int, val tex: String, val display: Boolean)
-data class RenderedRichText(val html: String, val mediaIds: Set<String>, val mathCount: Int, val notices: List<String>)
+data class RenderedRichText(val html: String, val mediaIds: Set<String>, val mathCount: Int, val notices: List<String>, val images: Map<String, String> = emptyMap())
 
 /** Delimiter scanning deliberately skips fenced/inline code and never evaluates TeX. */
 object MathText {
@@ -97,6 +97,14 @@ object RichText {
             append(source.substring(at))
         }
         val raw = Jsoup.parseBodyFragment(renderer.render(parser.parse(protected)))
+        // Formula placeholders inside image descriptions/titles are attributes, not rendered
+        // text nodes. Preserve their original source instead of leaking opaque scanner tokens.
+        val attributeToken = Regex(Regex.escape(prefix) + "[0-9]+END")
+        raw.allElements.forEach { element -> element.attributes().toList().forEach { attr ->
+            if (attr.value.contains(prefix)) element.attr(attr.key, attributeToken.replace(attr.value) { match ->
+                maths[match.value]?.let { source.substring(it.start, it.end) } ?: match.value
+            })
+        } }
         val notices = linkedSetOf<String>()
         if (raw.select("script,iframe,object,embed,form,input,button,link,style,base,meta").isNotEmpty() || raw.allElements.any { e -> e.attributes().any { it.key.startsWith("on", true) } }) notices += "Executable or unsupported HTML was removed."
         raw.select("script,iframe,object,embed,form,input,button,link,style,base,meta").remove()
@@ -110,6 +118,7 @@ object RichText {
             if (target == null) link.unwrap() else link.attr("href", "note:$target")
         }
         val ids = linkedSetOf<String>()
+        val images = linkedMapOf<String, String>()
         clean.select("img").forEach { image ->
             val src = image.attr("src")
             val id = src.removePrefix("media:")
@@ -117,6 +126,7 @@ object RichText {
                 ids += id
                 image.attr("src", "https://appassets.androidplatform.net/media/$id").attr("data-media-id", id)
                 if (image.attr("alt").isBlank()) image.attr("alt", "Study image")
+                images.putIfAbsent(id, image.attr("alt"))
             } else {
                 val label = image.attr("alt").ifBlank { "Image" }
                 image.replaceWith(Element("span").addClass("missing-media").text("[$label — image unavailable]"))
@@ -143,7 +153,7 @@ object RichText {
             }
         }
         replaceMath(clean.body())
-        return RenderedRichText(clean.body().html(), ids, clean.select(".math-source").size, notices.toList())
+        return RenderedRichText(clean.body().html(), ids, clean.select(".math-source").size, notices.toList(), images)
     }
 
     /** Validates structural media references without treating code examples as embedded images. */
