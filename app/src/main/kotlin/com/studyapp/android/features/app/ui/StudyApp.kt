@@ -18,6 +18,8 @@ import androidx.activity.compose.BackHandler
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -121,15 +123,17 @@ import com.studyapp.android.core.StudyTheme
             }
         }
         pending?.let { pack ->
-            var restorePreferences by rememberSaveable { mutableStateOf(false) }
-            AlertDialog(onDismissRequest = { vm.pendingImport.value = null }, title = { Text("Import study data?") }, text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val mediaCount by vm.pendingMediaCount.collectAsStateWithLifecycle()
+            var restorePreferences by rememberSaveable(pack) { mutableStateOf(false) }
+            AlertDialog(onDismissRequest = { if (!busy) vm.cancelImport() }, title = { Text("Import study data?") }, text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${pack.subjects.size} subjects · ${pack.quizzes.size} quizzes · ${pack.decks.size} decks · ${pack.notes.size} notes/sheets · ${pack.qaBanks.size} Q&A banks")
                     Text("${pack.attempts.size} quiz attempts · ${pack.learningEvents.size} study reviews · ${pack.sessions.size} sessions · ${pack.plans.size} daily plans")
+                    if (mediaCount > 0) Text("$mediaCount verified images included")
                     Text("Existing records are kept. Conflicting identifiers cause the entire data import to be rejected.")
                     if (pack.preferences != null) SwitchRow("Restore preferences too", restorePreferences) { restorePreferences = it }
                 }
-            }, confirmButton = { TextButton({ vm.confirmImport(restorePreferences) }, enabled = !busy) { Text("Import") } }, dismissButton = { TextButton({ vm.pendingImport.value = null }) { Text("Cancel") } })
+            }, confirmButton = { TextButton({ vm.confirmImport(restorePreferences) }, enabled = !busy) { Text("Import") } }, dismissButton = { TextButton({ vm.cancelImport() }, enabled = !busy) { Text("Cancel") } })
         }
     }
 }

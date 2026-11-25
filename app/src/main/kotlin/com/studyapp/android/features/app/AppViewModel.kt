@@ -16,6 +16,7 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel class AppViewModel @Inject constructor(
     val repository: StudyRepository, val learning: ContentRepository, private val settings: SettingsRepository,
+    private val bundles: BundleFiles,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val reload = MutableStateFlow(0)
@@ -29,6 +30,9 @@ import javax.inject.Inject
     private fun begin() { operations++; busy.value = true }
     private fun end() { operations--; busy.value = operations > 0 }
     val pendingImport = MutableStateFlow<StudyPack?>(null)
+    val pendingMediaCount = MutableStateFlow(0)
+    val importProgress = MutableStateFlow<String?>(null)
+    private val pendingBundle = java.util.concurrent.atomic.AtomicReference<StudyBundle.Candidate?>()
     val now = MutableStateFlow(System.currentTimeMillis())
     init {
         viewModelScope.launch {
@@ -68,22 +72,76 @@ import javax.inject.Inject
         }
     }
     private val importRequest = java.util.concurrent.atomic.AtomicLong()
-    fun previewImport(uri: Uri) {
-        val request = importRequest.incrementAndGet()
+    fun cancelImport() {
+        importRequest.incrementAndGet()
         pendingImport.value = null
-        task {
+        pendingMediaCount.value = 0
+        importProgress.value = null
+        pendingBundle.getAndSet(null)?.let(bundles::discard)
+    }
+    override fun onCleared() {
+        pendingBundle.getAndSet(null)?.let(bundles::discard)
+    }
+    fun previewImport(uri: Uri) = previewData(uri, false)
+    fun previewBundle(uri: Uri) = previewData(uri, true)
+    private fun previewData(uri: Uri, bundle: Boolean) {
+        cancelImport()
+        val request = importRequest.get()
+        importProgress.value = if (bundle) "Reading bundle…" else "Reading study data…"
+        viewModelScope.launch {
+            begin()
+            var candidate: StudyBundle.Candidate? = null
             try {
-                val pack = Portability.decode(read(uri))
-                if (importRequest.get() == request) pendingImport.value = pack
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (importRequest.get() == request) throw e }
+                val job = currentCoroutineContext()
+                fun checkCurrent() {
+                    job.ensureActive()
+                    if (importRequest.get() != request) throw CancellationException("Import preview superseded")
+                }
+                val pack = withContext(Dispatchers.IO) {
+                    if (bundle) {
+                        val parsed = context.contentResolver.openInputStream(uri)?.use { bundles.preview(it, ::checkCurrent) } ?: error("Unable to open bundle")
+                        candidate = parsed
+                        parsed.pack
+                    } else Portability.decode(read(uri))
+                }
+                checkCurrent()
+                importProgress.value = "Checking identifiers…"
+                withContext(Dispatchers.IO) { repository.checkImport(pack) }
+                if (importRequest.get() == request) {
+                    pendingBundle.set(candidate)
+                    pendingMediaCount.value = candidate?.media?.size ?: 0
+                    pendingImport.value = pack
+                    candidate = null // ownership moves to the pending preview
+                }
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) { if (importRequest.get() == request) message.value = error.message ?: "Could not read study data" }
+            finally { candidate?.let(bundles::discard); if (importRequest.get() == request) importProgress.value = null; end() }
         }
     }
-    fun confirmImport(restorePreferences: Boolean) = task("Import complete") {
-        val pack = pendingImport.value ?: error("Choose a file first")
-        repository.import(pack)
-        pack.preferences?.let { prefs -> if (restorePreferences) settings.update { prefs } }
+    fun confirmImport(restorePreferences: Boolean) {
+        val pack = pendingImport.value ?: run { message.value = "Choose a file first"; return }
+        val candidate = pendingBundle.getAndSet(null)
         pendingImport.value = null
+        pendingMediaCount.value = 0
+        task("Import complete") {
+            try {
+                repository.checkImport(pack)
+                val job = currentCoroutineContext()
+                candidate?.let { bundles.publishImages(it) { job.ensureActive() } }
+                repository.import(pack) // repeats conflict checking inside the write transaction
+                pack.preferences?.let { prefs -> if (restorePreferences) settings.update { prefs } }
+            } finally { candidate?.close() }
+        }
+    }
+    fun exportBundle(uri: Uri) = task("Bundle exported") {
+        val job = currentCoroutineContext()
+        val file = bundles.export(repository.snapshot(state.value.preferences)) { job.ensureActive() }
+        try {
+            context.contentResolver.openOutputStream(uri, "wt")?.use { output -> file.inputStream().use { input ->
+                val buffer = ByteArray(32 * 1024)
+                while (true) { job.ensureActive(); val n = input.read(buffer); if (n == -1) break; output.write(buffer, 0, n) }
+            } } ?: error("Unable to write bundle")
+        } finally { file.delete() }
     }
     val noteDrafts = mutableMapOf<String, Note>()
     fun retryLoad() { reload.value += 1 }

@@ -137,12 +137,15 @@ import javax.inject.Singleton
         decks = extra.decks, notes = extra.notes, qaBanks = extra.qaBanks, learningStates = extra.learningStates, learningEvents = extra.learningEvents, sessions = extra.sessions, plans = extra.plans,
     )
     }
-    suspend fun import(pack: StudyPack) = db.withTransaction {
+    suspend fun checkImport(pack: StudyPack) = db.withTransaction {
+        validatedImport(pack, snapshotInternal())
+        Unit
+    }
+    private fun validatedImport(pack: StudyPack, snapshot: StudyPack): StudyPack {
         Portability.validate(pack)
         // Imported finished timers are historical; never replay their pending alerts.
         val incoming = pack.copy(sessions = pack.sessions.map { if (it.timerCompletedAt != null) it.copy(completionHandled = true) else it })
         val importedSessionIds = incoming.sessions.map { it.id }.toSet()
-        val snapshot = snapshotInternal()
         val old = snapshot.copy(sessions = snapshot.sessions.map { if (it.id in importedSessionIds && it.timerCompletedAt != null) it.copy(completionHandled = true) else it })
         fun <T> merged(a: List<T>, b: List<T>, key: (T) -> String): List<T> {
             val map = a.associateBy(key).toMutableMap()
@@ -156,6 +159,10 @@ import javax.inject.Singleton
             learningStates = merged(old.learningStates, incoming.learningStates) { it.itemId }, learningEvents = merged(old.learningEvents, incoming.learningEvents) { it.id },
             sessions = merged(old.sessions, incoming.sessions) { it.id }, plans = merged(old.plans, incoming.plans) { it.date })
         Portability.validate(combined)
+        return incoming
+    }
+    suspend fun import(pack: StudyPack) = db.withTransaction {
+        val incoming = validatedImport(pack, snapshotInternal())
         incoming.subjects.forEach { dao.put(SubjectRow(it.id, it.name, it.archived)) }
         incoming.chapters.forEach { dao.put(ChapterRow(it.id, it.subjectId, it.name)) }
         incoming.quizzes.forEach { dao.put(QuizRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }

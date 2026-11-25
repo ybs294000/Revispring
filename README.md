@@ -10,6 +10,10 @@ Install [Revispring-LATEST-test.apk](artifacts/Revispring-LATEST-test.apk) on an
 
 Rebuild and package on Windows with `./scripts/package_test.ps1` (uses the local Android development key; production keys are never used). Use `-SkipBuild` only after the checks have already passed for the current sources.
 
+## Rich-content development checkpoint
+
+The public 1.2 assets remain frozen while the expanded release is in progress. Current source adds offline mathematical rendering and full-library ZIP bundles with verified raster images, including historical snapshots. See [bundle format](docs/NATIVE_BUNDLE_FORMAT.md), [remaining requirements](docs/PHASE_FIVE.md) and [actual test evidence](docs/VERIFICATION.md). Attachment authoring, external Markdown/Anki adapters and scoped recall are unfinished. Save development APKs under `artifacts/checkpoints`; do not run the default public packaging command against this unversioned work and overwrite the preserved 1.2 artifacts.
+
 ## Development
 
 Install a compatible Android Studio, JDK 21 and Android SDK platform 37. Set ANDROID_HOME or create an ignored local.properties with sdk.dir. Use the checked-in Gradle Wrapper; no global Gradle required.

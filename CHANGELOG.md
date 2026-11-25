@@ -5,7 +5,7 @@
 - Add testable Markdown/math sanitization, Anki template/cloze and package metadata foundations; vendor offline KaTeX/mhchem assets. Add restricted offline mathematical rendering and editor previews across quizzes, flashcards, notes, Q&A and historical snapshots. Package import/export and media adapters remain pending.
 - Add Room schema 3 and checksum-verified chunk storage for large collections/history, preserving schema 1/2 migration paths.
 - Add independently Anki-generated format fixtures, native decompression and multi-megabyte storage tests.
-- Add private raster-image staging/deduplication, integrity-checked local renderer serving and bounded ZIP staging with path/conflict/CRC/cancellation checks. Attachment controls and user-facing bundle imports remain in progress.
+- Add private raster-image staging/deduplication, integrity-checked local renderer serving and bounded ZIP staging with path/conflict/CRC/cancellation checks. Add Settings actions for full-library native bundle export/import, including historical images, preview, cancellation and conflict rechecks. Attachment authoring and external bundle adapters remain in progress.
 - Keep the public 1.2 beta and installable checkpoint unchanged until expanded release verification is complete.
 
 ## 1.2.0 — release candidate, 2026-11-23

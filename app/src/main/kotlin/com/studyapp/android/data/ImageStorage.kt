@@ -47,21 +47,8 @@ import kotlinx.serialization.encodeToString
                 output.fd.sync()
             }
             require(count > 0) { "Empty image" }
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(bytes.path, bounds)
-            val mime = bounds.outMimeType
-            require(mime in RASTER_TYPES) { "Unsupported image; use PNG, JPEG, WebP or GIF" }
             val id = digest.digest().joinToString("") { "%02x".format(it) }
-            val asset = MediaAsset(id, name, mime, count, bounds.outWidth, bounds.outHeight)
-            asset.validate()
-            // Bounds alone accept corrupt/truncated inputs. Require an actual bounded decode too.
-            val sample = BitmapFactory.Options().apply {
-                inSampleSize = 1
-                while (bounds.outWidth / inSampleSize > 1024 || bounds.outHeight / inSampleSize > 1024) inSampleSize *= 2
-            }
-            val bitmap = BitmapFactory.decodeFile(bytes.path, sample)
-            require(bitmap != null) { "Image data could not be decoded" }
-            bitmap.recycle()
+            val asset = validateRaster(bytes, id, count, name)
             File(stage, "metadata.json").outputStream().use { output ->
                 output.write(Portability.json.encodeToString(asset).toByteArray(Charsets.UTF_8)); output.fd.sync()
             }
@@ -78,6 +65,40 @@ import kotlinx.serialization.encodeToString
             // Only this adapter's generated staging directory, never any caller-provided path.
             stage.deleteRecursively()
         }
+    }
+
+    /** Validate staged bytes without publishing an object during an import preview. */
+    fun inspect(file: File, name: String, checkActive: () -> Unit = {}): MediaAsset {
+        require(file.isFile && file.length() in 1..MAX_BYTES) { "Image is missing or too large" }
+        val digest = MessageDigest.getInstance("SHA-256")
+        var count = 0L
+        file.inputStream().use { input ->
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                checkActive()
+                val read = input.read(buffer); if (read == -1) break; if (read == 0) continue
+                count += read; require(count <= MAX_BYTES) { "Image exceeds 20 MiB" }; digest.update(buffer, 0, read)
+            }
+        }
+        return validateRaster(file, digest.digest().joinToString("") { "%02x".format(it) }, count, name)
+    }
+
+    private fun validateRaster(file: File, id: String, count: Long, name: String): MediaAsset {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        val mime = bounds.outMimeType
+        require(mime in RASTER_TYPES) { "Unsupported image; use PNG, JPEG, WebP or GIF" }
+        val asset = MediaAsset(id, name, mime, count, bounds.outWidth, bounds.outHeight)
+        asset.validate()
+        // Bounds alone accept corrupt/truncated inputs. Require an actual bounded decode too.
+        val sample = BitmapFactory.Options().apply {
+            inSampleSize = 1
+            while (bounds.outWidth / inSampleSize > 1024 || bounds.outHeight / inSampleSize > 1024) inSampleSize *= 2
+        }
+        val bitmap = BitmapFactory.decodeFile(file.path, sample)
+        require(bitmap != null) { "Image data could not be decoded" }
+        bitmap.recycle()
+        return asset
     }
 
     data class VerifiedImage(val asset: MediaAsset, val file: File) {

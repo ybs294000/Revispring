@@ -1,0 +1,19 @@
+# Native portable bundles, version 1
+
+Development builds expose full-library bundle export/import in Settings. The public 1.2 beta does not have these actions. Selected-collection exports and Obsidian/Notion/Anki adapters are separate unfinished work.
+
+A UTF-8 ZIP contains exactly these regular files:
+
+- `manifest.json`: strict JSON with `format: "studyapp-bundle"`, `version: 1`, `librarySha256` and `media` (MediaAsset records).
+- `library.json`: existing versioned StudyApp JSON, currently v3. Retains subjects, units/chapters, quizzes, attempts, schedules, decks, notes/sheets, Q&A, review snapshots, sessions, reflections, plans and optional preferences.
+- `media/<id>` for each declared asset, where `id` is the lowercase SHA-256 of its exact bytes. Filenames and MIME/dimensions are metadata, never imported filesystem paths.
+
+The manifest lists exactly the embedded images referenced by the serialized content, including historical snapshots. Code examples do not create image references. Missing/unreferenced/duplicate entries, unsupported versions, invalid UTF-8, size/CRC/hash failures and unsafe or ambiguous paths reject the candidate. Limits match MEDIA_AND_ARCHIVES.md; manifest is at most 4 MiB, library JSON at most 20 MiB and media at most 19998 objects. Larger-library support remains a separate requirement before expanded release acceptance.
+
+Android preview independently decodes supported raster images and verifies declared metadata against actual bytes, then checks the complete candidate against current database records. Preview does not publish images or write library records. Cancelling/superseding discards staging; progress is shown with a cancellation action. Preview survives activity recreation through its ViewModel. Process death loses the transient preview; choose the archive again. App-private cache staging is not a saved backup.
+
+Confirmation rechecks conflicts, publishes immutable verified media and imports records in a Room transaction that repeats conflict checks. Identical identifiers/data merge idempotently; differing data rejects without overwriting existing records. A failed/cancelled commit may leave unreferenced private objects; coherent reclamation is pending. It cannot create committed records pointing to not-yet-published images. Historical snapshots keep independent references.
+
+Preferences restore is optional and follows the data transaction through DataStore, as with existing JSON imports; the two stores do not share a transaction. A preferences-write failure is reported and does not roll back the already committed content. Retrying the unchanged data is idempotent. Device permissions, alarm access, URI grants and credentials are not granted/restored from an archive. Timer delivery state follows existing historical-alert suppression.
+
+Export constructs the complete ZIP in private cache before opening the selected destination for writing. Android document providers can still fail during the final copy; incomplete output must not be treated as a successful backup. JSON and standalone Markdown preserve textual image references only; use a bundle to carry image bytes. Plain JSON/CSV/Markdown compatibility remains available.

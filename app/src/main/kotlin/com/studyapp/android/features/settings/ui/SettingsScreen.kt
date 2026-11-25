@@ -6,6 +6,7 @@ import android.Manifest
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studyapp.android.core.TimerAlarms
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -39,6 +40,9 @@ import com.studyapp.android.BuildConfig
     }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let { uri -> vm.export(uri) } }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::previewImport) }
+    val exportBundle = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { it?.let(vm::exportBundle) }
+    val importBundle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::previewBundle) }
+    val importProgress by vm.importProgress.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageTitle("Make it yours", "Simple preferences. Your data stays on this device.")
         Text("Appearance", style = MaterialTheme.typography.titleLarge)
@@ -94,6 +98,13 @@ import com.studyapp.android.BuildConfig
         Text("Your data", style = MaterialTheme.typography.titleLarge)
         Text("Export a backup before changing devices or uninstalling. Backups contain all study content, attempts, reviews, sessions, reflections, plans and preferences.")
         OutlinedButton({ export.launch("studyapp-backup.json") }, Modifier.fillMaxWidth()) { Text("Export JSON backup") }
+        OutlinedButton({ exportBundle.launch("revispring-backup.zip") }, Modifier.fillMaxWidth()) { Text("Export bundle with images") }
+        OutlinedButton({ importBundle.launch(arrayOf("application/zip", "application/octet-stream")) }, Modifier.fillMaxWidth()) { Text("Import Revispring bundle") }
+        importProgress?.let { progress ->
+            Text(progress)
+            TextButton({ vm.cancelImport() }) { Text("Cancel file import") }
+        }
+        Text("ZIP bundles include images. JSON and Markdown exports contain text and image references only.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton({ import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.fillMaxWidth()) { Text("Import JSON backup / study pack") }
         Text("Imports merge identical IDs and reject conflicting IDs. Nothing is silently overwritten. No cloud backup or sync.", style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()
