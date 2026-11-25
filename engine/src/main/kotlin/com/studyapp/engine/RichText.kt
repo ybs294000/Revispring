@@ -128,7 +128,9 @@ object RichText {
                     pattern.findAll(text).forEach { match ->
                         node.before(TextNode(text.substring(at, match.range.first)))
                         val range = maths[match.value]
-                        if (range == null) node.before(TextNode(match.value)) else node.before(Element(if (range.display) "div" else "span").addClass("math-source").attr("data-tex", range.tex).attr("data-display", range.display.toString()))
+                        // Keep phrasing markup valid inside Markdown paragraphs; KaTeX applies
+                        // display layout itself. A div here makes browsers reparent the paragraph.
+                        if (range == null) node.before(TextNode(match.value)) else node.before(Element("span").addClass("math-source").attr("data-tex", range.tex).attr("data-display", range.display.toString()))
                         at = match.range.last + 1
                     }
                     node.before(TextNode(text.substring(at))); node.remove()

@@ -44,7 +44,7 @@ import kotlinx.serialization.encodeToString
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(question.type.name.replace('_', ' '), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(question.prompt, style = MaterialTheme.typography.titleMedium)
+                    RichContent(question.prompt, style = MaterialTheme.typography.titleMedium, maxLines = 4, maxHeightDp = 240)
                     Row { TextButton({ open("question/$id/${question.id}") }) { Text("Edit") }; TextButton({ removeQuestion = question }) { Text("Delete") } }
                 }
             }

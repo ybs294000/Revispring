@@ -17,6 +17,7 @@ class RichTextTest {
         assertEquals("false", nodes[0].attr("data-display"))
         assertTrue(nodes[1].attr("data-tex").contains("\\begin{bmatrix}"))
         assertEquals("true", nodes[1].attr("data-display"))
+        assertTrue(nodes.all { it.tagName() == "span" })
         assertEquals("\\sum_{n=1}^{\\infty}n^{-2}", nodes[2].attr("data-tex"))
     }
     @Test fun dollarMathHandlesEscapesCurrencyAndUnclosedSource() {

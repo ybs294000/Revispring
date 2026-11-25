@@ -45,12 +45,12 @@ import java.time.ZoneId
             }
             else -> {
                 Text(quizzes[review.quizId]?.title ?: "Quiz", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Text(question.prompt, style = MaterialTheme.typography.headlineSmall)
-                question.options.forEach { option -> OutlinedCard(Modifier.fillMaxWidth()) { Text(option.text, Modifier.padding(16.dp)) } }
+                RichContent(question.prompt, style = MaterialTheme.typography.headlineSmall)
+                question.options.forEach { option -> OutlinedCard(Modifier.fillMaxWidth()) { RichContent(option.text, Modifier.padding(16.dp)) } }
                 if (!revealed) Button({ revealed = true }, Modifier.fillMaxWidth()) { Text("Reveal answer") }
                 else {
-                    Text("Correct: " + question.options.filter { it.id in question.correctIds }.joinToString("; ") { it.text }, style = MaterialTheme.typography.titleMedium)
-                    if (question.explanation.isNotBlank()) Text(question.explanation)
+                    RichContent("Correct: " + question.options.filter { it.id in question.correctIds }.joinToString("; ") { it.text }, style = MaterialTheme.typography.titleMedium)
+                    if (question.explanation.isNotBlank()) RichContent(question.explanation)
                     Text("How well did you remember?", style = MaterialTheme.typography.titleMedium)
                     Rating.entries.forEach { rating ->
                         val next = RevisionScheduler.review(review, rating, now)

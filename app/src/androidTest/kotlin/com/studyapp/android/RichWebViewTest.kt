@@ -1,0 +1,60 @@
+package com.studyapp.android
+
+import android.net.Uri
+import android.view.ViewGroup
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.studyapp.android.core.ui.RichWebView
+import com.studyapp.engine.Portability
+import com.studyapp.engine.RichDocument
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class) class RichWebViewTest {
+    @get:Rule val activity = ActivityScenarioRule(MainActivity::class.java)
+    private lateinit var web: RichWebView
+    @After fun dispose() { if (::web.isInitialized) activity.scenario.onActivity { (web.parent as? ViewGroup)?.removeView(web); web.dispose() } }
+    private fun show(source: String) {
+        val latch = CountDownLatch(1)
+        activity.scenario.onActivity {
+            web = RichWebView(it, { token, _, _ -> if (token == "test-document") latch.countDown() })
+            it.setContentView(web)
+            web.showDocument(RichDocument.html(source, token = "test-document"), 1f)
+        }
+        if (!latch.await(30, TimeUnit.SECONDS)) fail("Offline renderer did not become ready: " + evaluate("JSON.stringify({url:location.href,body:document.body&&document.body.innerHTML.slice(0,1800),katex:typeof katex,bridge:typeof RevispringBridge})"))
+    }
+    private fun evaluate(script: String): String {
+        val latch = CountDownLatch(1)
+        val result = AtomicReference<String>()
+        activity.scenario.onActivity { web.evaluateJavascript(script) { result.set(it); latch.countDown() } }
+        assertTrue(latch.await(10, TimeUnit.SECONDS))
+        return result.get()
+    }
+    @Test fun offlineAmsChemistryAndSyntaxFallbackUseActualBundledAssets() {
+        show("Fraction \\(\\frac{1}{2}\\)\n\n\\[\\begin{bmatrix}a&b\\\\c&d\\end{bmatrix}\\]\n\n\\(\\ce{H2 + O2 -> H2O}\\)\n\n\\(\\unknownFunction{1}\\)")
+        assertEquals("3", evaluate("document.querySelectorAll('.katex').length"))
+        assertEquals("1", evaluate("Number(document.body.getAttribute('data-formula-errors'))"))
+        assertEquals("3", evaluate("document.querySelectorAll('math').length"))
+        assertEquals("true", evaluate("document.querySelector('.math-error').textContent.indexOf('unknownFunction') >= 0"))
+        assertEquals("true", evaluate("document.body.getBoundingClientRect().height > 40"))
+    }
+    @Test fun executableMarkupUntrustedTexAndExternalResourcesCannotEscapeBoundary() {
+        show("<script>window.injected=true</script><img src=\"https://invalid.example/remote.png\" onerror=\"window.injected=true\"><iframe src=\"file:///etc/passwd\"></iframe>\\(\\href{javascript:window.injected=true}{click}\\)")
+        assertEquals("true", evaluate("window.injected !== true"))
+        assertEquals("0", evaluate("document.querySelectorAll('iframe,form,object,embed,a').length"))
+        assertEquals("3", evaluate("document.querySelectorAll('script').length"))
+        assertEquals("0", evaluate("document.querySelectorAll('[onerror],[onclick]').length"))
+        activity.scenario.onActivity {
+            assertFalse(web.settings.allowFileAccess)
+            assertFalse(web.settings.allowContentAccess)
+            assertTrue(web.settings.blockNetworkLoads)
+            for (uri in listOf("https://invalid.example/a", "file:///etc/passwd", "content://documents/a", "https://appassets.androidplatform.net/assets/other.txt", "https://appassets.androidplatform.net/assets/math/fonts/../secret.woff2")) {
+                web.resource(Uri.parse(uri)).also { response -> assertEquals(uri, 404, response.statusCode); response.data.close() }
+            }
+        }
+    }
+}

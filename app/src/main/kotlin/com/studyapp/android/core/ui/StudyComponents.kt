@@ -63,6 +63,7 @@ import com.studyapp.engine.*
     Text(formatted, modifier, style = style)
 }
 @Composable fun MarkdownContent(markdown: String) {
+    if (RichDocument.needsWebRenderer(markdown)) { RichContent(markdown); return }
     val blocks = remember(markdown) { MarkdownNotes.blocks(markdown) }
     SelectionContainer {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {

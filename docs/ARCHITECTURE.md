@@ -103,14 +103,19 @@ Root pages rely on bottom navigation without a repeated name toolbar. Nested pag
 At font scales >=1.5, replace the five-item root bar with a labelled bottom navigation menu. Preserve all five destinations, full system text scaling and readable menu items instead of truncating labels or limiting font scaling. The 200% regression flow opens History through this menu. Note saves clear editor focus before navigating, and list tests explicitly scroll to newly saved lazy rows.
 
 
-## ADR 018: Rich content and independent Anki tooling
+## ADR 019: Rich content and independent Anki tooling
 
 Keep Markdown/math delimiter scanning, HTML sanitization, declarative Anki template/cloze transformation and bounded protocol metadata in the JVM engine. CommonMark and jsoup handle parsing; KaTeX/mhchem assets are vendored for offline rendering with the MIT licence. Android owns the restricted renderer, private media files, archive/SQLite I/O and SAF. Never execute imported scripts or load remote content. Independent official Anki tooling generates synthetic compatibility fixtures; it is not shipped as a runtime dependency. See ANKI_COMPATIBILITY.md for the implemented subset and pending adapter work.
 
-## ADR 019: Chunked payload storage, Room schema 3
+## ADR 020: Chunked payload storage, Room schema 3
 
 Large serialized collections/snapshots can exceed Android's CursorWindow row limit. Keep existing row identities and relationships while storing payloads above 128 Ki characters as immutable SHA-256-addressed chunks. Rows contain a short reference; reads verify contiguous chunks and the complete digest. Small records retain inline JSON. Repository writes put chunks and owner rows in the same Room transaction. Historical snapshots use the same storage path and retain their content independently of source edits/deletion.
 
 Migration 2→3 selects only identifiers/lengths and bounded SQLite substrings of large legacy rows, preventing a pre-migration CursorWindow failure. Unicode boundaries are preserved; re-saving a migrated payload reuses its existing chunk layout. Preserve migration 1→2, schema exports and all pre-existing content. Corrupt/missing chunks fail visibly rather than yielding truncated content. Full/portable exports reconstruct the original JSON, never expose internal storage references.
 
 Unreferenced immutable chunks currently remain in the database so concurrent readers cannot lose a previously observed reference. A coherent maintenance/reclamation pass remains required before rich-content release; do not delete old chunks opportunistically during a save. This is an explicit implementation item, not the production retention strategy.
+
+
+## ADR 021: Restricted offline rich rendering
+
+Plain content uses native Compose text. Mathematical and rich fields use bounded, sanitized documents served from opaque local HTTPS addresses through a strict resource allowlist. Vendored KaTeX/mhchem runs application code only; CSP forbids imported executable HTML and remote resources. File/content URLs and navigation are blocked. The narrow token-checked bridge reports layout readiness and height only. Preserve original source on failure and MathML for accessible formula output. Editor previews and historical snapshots share the renderer. Full-document measurement handles collapsed margins; long content opens a dedicated reader. Image serving remains a separate unfinished adapter.

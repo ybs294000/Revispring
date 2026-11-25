@@ -12,6 +12,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.studyapp.engine.*
@@ -38,19 +40,19 @@ import java.time.ZoneId
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item { Text(when(q.type) { QuestionType.SINGLE -> "CHOOSE ONE"; QuestionType.MULTIPLE -> "CHOOSE ALL THAT APPLY"; QuestionType.TRUE_FALSE -> "TRUE OR FALSE" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
-            item { Text(q.prompt, style = MaterialTheme.typography.headlineSmall) }
+            item { RichContent(q.prompt, style = MaterialTheme.typography.headlineSmall) }
             items(q.options, key = { it.id }) { option ->
                 val selected = option.id in answer.selected
                 Surface(shape = MaterialTheme.shapes.medium, color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.selectable(selected = selected, enabled = !locked, role = if (q.type == QuestionType.MULTIPLE) Role.Checkbox else Role.RadioButton, onClick = { vm.change(id) { current, time -> QuizEngine.select(current, option.id, time) } }).padding(16.dp).heightIn(min = 32.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.selectable(selected = selected, enabled = !locked, role = if (q.type == QuestionType.MULTIPLE) Role.Checkbox else Role.RadioButton, onClick = { vm.change(id) { current, time -> QuizEngine.select(current, option.id, time) } }).semantics { if (RichDocument.needsWebRenderer(option.text)) contentDescription = "Answer option ${q.options.indexOf(option) + 1}" }.padding(16.dp).heightIn(min = 32.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (q.type == QuestionType.MULTIPLE) Checkbox(selected, null) else RadioButton(selected, null)
-                        Text(option.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        RichContent(option.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), onContentTap = if (locked) null else { { vm.change(id) { current, time -> QuizEngine.select(current, option.id, time) } } })
                     }
                 }
             }
             if (!locked && answer.selected.isNotEmpty()) item { TextButton({ vm.change(id) { current, time -> QuizEngine.clear(current, time) } }) { Text("Clear answer") } }
             if (a.config.hints && q.hint.isNotBlank()) item {
-                if (answer.hinted) Text("Hint: ${q.hint}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (answer.hinted) RichContent("Hint: ${q.hint}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else TextButton(onClick = { vm.change(id) { current, time -> QuizEngine.hint(current, time) } }, enabled = !locked) { Text(if ((q.marking ?: a.config.marking).hintPenalty == 0L) "Show hint" else "Show hint (−${points((q.marking ?: a.config.marking).hintPenalty)} points)") }
             }
             if (locked && a.config.immediateFeedback) item { AnswerFeedback(q, answer, a.config) }
@@ -80,8 +82,8 @@ import java.time.ZoneId
     val grade = snapshot ?: Grading.question(q, answer, config)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(when { grade.skipped -> "Skipped"; grade.correct -> "Correct"; else -> "Incorrect" } + " · ${points(grade.earned)} / ${points(grade.maximum)} points", style = MaterialTheme.typography.titleMedium, color = if (grade.correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-        Text("Correct: " + q.options.filter { it.id in q.correctIds }.joinToString("; ") { it.text })
-        if (q.explanation.isNotBlank()) Text(q.explanation)
+        RichContent("Correct: " + q.options.filter { it.id in q.correctIds }.joinToString("; ") { it.text })
+        if (q.explanation.isNotBlank()) RichContent(q.explanation)
         if (answer.hinted && config.hints) Text("Hint used · penalty ${points((q.marking ?: config.marking).hintPenalty)}", style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -101,9 +103,9 @@ import java.time.ZoneId
         item { Text("Answer review", style = MaterialTheme.typography.titleLarge) }
         items(a.questions, key = { it.id }) { q ->
             OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(q.prompt, style = MaterialTheme.typography.titleMedium)
+                RichContent(q.prompt, style = MaterialTheme.typography.titleMedium)
                 val answer = a.answers[q.id] ?: Answer()
-                Text("Your answer: " + if (answer.selected.isEmpty()) "Skipped" else q.options.filter { it.id in answer.selected }.joinToString("; ") { it.text })
+                RichContent("Your answer: " + if (answer.selected.isEmpty()) "Skipped" else q.options.filter { it.id in answer.selected }.joinToString("; ") { it.text })
                 AnswerFeedback(q, answer, a.config, a.gradeSnapshots[q.id])
             } }
         }

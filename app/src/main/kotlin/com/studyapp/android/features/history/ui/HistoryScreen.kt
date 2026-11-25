@@ -61,9 +61,9 @@ import java.time.ZoneId
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageTitle("Review snapshot", event.snapshot.title)
         Text(date(event.at), style = MaterialTheme.typography.bodySmall)
-        Text(event.snapshot.prompt, style = MaterialTheme.typography.headlineSmall)
+        RichContent(event.snapshot.prompt, style = MaterialTheme.typography.headlineSmall)
         MarkdownContent(event.snapshot.answer)
-        if (event.response.isNotBlank()) { HorizontalDivider(); Text("Your recall", style = MaterialTheme.typography.titleMedium); Text(event.response) }
+        if (event.response.isNotBlank()) { HorizontalDivider(); Text("Your recall", style = MaterialTheme.typography.titleMedium); RichContent(event.response) }
         Text("Self-rating: ${event.rating.name.lowercase()}", style = MaterialTheme.typography.titleMedium)
         Text(if (event.scheduled) "This review scheduled the next due date for ${date(event.nextDueAt!!)}." else "Free practice / reading; the revision schedule was not changed.")
         Text("This is the content saved at review time. Editing or deleting the source does not rewrite this record.", style = MaterialTheme.typography.bodySmall)

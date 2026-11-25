@@ -2,7 +2,7 @@
 
 ## Unreleased — rich-content expansion in progress
 
-- Add testable Markdown/math sanitization, Anki template/cloze and package metadata foundations; vendor offline KaTeX/mhchem assets. App rendering and package import/export remain pending.
+- Add testable Markdown/math sanitization, Anki template/cloze and package metadata foundations; vendor offline KaTeX/mhchem assets. Add restricted offline mathematical rendering and editor previews across quizzes, flashcards, notes, Q&A and historical snapshots. Package import/export and media adapters remain pending.
 - Add Room schema 3 and checksum-verified chunk storage for large collections/history, preserving schema 1/2 migration paths.
 - Add independently Anki-generated format fixtures, native decompression and multi-megabyte storage tests.
 - Keep the public 1.2 beta and installable checkpoint unchanged until expanded release verification is complete.

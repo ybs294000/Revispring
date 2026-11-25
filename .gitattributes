@@ -12,3 +12,8 @@ gradlew text eol=lf
 *.jpg binary
 *.webp binary
 *.wav binary
+
+app/src/main/assets/**/*.js text eol=lf
+app/src/main/assets/**/*.css text eol=lf
+app/src/main/assets/study-renderer.js text eol=lf
+app/src/main/assets/math/LICENSE text eol=lf

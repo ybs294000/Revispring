@@ -109,3 +109,10 @@ Current test devices: API35 studydesk_api35 and API26 studyapp_api26, both headl
 - Coordinate input after ActivityScenario recreation was unreliable in the Compose test harness. Accessibility actions verify those controls; separate ADB physical-tap/process-death smoke tests verify actual touch input.
 
 Final refreshed test APK (SHA-256 `263f4eb9bf0d292ea59ffb339dca7a2e401e723e68f86fcd8386d77ee5f0beb5`) passed physical-coordinate/process-death smoke on **both API26 and API35** after the retry-title fix. Each run finished the three-type quiz with 3/3 points.
+
+
+## Rich maths checkpoint — 2026-11-25
+
+Expanded source passed 96 JVM tests and 79 Android tests on each of API26 and API37, zero failures/errors/skips. Independent XML verification used `python scripts/verify_test_results.py --expected-devices 2 --min-device-tests 79 --min-engine-tests 96`; evidence is under `artifacts/verification/phase5-maths-full`. Coverage includes offline KaTeX/mhchem/MathML, hostile HTML/resource blocking, physical formula-option taps, recreation, grading, deleted-source historical snapshots, editor previews and 200% landscape flashcards.
+
+`:engine:test :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease --console=plain` passed in 3m21s (`phase5-maths-release-check.log`). Explicit emulator capture via `python -X utf8 scripts/capture_rich_math.py --serial emulator-5556` passed both UI tests and verified three fresh PNGs with APK/image hashes, under `artifacts/verification/rich-math-manual/20261125T072132290129-emulator-5556`. Sky quiz and large-text landscape card images were visually inspected; both aligned formula lines fit after fixing full-document measurement. Real TalkBack/OEM acceptance, image attachments and Anki/bundle app integration remain unproven.

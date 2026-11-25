@@ -50,17 +50,17 @@ import kotlinx.serialization.encodeToString
     val saving by vm.busy.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     Text(item.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-    Text(item.prompt, style = MaterialTheme.typography.headlineSmall)
+    RichContent(item.prompt, style = MaterialTheme.typography.headlineSmall)
     if (item.kind == LearningKind.QA && !revealed) OutlinedTextField(response, { response = it.take(20_000) }, label = { Text("Your recall (optional)") }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
     if (!revealed && item.hint.isNotBlank()) {
-        if (hint) Text("Hint: ${item.hint}") else TextButton({ hint = true }) { Text("Show hint") }
+        if (hint) RichContent("Hint: ${item.hint}") else TextButton({ hint = true }) { Text("Show hint") }
     }
     if (!revealed) Button({ focus.clearFocus(); revealed = true }, Modifier.fillMaxWidth()) { Text(if (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET)) "Read & review" else "Reveal answer") }
     else {
         HorizontalDivider()
         MarkdownContent(item.answer)
         if (item.kind == LearningKind.QA) {
-            if (response.isNotBlank()) Text("Your recall: $response", style = MaterialTheme.typography.bodyMedium)
+            if (response.isNotBlank()) RichContent("Your recall: $response", style = MaterialTheme.typography.bodyMedium)
             val feedback = remember(response, item.keywords) { RecallGuidance.evaluate(response, item.keywords) }
             if (feedback.available) {
                 Text("Keyword guidance · ${feedback.coverage}% coverage", style = MaterialTheme.typography.titleMedium)

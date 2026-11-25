@@ -57,7 +57,7 @@ import kotlinx.serialization.encodeToString
         if (!LearningPlanner.enabled(kind, state.preferences)) item { Text("Spaced revision is paused. Free practice remains available.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (content.isEmpty()) item { EmptyState("Start with one useful idea", if (kind == LearningKind.FLASHCARD) "Write a clear front and a concise back." else "Add a question and a model answer. Keywords are optional guidance.") }
         items(content, key = { it.itemId }) { item -> OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(item.prompt, style = MaterialTheme.typography.titleMedium, maxLines = 4)
+            RichContent(item.prompt, style = MaterialTheme.typography.titleMedium, maxLines = 4, maxHeightDp = 240)
             Row { TextButton({ edit(item.itemId) }) { Text("Edit") }; TextButton({ remove = item.itemId }) { Text("Delete") } }
         } } }
     }
@@ -77,17 +77,20 @@ import kotlinx.serialization.encodeToString
     var encoded by rememberSaveable(deckId, cardId) { mutableStateOf(Portability.json.encodeToString(original ?: Flashcard(cardId, "", ""))) }
     val draft = Portability.json.decodeFromString<Flashcard>(encoded)
     fun update(card: Flashcard) { encoded = Portability.json.encodeToString(card) }
+    var preview by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }; val saving by vm.busy.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageTitle(if (create) "New card" else "Edit card")
         OutlinedTextField(draft.front, { update(draft.copy(front = it.take(20_000))) }, label = { Text("Front") }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(draft.back, { update(draft.copy(back = it.take(40_000))) }, label = { Text("Back") }, minLines = 4, maxLines = 10, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(draft.hint, { update(draft.copy(hint = it.take(10_000))) }, label = { Text("Hint (optional)") }, modifier = Modifier.fillMaxWidth())
+        PreviewContentButton { preview = true }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         EditorActions(original != draft, saving, {
             runCatching { draft.validate() }.onSuccess { vm.save(deck.copy(cards = if (create) deck.cards + draft else deck.cards.map { if (it.id == cardId) draft else it }), back) }.onFailure { error = it.message }
         }, back)
     }
+    if (preview) RichPreviewDialog("Card preview", listOf("Front" to draft.front, "Back" to draft.back, "Hint" to draft.hint)) { preview = false }
 }
 @Composable fun RecallEditor(bankId: String, questionId: String, create: Boolean, state: AppState, vm: AppViewModel, back: () -> Unit) {
     val bank = state.library.study.qaBanks.find { it.id == bankId } ?: return
@@ -98,6 +101,7 @@ import kotlinx.serialization.encodeToString
     var required by rememberSaveable(bankId, questionId) { mutableStateOf(original?.keywords?.required?.joinToString("\n") ?: "") }
     var supporting by rememberSaveable(bankId, questionId) { mutableStateOf(original?.keywords?.supporting?.joinToString("\n") ?: "") }
     var threshold by rememberSaveable(bankId, questionId) { mutableStateOf((original?.keywords?.threshold ?: 60).toString()) }
+    var preview by rememberSaveable { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }; var error by remember { mutableStateOf<String?>(null) }
     val saving by vm.busy.collectAsStateWithLifecycle()
     val baseline = original ?: RecallQuestion(questionId, "", "")
@@ -106,6 +110,7 @@ import kotlinx.serialization.encodeToString
         PageTitle(if (create) "New recall prompt" else "Edit recall prompt")
         OutlinedTextField(prompt, { prompt = it.take(20_000) }, label = { Text("Recall question") }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(answer, { answer = it.take(40_000) }, label = { Text("Model answer") }, minLines = 5, maxLines = 10, modifier = Modifier.fillMaxWidth())
+        PreviewContentButton { preview = true }
         TextButton({ guide = !guide }) { Text(if (guide) "Hide keyword guidance" else "Optional keyword guidance") }
         if (guide) {
             Text("Keywords guide recall; they cannot determine whether an explanation is semantically correct.")
@@ -119,5 +124,6 @@ import kotlinx.serialization.encodeToString
                 .onSuccess { draft -> vm.save(bank.copy(questions = if (create) bank.questions + draft else bank.questions.map { if (it.id == questionId) draft else it }), back) }.onFailure { error = it.message ?: "Check the question and keywords" }
         }, back)
     }
+    if (preview) RichPreviewDialog("Recall preview", listOf("Question" to prompt, "Model answer" to answer)) { preview = false }
 }
 private fun RecallQuestion?.keywordsOrEmpty(required: Boolean): String = (if (required) this?.keywords?.required else this?.keywords?.supporting)?.joinToString("\n") ?: ""

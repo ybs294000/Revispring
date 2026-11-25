@@ -27,6 +27,7 @@ import kotlinx.serialization.encodeToString
     val draft = Portability.json.decodeFromString<Question>(draftJson)
     fun update(q: Question) { draftJson = Portability.json.encodeToString(q) }
     var error by remember { mutableStateOf<String?>(null) }
+    var preview by rememberSaveable { mutableStateOf(false) }
     var override by remember { mutableStateOf(false) }
     var exitConfirm by remember { mutableStateOf(false) }
     val dirty = original != draft
@@ -53,6 +54,7 @@ import kotlinx.serialization.encodeToString
         if (draft.type != QuestionType.TRUE_FALSE && draft.options.size < 12) OutlinedButton({ update(draft.copy(options = draft.options + Option(text = ""))) }) { Text("Add option") }
         OutlinedTextField(draft.explanation, { update(draft.copy(explanation = it)) }, label = { Text("Explanation (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(draft.hint, { update(draft.copy(hint = it)) }, label = { Text("Hint (optional)") }, modifier = Modifier.fillMaxWidth())
+        PreviewContentButton { preview = true }
         Text("Marking: ${draft.marking?.let { "${points(it.correct)} correct / ${points(it.wrong)} wrong" } ?: "Quiz defaults"}")
         Row { TextButton({ override = true }) { Text("Override marking") }; if (draft.marking != null) TextButton({ update(draft.copy(marking = null)) }) { Text("Use defaults") } }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -64,6 +66,7 @@ import kotlinx.serialization.encodeToString
         }, modifier = Modifier.fillMaxWidth()) { Text("Save question") }
         TextButton({ if (dirty) exitConfirm = true else back() }) { Text("Cancel") }
     }
+    if (preview) RichPreviewDialog("Question preview", listOf("Question" to draft.prompt) + draft.options.mapIndexed { index, option -> "Option ${index + 1}" to option.text } + listOf("Hint" to draft.hint, "Explanation" to draft.explanation)) { preview = false }
     if (override) MarkingEditor(draft.marking ?: quiz.config.marking, { override = false }) { update(draft.copy(marking = it)) }
     if (exitConfirm) ConfirmDialog("Discard changes?", "Your unsaved question changes will be lost.", { exitConfirm = false }, back)
 }

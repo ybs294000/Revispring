@@ -1,0 +1,101 @@
+package com.studyapp.android.core.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.net.Uri
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.ViewGroup
+import android.webkit.*
+import androidx.annotation.Keep
+import androidx.webkit.WebViewAssetLoader
+import com.studyapp.engine.RichDocument
+import java.io.ByteArrayInputStream
+import java.util.UUID
+
+/** Javascript runs only the bundled maths renderer. Source HTML is sanitized by RichDocument;
+ * CSP and this resource allowlist independently block navigation, user scripts and networking.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+internal class RichWebView(context: Context, private val ready: (String, Int, Int) -> Unit, private val failed: () -> Unit = {}) : WebView(context) {
+    private val assets = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context)).build()
+    private data class Document(val html: String, val path: String)
+    @Volatile private var currentDocument: Document? = null
+    private var closed = false
+    var onContentTap: (() -> Unit)? = null
+    private var previousY = 0f
+    private val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onSingleTapUp(e: MotionEvent): Boolean = onContentTap?.let { it(); true } ?: false
+    })
+    init {
+        setBackgroundColor(Color.TRANSPARENT)
+        settings.apply {
+            javaScriptEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            blockNetworkLoads = true
+            domStorageEnabled = false
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            defaultTextEncodingName = "UTF-8"
+        }
+        addJavascriptInterface(Bridge(), "RevispringBridge")
+        webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+        }
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse = resource(request.url)
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                failed(); dispose(); return true
+            }
+        }
+    }
+    fun showDocument(html: String, fontScale: Float) {
+        if (closed) return
+        val zoom = (fontScale * 100).toInt().coerceAtLeast(1)
+        val zoomChanged = settings.textZoom != zoom
+        settings.textZoom = zoom
+        if ((currentDocument?.html == html && !zoomChanged) || closed) return
+        val document = Document(html, "/document/${UUID.randomUUID()}/index.html")
+        currentDocument = document
+        loadUrl(RichDocument.ORIGIN + document.path)
+    }
+    internal fun resource(uri: Uri): WebResourceResponse {
+        val path = uri.path.orEmpty()
+        val local = uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && (uri.port == -1 || uri.port == 443) && uri.query == null && uri.fragment == null
+        val document = currentDocument
+        if (local && document != null && path == document.path) return WebResourceResponse("text/html", "UTF-8", 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(document.html.toByteArray(Charsets.UTF_8)))
+        val allowed = local && (
+            path in setOf("/assets/math/katex.min.js", "/assets/math/katex.min.css", "/assets/math/contrib/mhchem.min.js", "/assets/study-renderer.js") ||
+                path.matches(Regex("/assets/math/fonts/[A-Za-z0-9_-]+\\.woff2"))
+            )
+        return if (allowed) assets.shouldInterceptRequest(uri) ?: blocked() else blocked()
+    }
+    private fun blocked() = WebResourceResponse("text/plain", "UTF-8", 404, "Unavailable", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(byteArrayOf()))
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (taps.onTouchEvent(event) && event.actionMasked == MotionEvent.ACTION_UP) { performClick(); return true }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) previousY = event.y
+        val direction = if (previousY - event.y >= 0) 1 else -1
+        val handled = super.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_MOVE) previousY = event.y
+        // Let Compose scroll the surrounding study page when this document has no more to scroll.
+        parent?.requestDisallowInterceptTouchEvent(canScrollVertically(direction))
+        return handled
+    }
+    override fun performClick(): Boolean = super.performClick()
+    fun dispose() {
+        if (closed) return
+        closed = true
+        (parent as? ViewGroup)?.removeView(this)
+        stopLoading(); removeJavascriptInterface("RevispringBridge"); destroy()
+    }
+    @Keep private inner class Bridge {
+        @JavascriptInterface fun contentReady(token: String, height: Int, errors: Int) {
+            if (token.length > 64 || height !in 0..10_000_000 || errors !in 0..500) return
+            post { if (!closed) ready(token, height, errors) }
+        }
+    }
+}
