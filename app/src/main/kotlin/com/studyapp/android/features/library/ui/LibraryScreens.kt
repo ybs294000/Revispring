@@ -83,6 +83,10 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
             Button({ when (tab) { StudyCategory.NOTES -> addNote(false); StudyCategory.SHEETS -> addNote(true); else -> create = true } }) { Text(when(tab) { StudyCategory.QUIZZES -> "New quiz"; StudyCategory.DECKS -> "New deck"; StudyCategory.NOTES -> "New note"; StudyCategory.QA -> "New Q&A bank"; StudyCategory.SHEETS -> "New sheet" }) }
             if (tab == StudyCategory.SHEETS) OutlinedButton({ generate = true }) { Text("Generate from content") }
             TextButton({ chapterDialog = true }) { Text("New chapter") }
+            ExportBundleButton(
+                if (selectedChapter == null) BundleSelection(subjectIds = setOf(id)) else BundleSelection(chapterIds = setOf(selectedChapter!!)),
+                label = if (selectedChapter == null) "Export subject bundle" else "Export chapter bundle", export = vm::exportSelection,
+            )
             if (tab in listOf(StudyCategory.NOTES, StudyCategory.SHEETS)) TextButton({ importMd.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Import Markdown") }
             if (tab == StudyCategory.NOTES) TextButton({ importNotes.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Import Markdown bundle") }
         } }

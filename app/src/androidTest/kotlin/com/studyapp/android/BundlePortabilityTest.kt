@@ -56,6 +56,37 @@ import org.junit.runner.RunWith
         withTimeout(20000) { while (vm.busy.value) delay(25) }
         assertNull(vm.message.value); assertNotNull(vm.pendingImport.value)
     }
+    @Test fun selectedNoteBundleRoundTripsOnlyRequiredParentsMediaAndOptInHistory() = runBlocking {
+        val (asset, bytes) = image()
+        deps.repository().save(Chapter("selected-unit", subject.id, "Cells"))
+        val note = Note("selected-note", subject.id, "selected-unit", "Selected", "![Cell](media:${asset.id})", updatedAt = 1000)
+        deps.content().save(note, 1000)
+        deps.content().save(Note("private-note", subject.id, title = "Private", markdown = "Do not share"), 1000)
+        deps.content().rate(note.id, Rating.GOOD, "Private response", false, null, "selected-event", Preferences(), 2000)
+        val target = uri("selected-bundle.zip")
+        action("Bundle exported") { vm.exportSelection(target, BundleSelection(collectionIds = setOf(note.id)), false) }
+        val bundle = com.studyapp.android.data.BundleFiles(context, images)
+        context.contentResolver.openInputStream(target)!!.use { input -> bundle.preview(input).use { candidate ->
+            assertEquals(listOf(note), candidate.pack.notes)
+            assertEquals(listOf("selected-unit"), candidate.pack.chapters.map { it.id })
+            assertNull(candidate.pack.preferences); assertTrue(candidate.pack.learningEvents.isEmpty())
+            assertTrue(candidate.pack.learningStates.isEmpty()); assertArrayEquals(bytes, candidate.image(asset.id).readBytes())
+        } }
+        action("Bundle exported") { vm.exportSelection(target, BundleSelection(collectionIds = setOf(note.id)), true) }
+        deps.database().clearAllTables(); images.readVerified(asset.id)!!.file.parentFile!!.deleteRecursively()
+        preview(target)
+        assertEquals(1, vm.pendingImport.value!!.learningEvents.size)
+        action("Import complete") { vm.confirmImport(false) }
+        val restored = deps.repository().snapshot()
+        assertEquals(listOf(note), restored.notes); assertEquals(1, restored.learningEvents.size)
+        assertArrayEquals(bytes, images.readVerified(asset.id)!!.file.readBytes())
+    }
+    @Test fun staleSelectedScopeDoesNotOverwriteTheDestination() = runBlocking {
+        val target = uri("stale-selected.zip")
+        context.contentResolver.openOutputStream(target, "wt")!!.use { it.write("Keep this file".toByteArray()) }
+        action("Selected content is unavailable; choose it again") { vm.exportSelection(target, BundleSelection(collectionIds = setOf("deleted-note")), false) }
+        assertEquals("Keep this file", context.contentResolver.openInputStream(target)!!.bufferedReader().use { it.readText() })
+    }
     @Test fun exportPreviewRecreationAndRestoreKeepNoteUnitReviewAndImageBytes() = runBlocking {
         val (asset, bytes) = image()
         deps.repository().save(Chapter("unit", subject.id, "Cells"))

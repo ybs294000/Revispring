@@ -1,0 +1,50 @@
+package com.studyapp.engine
+
+import kotlinx.serialization.Serializable
+
+/** Explicit union of scopes. An empty selection never means the whole private library. */
+@Serializable data class BundleSelection(
+    val subjectIds: Set<String> = emptySet(),
+    val chapterIds: Set<String> = emptySet(),
+    val collectionIds: Set<String> = emptySet(),
+)
+
+object SelectedBundle {
+    /** Portable content plus only its required parents. Personal settings/plans/timers never travel.
+     * History is opt-in; source-independent snapshots stay intact, including deleted source items.
+     */
+    fun select(library: StudyPack, selection: BundleSelection, includeHistory: Boolean = false): StudyPack {
+        Portability.validate(library)
+        val allIds = selection.subjectIds + selection.chapterIds + selection.collectionIds
+        require(allIds.isNotEmpty() && allIds.all(::validId)) { "Choose content to export" }
+        val locations = library.quizzes.map { Triple(it.id, it.subjectId, it.chapterId) } +
+            library.decks.map { Triple(it.id, it.subjectId, it.chapterId) } +
+            library.notes.map { Triple(it.id, it.subjectId, it.chapterId) } +
+            library.qaBanks.map { Triple(it.id, it.subjectId, it.chapterId) }
+        require(library.subjects.map { it.id }.toSet().containsAll(selection.subjectIds) &&
+            library.chapters.map { it.id }.toSet().containsAll(selection.chapterIds) &&
+            locations.map { it.first }.toSet().containsAll(selection.collectionIds)) { "Selected content is unavailable; choose it again" }
+        val sourceIds = locations.filter { (id, subject, chapter) ->
+            id in selection.collectionIds || subject in selection.subjectIds || chapter in selection.chapterIds
+        }.map { it.first }.toSet()
+        val requiredChapters = locations.filter { it.first in sourceIds }.mapNotNull { it.third }.toSet()
+        val chapters = library.chapters.filter { c ->
+            c.id in selection.chapterIds || c.subjectId in selection.subjectIds || c.id in requiredChapters
+        }
+        val subjects = selection.subjectIds + chapters.map { it.subjectId } + locations.filter { it.first in sourceIds }.map { it.second }
+        val quizzes = library.quizzes.filter { it.id in sourceIds }
+        val quizIds = quizzes.map { it.id }.toSet()
+        val attempts = if (includeHistory) library.attempts.filter { it.quizId in quizIds } else emptyList()
+        val questionIds = (quizzes.flatMap { it.questions } + attempts.flatMap { it.questions }).map { it.id }.toSet()
+        return StudyPack(
+            subjects = library.subjects.filter { it.id in subjects }, chapters = chapters,
+            quizzes = quizzes, decks = library.decks.filter { it.id in sourceIds },
+            notes = library.notes.filter { it.id in sourceIds }, qaBanks = library.qaBanks.filter { it.id in sourceIds },
+            attempts = attempts,
+            reviews = if (includeHistory) library.reviews.filter { it.quizId in quizIds } else emptyList(),
+            reviewLogs = if (includeHistory) library.reviewLogs.filter { it.questionId in questionIds } else emptyList(),
+            learningStates = if (includeHistory) library.learningStates.filter { it.sourceId in sourceIds } else emptyList(),
+            learningEvents = if (includeHistory) library.learningEvents.filter { it.snapshot.sourceId in sourceIds } else emptyList(),
+        ).also(Portability::validate)
+    }
+}

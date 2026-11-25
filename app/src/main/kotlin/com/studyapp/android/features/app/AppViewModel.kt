@@ -157,9 +157,13 @@ import javax.inject.Inject
             } finally { candidate?.close() }
         }
     }
-    fun exportBundle(uri: Uri) = task("Bundle exported") {
+    fun exportBundle(uri: Uri) = writeBundle(uri, null, false)
+    fun exportSelection(uri: Uri, selection: BundleSelection, includeHistory: Boolean) = writeBundle(uri, selection, includeHistory)
+    private fun writeBundle(uri: Uri, selection: BundleSelection?, includeHistory: Boolean) = task("Bundle exported") {
         val job = currentCoroutineContext()
-        val file = bundles.export(repository.snapshot(state.value.preferences)) { job.ensureActive() }
+        val snapshot = repository.snapshot(if (selection == null) state.value.preferences else null)
+        val pack = if (selection == null) snapshot else SelectedBundle.select(snapshot, selection, includeHistory)
+        val file = bundles.export(pack) { job.ensureActive() }
         try {
             context.contentResolver.openOutputStream(uri, "wt")?.use { output -> file.inputStream().use { input ->
                 val buffer = ByteArray(32 * 1024)

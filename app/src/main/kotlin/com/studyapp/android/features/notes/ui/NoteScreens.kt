@@ -65,6 +65,7 @@ import kotlinx.serialization.encodeToString
         PageTitle(note.title, if (note.sheet) "Revision sheet" else "Note")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ open("note-edit/${note.subjectId}/$id?create=false") }) { Text("Edit") }
+            ExportBundleButton(BundleSelection(collectionIds = setOf(id)), export = vm::exportSelection)
             Box { TextButton({ menu = true }) { Text("Manage") }; DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text("Export Markdown") }, { menu = false; markdown.launch("note-$id.md") })
                 DropdownMenuItem({ Text("Export JSON") }, { menu = false; json.launch("note-$id.json") })

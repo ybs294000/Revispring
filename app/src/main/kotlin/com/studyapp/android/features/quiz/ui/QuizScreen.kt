@@ -38,6 +38,7 @@ import kotlinx.serialization.encodeToString
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ startConfig = true }, enabled = q.questions.isNotEmpty()) { Text("Custom session") }; OutlinedButton({ configuration = true }) { Text("Quiz defaults") } } }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button({ open("question/$id/new") }) { Text("Add question") }; TextButton({ importCsv.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Import CSV") } } }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextButton({ exportJson.launch("quiz-$id.json") }) { Text("Export JSON") }; TextButton({ exportCsv.launch("questions-$id.csv") }) { Text("Export CSV") } } }
+        item { ExportBundleButton(BundleSelection(collectionIds = setOf(id)), export = vm::exportSelection) }
         if (state.preferences.revisionEnabled) item { TextButton({ vm.task("Questions added to revision") { vm.repository.scheduleQuiz(id, System.currentTimeMillis()) } }, enabled = q.questions.isNotEmpty()) { Text("Add questions to revision queue") } }
         if (q.questions.isEmpty()) item { EmptyState("Start with one good question", "Write your first question, or export an empty CSV template to prepare questions elsewhere.") }
         items(q.questions, key = { it.id }) { question ->

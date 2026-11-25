@@ -17,7 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 
 /** Inject the real Activity Result contract boundary, without driving the system file-picker UI. */
 @RunWith(AndroidJUnit4::class) class ImageAttachmentUiTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>(ComposeUiTestConfig())
     @Test fun describedAttachmentTargetsBackAndPreservesEditsMadeWhileImportIsPending() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val deps = EntryPointAccessors.fromApplication(context, TestDependencies::class.java)

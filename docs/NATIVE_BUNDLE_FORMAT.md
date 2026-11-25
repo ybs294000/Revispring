@@ -1,6 +1,6 @@
 # Native portable bundles, version 1
 
-Development builds expose full-library bundle export/import in Settings. The public 1.2 beta does not have these actions. Selected-collection exports and Anki adapters are separate unfinished work. Common external Markdown/image ZIP imports now have their own adapter; see MARKDOWN_IMPORT.md.
+Development builds expose full-library bundle export/import in Settings. The public 1.2 beta does not have these actions. Development source also exposes selected exports from subject/chapter, quiz, flashcard/Q&A collection and note/sheet screens. Anki adapters remain unfinished. Common external Markdown/image ZIP imports now have their own adapter; see MARKDOWN_IMPORT.md.
 
 A UTF-8 ZIP contains exactly these regular files:
 
@@ -17,3 +17,12 @@ Confirmation rechecks conflicts, publishes immutable verified media and imports 
 Preferences restore is optional and follows the data transaction through DataStore, as with existing JSON imports; the two stores do not share a transaction. A preferences-write failure is reported and does not roll back the already committed content. Retrying the unchanged data is idempotent. Device permissions, alarm access, URI grants and credentials are not granted/restored from an archive. Timer delivery state follows existing historical-alert suppression.
 
 Export constructs the complete ZIP in private cache before opening the selected destination for writing. Android document providers can still fail during the final copy; incomplete output must not be treated as a successful backup. JSON and standalone Markdown preserve textual image references only; use a bundle to carry image bytes. Plain JSON/CSV/Markdown compatibility remains available.
+
+
+## Selected exports
+
+The same version-1 container carries a selected subject, chapter or individual collection. Required subject/chapter parents are retained with their stable IDs. Subject exports include all current content categories and empty chapters; chapter exports include all categories inside that chapter, independent of the visible search/category tab. Overlapping explicit scopes form a union. Missing or empty selections fail instead of exporting the entire library. The snapshot is re-read and validated before the destination is opened for writing.
+
+Sharing excludes progress by default. An explicit Include review history switch adds matching quiz attempts, review logs/schedules and learning snapshots/schedules, including snapshots for deleted items within the selected current collection. Media needed by those snapshots travels too. Deleted collections cannot be selected; quiz logs whose removed question has no surviving selected attempt cannot be attributed back to a collection. Use full-library backup for complete historical recovery. Personal preferences, daily plans, timers and focus-session reflections are always excluded from selected exports.
+
+Links/source IDs pointing outside the selection remain textual references; other private notes are not automatically pulled into a shared file. The export dialog explains this and the history choice. Picker cancellation writes nothing. Scope/history are saved before opening the system picker so recreation or a later screen selection cannot silently widen the export. Existing import preview/conflict rules apply; a selected export does not enable overwriting changed records.
