@@ -12,7 +12,7 @@ data class AnkiMediaEntry(val name: String, val size: Long, val sha1: ByteArray,
 object AnkiWire {
     data class Field(val number: Int, val integer: Long? = null, val bytes: ByteArray? = null)
     const val MAX_INDEX_BYTES = 16 * 1024 * 1024
-    fun fields(data: ByteArray, maxFields: Int = 100_000): List<Field> {
+    fun fields(data: ByteArray, maxFields: Int = 100_000, includeFixedFields: Boolean = false): List<Field> {
         require(data.size <= MAX_INDEX_BYTES) { "Anki metadata exceeds size limit" }
         var pos = 0
         fun varint(): Long {
@@ -35,32 +35,32 @@ object AnkiWire {
             val number = (key ushr 3).toInt()
             when ((key and 7).toInt()) {
                 0 -> out += Field(number, integer = varint())
-                1 -> { require(data.size - pos >= 8) { "Truncated fixed64" }; pos += 8 }
+                1 -> { require(data.size - pos >= 8) { "Truncated fixed64" }; pos += 8; if (includeFixedFields) out += Field(number) }
                 2 -> {
                     val length = varint()
                     require(length >= 0 && length <= data.size - pos) { "Truncated protobuf bytes" }
                     val end = pos + length.toInt()
                     out += Field(number, bytes = data.copyOfRange(pos, end)); pos = end
                 }
-                5 -> { require(data.size - pos >= 4) { "Truncated fixed32" }; pos += 4 }
+                5 -> { require(data.size - pos >= 4) { "Truncated fixed32" }; pos += 4; if (includeFixedFields) out += Field(number) }
                 else -> throw IllegalArgumentException("Unsupported protobuf wire type")
             }
         }
         return out
     }
     fun packageVersion(data: ByteArray): Int {
-        val versions = fields(data, 100).filter { it.number == 1 }
+        val versions = fields(data, 100, includeFixedFields = true).filter { it.number == 1 }
         require(versions.size == 1 && versions.single().integer in 1L..3L) { "Unsupported Anki package version" }
         return versions.single().integer!!.toInt()
     }
     fun mediaIndex(data: ByteArray): List<AnkiMediaEntry> {
-        val entries = fields(data).filter { it.number == 1 }.map { field ->
-            val fields = fields(requireNotNull(field.bytes) { "Invalid Anki media entry" }, 100)
+        val entries = fields(data, includeFixedFields = true).filter { it.number == 1 }.map { field ->
+            val fields = fields(requireNotNull(field.bytes) { "Invalid Anki media entry" }, 100, includeFixedFields = true)
             fun one(number: Int) = fields.filter { it.number == number }.also { require(it.size <= 1) { "Duplicate Anki media property" } }.singleOrNull()
             val name = one(1)?.bytes?.let(::utf8) ?: throw IllegalArgumentException("Missing Anki media name")
-            val size = one(2)?.integer ?: 0L
+            val size = one(2)?.let { requireNotNull(it.integer) { "Invalid Anki media size type" } } ?: 0L
             val sha1 = one(3)?.bytes ?: byteArrayOf()
-            val legacy = one(255)?.integer
+            val legacy = one(255)?.let { requireNotNull(it.integer) { "Invalid Anki media filename type" } }
             AnkiMediaEntry(name, size, sha1, legacy).also(::validate)
         }
         require(entries.size <= 50_000 && entries.map { it.name }.distinct().size == entries.size) { "Too many or duplicate Anki media files" }

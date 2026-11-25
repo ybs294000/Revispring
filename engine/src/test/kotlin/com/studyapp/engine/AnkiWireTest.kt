@@ -25,6 +25,15 @@ class AnkiWireTest {
         assertEquals(3L, fields.first().integer)
         assertArrayEquals(byteArrayOf(42), fields.last().bytes)
     }
+    @Test fun fixedWidthKnownPropertiesCannotDisappearIntoOptionalDefaults() {
+        rejects { AnkiWire.packageVersion(byteArrayOf(8, 3, 9) + ByteArray(8)) }
+        rejects { AnkiWire.packageVersion(byteArrayOf(9) + ByteArray(8)) }
+        val fields = AnkiWire.fields(byteArrayOf(9) + ByteArray(8), includeFixedFields = true)
+        assertEquals(1, fields.single().number); assertNull(fields.single().integer); assertNull(fields.single().bytes)
+        // Valid length-delimited media name/hash, but size is incorrectly fixed64.
+        val entry = byteArrayOf(10, 1, 120, 17) + ByteArray(8) + byteArrayOf(26, 20) + ByteArray(20)
+        rejects { AnkiWire.mediaIndex(byteArrayOf(10, entry.size.toByte()) + entry) }
+    }
     @Test fun rejectsMalformedLengthsKeysVarintsGroupsAndTruncation() {
         listOf(byteArrayOf(0), byteArrayOf(8), byteArrayOf(10, 127), byteArrayOf(11), byteArrayOf(9, 0), byteArrayOf(13, 0), byteArrayOf(8) + ByteArray(10) { 255.toByte() }).forEach { bytes -> rejects { AnkiWire.fields(bytes) } }
         rejects { AnkiWire.fields(byteArrayOf(8, 1, 8, 2), 1) }

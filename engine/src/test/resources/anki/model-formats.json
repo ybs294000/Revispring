@@ -1,0 +1,439 @@
+{
+  "generator": "Official Anki 26.9.4 export fixtures; extractor ships no runtime Anki code",
+  "legacy": {
+    "1795517425100": {
+      "id": 1795517425100,
+      "name": "Basic",
+      "type": 0,
+      "mod": 0,
+      "usn": 0,
+      "sortf": 0,
+      "did": null,
+      "tmpls": [
+        {
+          "name": "Card 1",
+          "ord": 0,
+          "qfmt": "{{Front}}",
+          "afmt": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}",
+          "bqfmt": "",
+          "bafmt": "",
+          "did": null,
+          "bfont": "",
+          "bsize": 0,
+          "id": 7736343545929184446
+        }
+      ],
+      "flds": [
+        {
+          "name": "Front",
+          "ord": 0,
+          "sticky": false,
+          "rtl": false,
+          "font": "Arial",
+          "size": 20,
+          "description": "",
+          "plainText": false,
+          "collapsed": false,
+          "excludeFromSearch": false,
+          "id": 3673793196293111132,
+          "tag": null,
+          "preventDeletion": false
+        },
+        {
+          "name": "Back",
+          "ord": 1,
+          "sticky": false,
+          "rtl": false,
+          "font": "Arial",
+          "size": 20,
+          "description": "",
+          "plainText": false,
+          "collapsed": false,
+          "excludeFromSearch": false,
+          "id": -6808399160222774966,
+          "tag": null,
+          "preventDeletion": false
+        }
+      ],
+      "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n",
+      "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+      "latexPost": "\\end{document}",
+      "latexsvg": false,
+      "req": [
+        [
+          0,
+          "any",
+          [
+            0
+          ]
+        ]
+      ],
+      "originalStockKind": 1
+    },
+    "1795517425102": {
+      "id": 1795517425102,
+      "name": "Basic (optional reversed card)",
+      "type": 0,
+      "mod": 0,
+      "usn": 0,
+      "sortf": 0,
+      "did": null,
+      "tmpls": [
+        {
+          "name": "Card 1",
+          "ord": 0,
+          "qfmt": "{{Front}}",
+          "afmt": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}",
+          "bqfmt": "",
+          "bafmt": "",
+          "did": null,
+          "bfont": "",
+          "bsize": 0,
+          "id": -6897658527499006080
+        },
+        {
+          "name": "Card 2",
+          "ord": 1,
+          "qfmt": "{{#Add Reverse}}{{Back}}{{/Add Reverse}}",
+          "afmt": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Front}}",
+          "bqfmt": "",
+          "bafmt": "",
+          "did": null,
+          "bfont": "",
+          "bsize": 0,
+          "id": -4647441510285431740
+        }
+      ],
+      "flds": [
+        {
+          "name": "Front",
+          "ord": 0,
+          "sticky": false,
+          "rtl": false,
+          "font": "Arial",
+          "size": 20,
+          "description": "",
+          "plainText": false,
+          "collapsed": false,
+          "excludeFromSearch": false,
+          "id": 4482308168718244323,
+          "tag": null,
+          "preventDeletion": false
+        },
+        {
+          "name": "Back",
+          "ord": 1,
+          "sticky": false,
+          "rtl": false,
+          "font": "Arial",
+          "size": 20,
+          "description": "",
+          "plainText": false,
+          "collapsed": false,
+          "excludeFromSearch": false,
+          "id": 8763448791178640129,
+          "tag": null,
+          "preventDeletion": false
+        },
+        {
+          "name": "Add Reverse",
+          "ord": 2,
+          "sticky": false,
+          "rtl": false,
+          "font": "Arial",
+          "size": 20,
+          "description": "",
+          "plainText": false,
+          "collapsed": false,
+          "excludeFromSearch": false,
+          "id": 4261217534302551815,
+          "tag": null,
+          "preventDeletion": false
+        }
+      ],
+      "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n",
+      "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+      "latexPost": "\\end{document}",
+      "latexsvg": false,
+      "req": [
+        [
+          0,
+          "any",
+          [
+            0
+          ]
+        ],
+        [
+          1,
+          "all",
+          [
+            1,
+            2
+          ]
+        ]
+      ],
+      "originalStockKind": 3
+    },
+    "1795517425101": {
+      "id": 1795517425101,
+      "name": "Basic (and reversed card)",
+      "type": 0,
+      "mod": 0,
+      "usn": 0,
+      "sortf": 0,
+      "did": null,
+      "tmpls": [
+        {
+          "name": "Card 1",
+          "ord": 0,
+          "qfmt": "{{Front}}",
+          "afmt": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}",
+          "bqfmt": "",
+          "bafmt": "",
+          "did": null,
+          "bfont": "",
+          "bsize": 0,
+          "id": 5555555862104981209
+        },
+        {
+          "name": "Card 2",
+          "ord": 1,
+          "qfmt": "{{Back}}",
+          "afmt": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Front}}",
+          "bqfmt": "",
+          "bafmt": "",
+          "did": null,
+          "bfont": "",
+          "bsize": 0,
+          "id": 5405732505826364851
+        }
+      ],
+      "flds": [
+        {
+          "name": "Front",
+          "ord": 0,
+          "sticky": false,
+          "rtl": false,
+          "font": "Arial",
+          "size": 20,
+          "description": "",
+          "plainText": false,
+          "collapsed": false,
+          "excludeFromSearch": false,
+          "id": -7074197560776086479,
+          "tag": null,
+          "preventDeletion": false
+        },
+        {
+          "name": "Back",
+          "ord": 1,
+          "sticky": false,
+          "rtl": false,
+          "font": "Arial",
+          "size": 20,
+          "description": "",
+          "plainText": false,
+          "collapsed": false,
+          "excludeFromSearch": false,
+          "id": -3845059024137319915,
+          "tag": null,
+          "preventDeletion": false
+        }
+      ],
+      "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n",
+      "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+      "latexPost": "\\end{document}",
+      "latexsvg": false,
+      "req": [
+        [
+          0,
+          "any",
+          [
+            0
+          ]
+        ],
+        [
+          1,
+          "any",
+          [
+            1
+          ]
+        ]
+      ],
+      "originalStockKind": 2
+    },
+    "1795517425104": {
+      "id": 1795517425104,
+      "name": "Cloze",
+      "type": 1,
+      "mod": 0,
+      "usn": 0,
+      "sortf": 0,
+      "did": null,
+      "tmpls": [
+        {
+          "name": "Cloze",
+          "ord": 0,
+          "qfmt": "{{cloze:Text}}",
+          "afmt": "{{cloze:Text}}<br>\n{{Back Extra}}",
+          "bqfmt": "",
+          "bafmt": "",
+          "did": null,
+          "bfont": "",
+          "bsize": 0,
+          "id": -3366514901191989151
+        }
+      ],
+      "flds": [
+        {
+          "name": "Text",
+          "ord": 0,
+          "sticky": false,
+          "rtl": false,
+          "font": "Arial",
+          "size": 20,
+          "description": "",
+          "plainText": false,
+          "collapsed": false,
+          "excludeFromSearch": false,
+          "id": -2678509508814716594,
+          "tag": 0,
+          "preventDeletion": true
+        },
+        {
+          "name": "Back Extra",
+          "ord": 1,
+          "sticky": false,
+          "rtl": false,
+          "font": "Arial",
+          "size": 20,
+          "description": "",
+          "plainText": false,
+          "collapsed": false,
+          "excludeFromSearch": false,
+          "id": -6298519748257751067,
+          "tag": 1,
+          "preventDeletion": false
+        }
+      ],
+      "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n.cloze {\n    font-weight: bold;\n    color: blue;\n}\n.nightMode .cloze {\n    color: lightblue;\n}\n",
+      "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+      "latexPost": "\\end{document}",
+      "latexsvg": false,
+      "req": [
+        [
+          0,
+          "any",
+          [
+            0
+          ]
+        ]
+      ],
+      "originalStockKind": 5
+    }
+  },
+  "normalized": [
+    {
+      "id": "1795517425100",
+      "name": "Basic",
+      "config": "GpQBLmNhcmQgewogICAgZm9udC1mYW1pbHk6IGFyaWFsOwogICAgZm9udC1zaXplOiAyMHB4OwogICAgbGluZS1oZWlnaHQ6IDEuNTsKICAgIHRleHQtYWxpZ246IGNlbnRlcjsKICAgIGNvbG9yOiBibGFjazsKICAgIGJhY2tncm91bmQtY29sb3I6IHdoaXRlOwp9CiqyAVxkb2N1bWVudGNsYXNzWzEycHRde2FydGljbGV9ClxzcGVjaWFse3BhcGVyc2l6ZT0zaW4sNWlufQpcdXNlcGFja2FnZVt1dGY4XXtpbnB1dGVuY30KXHVzZXBhY2thZ2V7YW1zc3ltYixhbXNtYXRofQpccGFnZXN0eWxle2VtcHR5fQpcc2V0bGVuZ3Roe1xwYXJpbmRlbnR9ezBpbn0KXGJlZ2lue2RvY3VtZW50fQoyDlxlbmR7ZG9jdW1lbnR9QgUQARoBAEgB",
+      "fields": [
+        {
+          "ordinal": 0,
+          "name": "Front"
+        },
+        {
+          "ordinal": 1,
+          "name": "Back"
+        }
+      ],
+      "templates": [
+        {
+          "ordinal": 0,
+          "name": "Card 1",
+          "config": "Cgl7e0Zyb250fX0SJ3t7RnJvbnRTaWRlfX0KCjxociBpZD1hbnN3ZXI+Cgp7e0JhY2t9fUC+6fqb9e7Arms="
+        }
+      ]
+    },
+    {
+      "id": "1795517425101",
+      "name": "Basic (and reversed card)",
+      "config": "GpQBLmNhcmQgewogICAgZm9udC1mYW1pbHk6IGFyaWFsOwogICAgZm9udC1zaXplOiAyMHB4OwogICAgbGluZS1oZWlnaHQ6IDEuNTsKICAgIHRleHQtYWxpZ246IGNlbnRlcjsKICAgIGNvbG9yOiBibGFjazsKICAgIGJhY2tncm91bmQtY29sb3I6IHdoaXRlOwp9CiqyAVxkb2N1bWVudGNsYXNzWzEycHRde2FydGljbGV9ClxzcGVjaWFse3BhcGVyc2l6ZT0zaW4sNWlufQpcdXNlcGFja2FnZVt1dGY4XXtpbnB1dGVuY30KXHVzZXBhY2thZ2V7YW1zc3ltYixhbXNtYXRofQpccGFnZXN0eWxle2VtcHR5fQpcc2V0bGVuZ3Roe1xwYXJpbmRlbnR9ezBpbn0KXGJlZ2lue2RvY3VtZW50fQoyDlxlbmR7ZG9jdW1lbnR9QgUQARoBAEIHCAEQARoBAUgC",
+      "fields": [
+        {
+          "ordinal": 0,
+          "name": "Front"
+        },
+        {
+          "ordinal": 1,
+          "name": "Back"
+        }
+      ],
+      "templates": [
+        {
+          "ordinal": 0,
+          "name": "Card 1",
+          "config": "Cgl7e0Zyb250fX0SJ3t7RnJvbnRTaWRlfX0KCjxociBpZD1hbnN3ZXI+Cgp7e0JhY2t9fUDZ/ezU85PTjE0="
+        },
+        {
+          "ordinal": 1,
+          "name": "Card 2",
+          "config": "Cgh7e0JhY2t9fRIoe3tGcm9udFNpZGV9fQoKPGhyIGlkPWFuc3dlcj4KCnt7RnJvbnR9fUCzm8CErKLBgks="
+        }
+      ]
+    },
+    {
+      "id": "1795517425102",
+      "name": "Basic (optional reversed card)",
+      "config": "GpQBLmNhcmQgewogICAgZm9udC1mYW1pbHk6IGFyaWFsOwogICAgZm9udC1zaXplOiAyMHB4OwogICAgbGluZS1oZWlnaHQ6IDEuNTsKICAgIHRleHQtYWxpZ246IGNlbnRlcjsKICAgIGNvbG9yOiBibGFjazsKICAgIGJhY2tncm91bmQtY29sb3I6IHdoaXRlOwp9CiqyAVxkb2N1bWVudGNsYXNzWzEycHRde2FydGljbGV9ClxzcGVjaWFse3BhcGVyc2l6ZT0zaW4sNWlufQpcdXNlcGFja2FnZVt1dGY4XXtpbnB1dGVuY30KXHVzZXBhY2thZ2V7YW1zc3ltYixhbXNtYXRofQpccGFnZXN0eWxle2VtcHR5fQpcc2V0bGVuZ3Roe1xwYXJpbmRlbnR9ezBpbn0KXGJlZ2lue2RvY3VtZW50fQoyDlxlbmR7ZG9jdW1lbnR9QgUQARoBAEIICAEQAhoCAQJIAw==",
+      "fields": [
+        {
+          "ordinal": 0,
+          "name": "Front"
+        },
+        {
+          "ordinal": 1,
+          "name": "Back"
+        },
+        {
+          "ordinal": 2,
+          "name": "Add Reverse"
+        }
+      ],
+      "templates": [
+        {
+          "ordinal": 0,
+          "name": "Card 1",
+          "config": "Cgl7e0Zyb250fX0SJ3t7RnJvbnRTaWRlfX0KCjxociBpZD1hbnN3ZXI+Cgp7e0JhY2t9fUCAn+mz1YOmo6AB"
+        },
+        {
+          "ordinal": 1,
+          "name": "Card 2",
+          "config": "Cih7eyNBZGQgUmV2ZXJzZX19e3tCYWNrfX17ey9BZGQgUmV2ZXJzZX19Eih7e0Zyb250U2lkZX19Cgo8aHIgaWQ9YW5zd2VyPgoKe3tGcm9udH19QMTYoIidkr7AvwE="
+        }
+      ]
+    },
+    {
+      "id": "1795517425104",
+      "name": "Cloze",
+      "config": "CAEa8wEuY2FyZCB7CiAgICBmb250LWZhbWlseTogYXJpYWw7CiAgICBmb250LXNpemU6IDIwcHg7CiAgICBsaW5lLWhlaWdodDogMS41OwogICAgdGV4dC1hbGlnbjogY2VudGVyOwogICAgY29sb3I6IGJsYWNrOwogICAgYmFja2dyb3VuZC1jb2xvcjogd2hpdGU7Cn0KLmNsb3plIHsKICAgIGZvbnQtd2VpZ2h0OiBib2xkOwogICAgY29sb3I6IGJsdWU7Cn0KLm5pZ2h0TW9kZSAuY2xvemUgewogICAgY29sb3I6IGxpZ2h0Ymx1ZTsKfQoqsgFcZG9jdW1lbnRjbGFzc1sxMnB0XXthcnRpY2xlfQpcc3BlY2lhbHtwYXBlcnNpemU9M2luLDVpbn0KXHVzZXBhY2thZ2VbdXRmOF17aW5wdXRlbmN9Clx1c2VwYWNrYWdle2Ftc3N5bWIsYW1zbWF0aH0KXHBhZ2VzdHlsZXtlbXB0eX0KXHNldGxlbmd0aHtccGFyaW5kZW50fXswaW59ClxiZWdpbntkb2N1bWVudH0KMg5cZW5ke2RvY3VtZW50fUIFEAEaAQBIBQ==",
+      "fields": [
+        {
+          "ordinal": 0,
+          "name": "Text"
+        },
+        {
+          "ordinal": 1,
+          "name": "Back Extra"
+        }
+      ],
+      "templates": [
+        {
+          "ordinal": 0,
+          "name": "Cloze",
+          "config": "Cg57e2Nsb3plOlRleHR9fRIhe3tjbG96ZTpUZXh0fX08YnI+Cnt7QmFjayBFeHRyYX19QOHQkfuKke+j0QE="
+        }
+      ]
+    }
+  ]
+}
