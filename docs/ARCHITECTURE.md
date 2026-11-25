@@ -68,6 +68,8 @@ Reflection plus next-step task creation is one transaction with a deterministic 
 
 ## ADR 013: Safe text and legacy reference
 
+This phase-two native-only rendering decision is superseded for rich fields by ADR019/021; plain text retains a native fast path.
+
 Render a bounded native Markdown subset. HTML remains plain text; there is no WebView, script execution or external fetching. Q&A uses normalized whole-word/phrase keyword guidance, preserves Unicode combining marks, and leaves final self-rating to the learner. Generated sheets are editable local snapshots with source identifiers.
 
 StudyDesk commit 262af8b is a product reference. Its Flutter implementation, provider integrations and formats are not inherited. See STUDYDESK_REFERENCE.md for scope and compatibility differences.
@@ -123,3 +125,7 @@ Plain content uses native Compose text. Mathematical and rich fields use bounded
 ## ADR 022: Versioned bundles and immutable media publication
 
 Keep native bundle versioning separate from the existing StudyPack JSON schema. The ZIP manifest binds library bytes and content-addressed media, including historical references. The JVM engine owns bounded validation/checksums; Android verifies image decoding, SAF I/O and private publication. Preview remains transient and cancellable, publishes no media and checks conflicts. Confirmation publishes media before the Room transaction and repeats database conflict checks. A failed transaction can leave unreferenced immutable files, never new committed references to unpublished files. Reclamation must account for history and staging. Optional DataStore preference restoration follows the data transaction and is explicitly not cross-store atomic. See NATIVE_BUNDLE_FORMAT.md for limits, current coverage and remaining work.
+
+## ADR 023: External Markdown planning and native note links
+
+Keep external Markdown path resolution and rewriting in the JVM engine. CommonMark source spans preserve surrounding authored content; code, escaped embeds and maths are excluded from rewriting. Archive keys are the only lookup authority. Stable subject/path identities and explicit folder mapping preserve grouping without creating a second folder tree. Android validates raster bytes and owns staging, preview and publication through the shared StudyImportCandidate interface. Warn about missing/unsupported constructs rather than executing plugins or silently claiming full Obsidian/Notion parity. Permit only validated `note:` anchors through the sanitizer; Android dispatches them to existing local notes while keeping the WebView pinned and every other navigation blocked. See MARKDOWN_IMPORT.md.

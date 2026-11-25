@@ -42,6 +42,10 @@ import com.studyapp.android.core.StudyTheme
     val latestState = rememberUpdatedState(state)
     val latestNow = rememberUpdatedState(now)
     val nav = rememberNavController()
+    val openNote: (String) -> Unit = remember(nav, vm) { { id ->
+        if (latestState.value.library.study.notes.any { it.id == id }) nav.navigate("note/${android.net.Uri.encode(id)}") { launchSingleTop = true }
+        else vm.message.value = "Linked note is unavailable. Import it with this note."
+    } }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: initial
@@ -62,6 +66,7 @@ import com.studyapp.android.core.StudyTheme
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.message.value = null } }
     StudyTheme(state.preferences.theme, state.preferences.palette) {
+        CompositionLocalProvider(LocalOpenNote provides openNote) {
         Scaffold(
             topBar = {
                 if (!root && !route.startsWith("question/") && !route.contains("-edit/")) {
@@ -124,16 +129,31 @@ import com.studyapp.android.core.StudyTheme
         }
         pending?.let { pack ->
             val mediaCount by vm.pendingMediaCount.collectAsStateWithLifecycle()
+            val warnings by vm.importWarnings.collectAsStateWithLifecycle()
+            val locations by vm.importLocations.collectAsStateWithLifecycle()
             var restorePreferences by rememberSaveable(pack) { mutableStateOf(false) }
+            var details by rememberSaveable(pack) { mutableStateOf(false) }
             AlertDialog(onDismissRequest = { if (!busy) vm.cancelImport() }, title = { Text("Import study data?") }, text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${pack.subjects.size} subjects · ${pack.quizzes.size} quizzes · ${pack.decks.size} decks · ${pack.notes.size} notes/sheets · ${pack.qaBanks.size} Q&A banks")
                     Text("${pack.attempts.size} quiz attempts · ${pack.learningEvents.size} study reviews · ${pack.sessions.size} sessions · ${pack.plans.size} daily plans")
                     if (mediaCount > 0) Text("$mediaCount verified images included")
+                    if (locations.isNotEmpty()) {
+                        Text("Folder mapping", style = MaterialTheme.typography.titleSmall)
+                        Text("A shared enclosing folder is treated as the bundle wrapper. Subfolders become units; importing inside an existing unit uses that unit for every note.", style = MaterialTheme.typography.bodySmall)
+                        locations.take(3).forEach { Text("${it.sourcePath} → ${it.unitName ?: "Subject root"}", style = MaterialTheme.typography.bodySmall) }
+                    }
+                    if (warnings.isNotEmpty()) {
+                        Text("${warnings.size} import warnings", color = MaterialTheme.colorScheme.error)
+                        warnings.take(3).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    if (warnings.isNotEmpty() || locations.isNotEmpty()) TextButton({ details = true }) { Text("Review all import details") }
                     Text("Existing records are kept. Conflicting identifiers cause the entire data import to be rejected.")
                     if (pack.preferences != null) SwitchRow("Restore preferences too", restorePreferences) { restorePreferences = it }
                 }
-            }, confirmButton = { TextButton({ vm.confirmImport(restorePreferences) }, enabled = !busy) { Text("Import") } }, dismissButton = { TextButton({ vm.cancelImport() }, enabled = !busy) { Text("Cancel") } })
+            }, confirmButton = { TextButton({ vm.confirmImport(restorePreferences) }, enabled = !busy) { Text(if (warnings.isEmpty()) "Import" else "Import with warnings") } }, dismissButton = { TextButton({ vm.cancelImport() }, enabled = !busy) { Text("Cancel") } })
+            if (details) ImportDetailsDialog(warnings, locations) { details = false }
+        }
         }
     }
 }

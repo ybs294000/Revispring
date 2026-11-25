@@ -1,6 +1,6 @@
 # Native portable bundles, version 1
 
-Development builds expose full-library bundle export/import in Settings. The public 1.2 beta does not have these actions. Selected-collection exports and Obsidian/Notion/Anki adapters are separate unfinished work.
+Development builds expose full-library bundle export/import in Settings. The public 1.2 beta does not have these actions. Selected-collection exports and Anki adapters are separate unfinished work. Common external Markdown/image ZIP imports now have their own adapter; see MARKDOWN_IMPORT.md.
 
 A UTF-8 ZIP contains exactly these regular files:
 

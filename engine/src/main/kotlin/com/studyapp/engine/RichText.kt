@@ -82,6 +82,7 @@ object RichText {
     private val renderer = HtmlRenderer.builder().extensions(extensions).build()
     private fun safelist() = Safelist().addTags("p", "br", "strong", "b", "em", "i", "del", "s", "code", "pre", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "hr", "table", "thead", "tbody", "tr", "th", "td", "sub", "sup", "div", "span", "img")
         .addAttributes("img", "src", "alt", "title").addProtocols("img", "src", "media")
+        .addTags("a").addAttributes("a", "href").addProtocols("a", "href", "note")
 
     /** Only whitelisted structure leaves this boundary; event handlers/styles/remote resources do not. */
     fun render(source: String): RenderedRichText {
@@ -104,6 +105,10 @@ object RichText {
         if (imageSources.any { !it.first.startsWith("media:") }) notices += "External or missing images are not loaded. Import image files locally."
         val clean = Cleaner(safelist()).clean(raw)
         clean.outputSettings().prettyPrint(false)
+        clean.select("a").forEach { link ->
+            val target = NoteLinks.target(link.attr("href"))
+            if (target == null) link.unwrap() else link.attr("href", "note:$target")
+        }
         val ids = linkedSetOf<String>()
         clean.select("img").forEach { image ->
             val src = image.attr("src")

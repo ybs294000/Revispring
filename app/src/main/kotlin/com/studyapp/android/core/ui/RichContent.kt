@@ -27,6 +27,8 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.UUID
 
+val LocalOpenNote = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
 /** Plain fields stay native. Formatting runs off the UI thread; WebView renders only safe content. */
 @Composable fun RichContent(
     source: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyLarge,
@@ -118,10 +120,11 @@ import java.util.UUID
 }
 
 @Composable private fun RichFrame(html: String, fontScale: Float, modifier: Modifier, tap: (() -> Unit)?, onReady: (String, Int, Int) -> Unit, onFailed: () -> Unit) {
+    val openNote = LocalOpenNote.current
     val ready = rememberUpdatedState(onReady)
     val failed = rememberUpdatedState(onFailed)
     AndroidView(factory = { context -> RichWebView(context, { token, height, errors -> ready.value(token, height, errors) }, { failed.value() }) },
-        modifier = modifier, onRelease = { it.dispose() }, update = { it.onContentTap = tap; it.showDocument(html, fontScale) })
+        modifier = modifier, onRelease = { it.dispose() }, update = { it.onContentTap = tap; it.onOpenNote = openNote; it.showDocument(html, fontScale) })
 }
 
 private fun Color.hex(): String = String.format(Locale.ROOT, "#%06x", toArgb() and 0xffffff)

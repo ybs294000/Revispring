@@ -29,4 +29,13 @@ class RichDocumentTest {
         assertFalse(RichDocument.needsWebRenderer("**Normal Markdown**"))
         listOf("\\(x\\)", "\\[x\\]", "[latex]x[/latex]", "![diagram](media:x)", "<b>html</b>", "|a|b|\n|-|-|").forEach { assertTrue(it, RichDocument.needsWebRenderer(it)) }
     }
+    @Test fun internalNoteLinksHaveStrictTargetsWhileExternalAndExecutableLinksRemainInert() {
+        val rendered = RichText.render("[Local](note:note-123) [External](https://example.com) <a href=\"note://outside/path\">Invalid</a><a href=\"javascript:alert(1)\">Script</a>")
+        val links = org.jsoup.Jsoup.parseBodyFragment(rendered.html).select("a")
+        assertEquals(1, links.size)
+        assertEquals("note:note-123", links.single().attr("href"))
+        assertEquals("note-123", NoteLinks.target("note:note-123"))
+        listOf("https://example.com", "note:../bad", "note:abc#heading", "note:abc?query", "note:abc/def").forEach { assertNull(NoteLinks.target(it)) }
+        assertTrue(RichDocument.needsWebRenderer("[Local](note:note-123)"))
+    }
 }

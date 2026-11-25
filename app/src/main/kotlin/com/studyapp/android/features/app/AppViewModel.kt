@@ -32,7 +32,9 @@ import javax.inject.Inject
     val pendingImport = MutableStateFlow<StudyPack?>(null)
     val pendingMediaCount = MutableStateFlow(0)
     val importProgress = MutableStateFlow<String?>(null)
-    private val pendingBundle = java.util.concurrent.atomic.AtomicReference<StudyBundle.Candidate?>()
+    private val pendingBundle = java.util.concurrent.atomic.AtomicReference<StudyImportCandidate?>()
+    val importWarnings = MutableStateFlow<List<String>>(emptyList())
+    val importLocations = MutableStateFlow<List<MarkdownLocation>>(emptyList())
     val now = MutableStateFlow(System.currentTimeMillis())
     init {
         viewModelScope.launch {
@@ -77,6 +79,8 @@ import javax.inject.Inject
         pendingImport.value = null
         pendingMediaCount.value = 0
         importProgress.value = null
+        importWarnings.value = emptyList()
+        importLocations.value = emptyList()
         pendingBundle.getAndSet(null)?.let(bundles::discard)
     }
     override fun onCleared() {
@@ -84,13 +88,14 @@ import javax.inject.Inject
     }
     fun previewImport(uri: Uri) = previewData(uri, false)
     fun previewBundle(uri: Uri) = previewData(uri, true)
-    private fun previewData(uri: Uri, bundle: Boolean) {
+    fun previewMarkdownBundle(uri: Uri, subjectId: String, unitId: String?) = previewData(uri, true, subjectId, unitId)
+    private fun previewData(uri: Uri, bundle: Boolean, notesSubject: String? = null, notesUnit: String? = null) {
         cancelImport()
         val request = importRequest.get()
         importProgress.value = if (bundle) "Reading bundle…" else "Reading study data…"
         viewModelScope.launch {
             begin()
-            var candidate: StudyBundle.Candidate? = null
+            var candidate: StudyImportCandidate? = null
             try {
                 val job = currentCoroutineContext()
                 fun checkCurrent() {
@@ -99,7 +104,13 @@ import javax.inject.Inject
                 }
                 val pack = withContext(Dispatchers.IO) {
                     if (bundle) {
-                        val parsed = context.contentResolver.openInputStream(uri)?.use { bundles.preview(it, ::checkCurrent) } ?: error("Unable to open bundle")
+                        val parsed = context.contentResolver.openInputStream(uri)?.use { input ->
+                            if (notesSubject != null) {
+                                val current = repository.snapshot()
+                                val subject = current.subjects.find { it.id == notesSubject } ?: error("Subject is unavailable")
+                                bundles.previewMarkdown(input, subject, current.chapters, notesUnit, ::checkCurrent)
+                            } else bundles.preview(input, ::checkCurrent)
+                        } ?: error("Unable to open bundle")
                         candidate = parsed
                         parsed.pack
                     } else Portability.decode(read(uri))
@@ -110,6 +121,8 @@ import javax.inject.Inject
                 if (importRequest.get() == request) {
                     pendingBundle.set(candidate)
                     pendingMediaCount.value = candidate?.media?.size ?: 0
+                    importWarnings.value = candidate?.warnings.orEmpty()
+                    importLocations.value = candidate?.locations.orEmpty()
                     pendingImport.value = pack
                     candidate = null // ownership moves to the pending preview
                 }

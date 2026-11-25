@@ -20,9 +20,9 @@ import kotlinx.serialization.json.*
 /** Versioned portable container. SAF/filesystem and final repository transactions stay in Android. */
 object StudyBundle {
     class Candidate internal constructor(
-        private val staging: SafeZip.Staged, val pack: StudyPack, val media: List<MediaAsset>,
-    ) : java.io.Closeable {
-        fun image(id: String): File = requireNotNull(staging.files["media/$id"]) { "Image is not in this bundle" }
+        private val staging: SafeZip.Staged, override val pack: StudyPack, override val media: List<MediaAsset>,
+    ) : StudyImportCandidate {
+        override fun image(id: String): File = requireNotNull(staging.files["media/$id"]) { "Image is not in this bundle" }
         override fun close() = staging.close()
     }
 

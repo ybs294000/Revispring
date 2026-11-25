@@ -3,6 +3,8 @@ package com.studyapp.android.data
 import android.content.Context
 import com.studyapp.engine.StudyBundle
 import com.studyapp.engine.StudyPack
+import com.studyapp.engine.*
+import java.nio.ByteBuffer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.InputStream
@@ -13,6 +15,45 @@ import kotlinx.coroutines.*
 /** Blocking I/O adapter. The ViewModel dispatches import/export work off the main thread. */
 @Singleton class BundleFiles @Inject constructor(@ApplicationContext private val context: Context, private val images: ImageStorage) {
     private val cleanup = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun previewMarkdown(input: InputStream, subject: Subject, units: List<Chapter>, selectedUnit: String?, checkActive: () -> Unit = {}): StudyImportCandidate {
+        val staging = SafeZip.stage(input, context.cacheDir, checkActive = checkActive)
+        try {
+            val markdown = linkedMapOf<String, String>()
+            val media = linkedMapOf<String, MediaAsset>()
+            val warnings = mutableListOf<String>()
+            var textBytes = 0L
+            staging.files.toSortedMap().forEach { (path, file) ->
+                checkActive()
+                if (path.split('/').any { it in setOf(".obsidian", ".trash", "__MACOSX") }) {
+                    warnings += "$path: Application metadata not imported"
+                    return@forEach
+                }
+                when (path.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)) {
+                    "md", "markdown" -> {
+                        require(file.length() <= 320_000) { "Markdown file is too large: $path" }
+                        textBytes += file.length()
+                        require(textBytes <= Portability.MAX_BYTES) { "Markdown bundle text exceeds 20 MiB" }
+                        markdown[path] = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(file.readBytes())).toString()
+                    }
+                    "png", "jpg", "jpeg", "webp", "gif" -> try {
+                        media[path] = images.inspect(file, path.substringAfterLast('/'), checkActive)
+                    } catch (error: IllegalArgumentException) { warnings += "$path: ${error.message ?: "Unsupported image"}" }
+                    else -> warnings += "$path: File type not imported"
+                }
+            }
+            val plan = MarkdownImport.plan(subject, markdown, media, units, selectedUnit, checkActive)
+            val mediaPaths = media.entries.associate { it.value.id to it.key }
+            return object : StudyImportCandidate {
+                override val pack = plan.pack
+                override val media = plan.media
+                override val warnings = warnings + plan.warnings
+                override val locations = plan.locations
+                override fun image(id: String): File = staging.files.getValue(mediaPaths.getValue(id))
+                override fun close() = staging.close()
+            }
+        } catch (error: Throwable) { staging.close(); throw error }
+    }
 
     fun preview(input: InputStream, checkActive: () -> Unit = {}): StudyBundle.Candidate {
         val candidate = StudyBundle.read(input, context.cacheDir, checkActive)
@@ -42,7 +83,7 @@ import kotlinx.coroutines.*
     /** Publish immutable media before the DB transaction; failed imports can leave unreferenced
      * objects, but never records pointing at absent media. Reclamation must account for history.
      */
-    fun publishImages(candidate: StudyBundle.Candidate, checkActive: () -> Unit = {}) {
+    fun publishImages(candidate: StudyImportCandidate, checkActive: () -> Unit = {}) {
         candidate.media.forEach { asset ->
             checkActive()
             val actual = candidate.image(asset.id).inputStream().use { images.import(it, asset.name, checkActive) }
@@ -50,5 +91,5 @@ import kotlinx.coroutines.*
         }
     }
 
-    fun discard(candidate: StudyBundle.Candidate) { cleanup.launch { candidate.close() } }
+    fun discard(candidate: StudyImportCandidate) { cleanup.launch { candidate.close() } }
 }

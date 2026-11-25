@@ -111,4 +111,52 @@ import org.junit.runner.RunWith
         assertNull(images.readVerified(asset.id))
         assertEquals(before, deps.repository().snapshot())
     }
+    @Test fun obsidianMarkdownZipImportsUnitsLocalLinksAndActualImageBytes() = runBlocking {
+        val (asset, bytes) = image()
+        images.readVerified(asset.id)!!.file.parentFile!!.deleteRecursively()
+        val target = uri("obsidian-notes.zip")
+        context.contentResolver.openOutputStream(target)!!.use { output -> java.util.zip.ZipOutputStream(output).use { zip ->
+            val files = mapOf(
+                "Vault/Start.md" to "# Start\n![Diagram](assets/diagram%20100%25.png)\n[[Week/Cells|Read cells]]".toByteArray(),
+                "Vault/Week/Cells.md" to "# Cells\n\\(x^2\\)".toByteArray(),
+                "Vault/assets/diagram 100%.png" to bytes,
+            )
+            files.forEach { (name, data) -> zip.putNextEntry(java.util.zip.ZipEntry(name)); zip.write(data); zip.closeEntry() }
+        } }
+        activity.scenario.onActivity { vm.message.value = null; vm.previewMarkdownBundle(target, subject.id, null) }
+        withTimeout(20000) { while (vm.busy.value) delay(25) }
+        assertNull(vm.message.value)
+        val preview = vm.pendingImport.value!!
+        assertEquals(2, preview.notes.size)
+        assertEquals("Week", preview.chapters.single().name)
+        assertEquals(2, vm.importLocations.value.size)
+        assertTrue(vm.importWarnings.value.isEmpty())
+        assertTrue(deps.repository().snapshot().notes.isEmpty())
+        assertNull(images.readVerified(asset.id))
+        action("Import complete") { vm.confirmImport(false) }
+        val saved = deps.repository().snapshot()
+        val start = saved.notes.single { it.title == "Start" }
+        val cells = saved.notes.single { it.title == "Cells" }
+        assertTrue(start.markdown.contains("(note:${cells.id})"))
+        assertTrue(start.markdown.contains("(media:${asset.id})"))
+        assertArrayEquals(bytes, images.readVerified(asset.id)!!.open().use { it.readBytes() })
+        assertEquals(saved.chapters.single().id, cells.chapterId)
+    }
+    @Test fun unsupportedAndMissingMarkdownAttachmentsAreListedBeforeCancel() = runBlocking {
+        val target = uri("notion-notes.zip")
+        context.contentResolver.openOutputStream(target)!!.use { output -> java.util.zip.ZipOutputStream(output).use { zip ->
+            mapOf("Page 0123456789abcdef0123456789abcdef.md" to "# Page\n![Diagram](missing.png)", "database.csv" to "Name\nPage").forEach { (name, data) ->
+                zip.putNextEntry(java.util.zip.ZipEntry(name)); zip.write(data.toByteArray()); zip.closeEntry()
+            }
+        } }
+        activity.scenario.onActivity { vm.message.value = null; vm.previewMarkdownBundle(target, subject.id, null) }
+        withTimeout(20000) { while (vm.busy.value) delay(25) }
+        assertNull(vm.message.value)
+        assertEquals("Page", vm.pendingImport.value!!.notes.single().title)
+        assertTrue(vm.importWarnings.value.any { it.contains("database.csv") })
+        assertTrue(vm.importWarnings.value.any { it.contains("missing.png") })
+        activity.scenario.onActivity { vm.cancelImport() }
+        assertNull(vm.pendingImport.value)
+        assertTrue(deps.repository().snapshot().notes.isEmpty())
+    }
 }

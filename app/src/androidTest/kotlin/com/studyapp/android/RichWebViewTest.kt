@@ -81,4 +81,14 @@ import org.junit.runner.RunWith
             }
         } finally { stored.file.parentFile!!.deleteRecursively() }
     }
+    @Test fun localNoteLinkInvokesOnlyNativeNavigationAndKeepsPinnedDocument() {
+        show("[Read the next note](note:local-note)")
+        val opened = AtomicReference<String>()
+        val latch = CountDownLatch(1)
+        activity.scenario.onActivity { web.onOpenNote = { id -> opened.set(id); latch.countDown() } }
+        evaluate("document.querySelector('a').click(); true")
+        assertTrue("Local note callback was not invoked", latch.await(10, TimeUnit.SECONDS))
+        assertEquals("local-note", opened.get())
+        assertEquals("true", evaluate("location.href.startsWith('https://appassets.androidplatform.net/document/')"))
+    }
 }

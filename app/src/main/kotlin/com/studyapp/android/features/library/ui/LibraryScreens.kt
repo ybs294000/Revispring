@@ -72,6 +72,7 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
     val chapters = state.library.chapters.filter { it.subjectId == id }
     val study = state.library.study
     val importMd = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> vm.importNote(uri, id, selectedChapter, tab == StudyCategory.SHEETS) } }
+    val importNotes = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> vm.previewMarkdownBundle(uri, id, selectedChapter) } }
     fun matches(subjectId: String, chapterId: String?, text: String) = subjectId == id && (selectedChapter == null || chapterId == selectedChapter) && text.contains(search, true)
     fun addNote(sheet: Boolean) { open("note-edit/$id/${newId()}?create=true&sheet=$sheet&chapter=${selectedChapter.orEmpty()}") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -83,6 +84,7 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
             if (tab == StudyCategory.SHEETS) OutlinedButton({ generate = true }) { Text("Generate from content") }
             TextButton({ chapterDialog = true }) { Text("New chapter") }
             if (tab in listOf(StudyCategory.NOTES, StudyCategory.SHEETS)) TextButton({ importMd.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Import Markdown") }
+            if (tab == StudyCategory.NOTES) TextButton({ importNotes.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Import Markdown bundle") }
         } }
         if (chapters.isNotEmpty()) item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ manageChapters = true }) { Text("Chapters") }

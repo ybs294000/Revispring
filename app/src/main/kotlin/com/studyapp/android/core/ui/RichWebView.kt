@@ -12,6 +12,7 @@ import androidx.annotation.Keep
 import androidx.webkit.WebViewAssetLoader
 import com.studyapp.engine.RichDocument
 import com.studyapp.engine.validMediaId
+import com.studyapp.engine.NoteLinks
 import com.studyapp.android.data.ImageStorage
 import java.io.ByteArrayInputStream
 import java.util.UUID
@@ -27,6 +28,7 @@ internal class RichWebView(context: Context, private val ready: (String, Int, In
     @Volatile private var currentDocument: Document? = null
     private var closed = false
     var onContentTap: (() -> Unit)? = null
+    var onOpenNote: ((String) -> Unit)? = null
     private var previousY = 0f
     private val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onSingleTapUp(e: MotionEvent): Boolean = onContentTap?.let { it(); true } ?: false
@@ -49,7 +51,11 @@ internal class RichWebView(context: Context, private val ready: (String, Int, In
             override fun onPermissionRequest(request: PermissionRequest) = request.deny()
         }
         webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val id = if (request.isForMainFrame) NoteLinks.target(request.url.toString()) else null
+                if (id != null) post { if (!closed) onOpenNote?.invoke(id) }
+                return true
+            }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse = resource(request.url)
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 failed(); dispose(); return true
