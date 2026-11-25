@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
             query("SELECT COUNT(*) FROM anki_archives").use { assertTrue(it.moveToFirst()); assertEquals(0, it.getInt(0)) }
             close()
         }
-        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         try { assertEquals(note, StudyRepository(db).snapshot().notes.single()) }
         finally { db.close(); instrumentation.targetContext.deleteDatabase(name) }
     }
@@ -50,7 +50,7 @@ import org.junit.runner.RunWith
             query("SELECT payload FROM attempts").use { assertTrue(it.moveToFirst()); assertEquals(attemptJson, it.getString(0)) }
             close()
         }
-        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         try {
             val pack = StudyRepository(db).snapshot()
             assertEquals(quiz, pack.quizzes.single()); assertEquals(attempt, pack.attempts.single())
@@ -58,5 +58,21 @@ import org.junit.runner.RunWith
             ContentRepository(db, StudyRepository(db)).save(Note(subjectId = "subject", title = "New note", markdown = "Body"), 3000)
             assertEquals(1, StudyRepository(db).snapshot().notes.size)
         } finally { db.close(); instrumentation.targetContext.deleteDatabase(name) }
+    }
+    @Test fun versionFourUpgradePreservesArchivesAndAddsRecallPresetClaimTables() = runBlocking {
+        val name = "migration-recall-${newId()}.db"
+        val archive = AnkiArchive("archive", "Existing", "0".repeat(64), 0, emptyList(), emptyList(), emptyMap(), emptyMap())
+        val payload = Portability.json.encodeToString(AnkiArchive.serializer(), archive)
+        helper.createDatabase(name, 4).apply {
+            execSQL("INSERT INTO anki_archives(id,payload) VALUES(?,?)", arrayOf(archive.id, payload)); close()
+        }
+        helper.runMigrationsAndValidate(name, 5, true, MIGRATION_4_5).apply {
+            query("SELECT payload FROM anki_archives").use { assertTrue(it.moveToFirst()); assertEquals(payload, it.getString(0)) }
+            for (table in listOf("recall_policies", "exam_presets", "recall_claims")) query("SELECT COUNT(*) FROM $table").use { assertTrue(it.moveToFirst()); assertEquals(0, it.getInt(0)) }
+            close()
+        }
+        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+        try { assertEquals(listOf(archive), StudyRepository(db).snapshot().ankiArchives) }
+        finally { db.close(); instrumentation.targetContext.deleteDatabase(name) }
     }
 }

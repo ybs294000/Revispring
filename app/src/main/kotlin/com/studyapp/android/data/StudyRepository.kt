@@ -14,18 +14,23 @@ import javax.inject.Singleton
     val subjects: List<Subject> = emptyList(), val chapters: List<Chapter> = emptyList(),
     val quizzes: List<Quiz> = emptyList(), val attempts: List<Attempt> = emptyList(),
     val reviews: List<ReviewState> = emptyList(), val logs: List<ReviewLog> = emptyList(), val study: StudyLibrary = StudyLibrary(),
-)
+) {
+    val recallContext: RecallContext by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        RecallContext(study.recallPolicies, (study.decks.map { it.id to it.chapterId } + study.notes.map { it.id to it.chapterId } + study.qaBanks.map { it.id to it.chapterId }).toMap())
+    }
+}
 @Singleton class StudyRepository @Inject constructor(private val db: StudyDatabase) {
     private val dao get() = db.dao()
     private val json get() = Portability.json
-    private val content = combine(dao.subjects(), dao.chapters(), dao.quizzes()) { s, c, q ->
-        Library(s.map { Subject(it.id, it.name, it.archived) }, c.map { Chapter(it.id, it.subjectId, it.name) }, q.map { PayloadStorage.decode<Quiz>(db, it.payload) })
-    }
-    private val quizLibrary = combine(content, dao.attempts(), dao.reviews(), dao.logs()) { c, a, r, l ->
-        c.copy(attempts = a.map { PayloadStorage.decode<Attempt>(db, it.payload) }.sortedByDescending { it.startedAt },
-            reviews = r.map { PayloadStorage.decode<ReviewState>(db, it.payload) }, logs = l.map { PayloadStorage.decode<ReviewLog>(db, it.payload) })
-    }
-    val library = combine(quizLibrary, ContentStorage.observe(db)) { base, extra -> base.copy(study = extra) }.flowOn(Dispatchers.Default)
+    // Materialize one coherent Room transaction before emitting. A delayed Flow collector
+    // must never decode an old row after maintenance reclaims its obsolete chunks.
+    val library = db.invalidationTracker.createFlow("subjects", "chapters", "quizzes", "attempts", "reviews", "review_logs", "decks", "notes", "qa_banks", "learning_states", "learning_events", "study_sessions", "daily_plans", "anki_archives", "recall_policies", "exam_presets").map {
+        db.withTransaction {
+            val pack = snapshotInternal()
+            Library(pack.subjects.sortedBy { it.name.lowercase(java.util.Locale.ROOT) }, pack.chapters.sortedBy { it.name.lowercase(java.util.Locale.ROOT) }, pack.quizzes, pack.attempts.sortedByDescending { it.startedAt }, pack.reviews, pack.reviewLogs,
+                StudyLibrary(pack.decks, pack.notes, pack.qaBanks, pack.learningStates, pack.learningEvents, pack.sessions.sortedByDescending { it.startedAt }, pack.plans, pack.ankiArchives, pack.recallPolicies, pack.examPresets))
+        }
+    }.flowOn(Dispatchers.Default)
     suspend fun save(subject: Subject) { require(validId(subject.id) && subject.name.isNotBlank() && subject.name.length <= 300); dao.put(SubjectRow(subject.id, subject.name.trim(), subject.archived)) }
     suspend fun save(chapter: Chapter) { require(validId(chapter.id) && chapter.name.isNotBlank() && chapter.name.length <= 300); dao.put(ChapterRow(chapter.id, chapter.subjectId, chapter.name.trim())) }
     suspend fun save(quiz: Quiz, now: Long = System.currentTimeMillis()) = db.withTransaction {
@@ -44,7 +49,9 @@ import javax.inject.Singleton
                 }
             }
         }
-        Portability.validate(pack.copy(quizzes = pack.quizzes.filter { it.id != quiz.id } + quiz, reviews = reviews))
+        val updated = pack.copy(quizzes = pack.quizzes.filter { it.id != quiz.id } + quiz, reviews = reviews)
+        Portability.validate(updated.copy(recallPolicies = RecallPolicies.reachable(updated)))
+        FeatureSettingsStorage.prune(db, updated)
         dao.put(QuizRow(quiz.id, quiz.subjectId, PayloadStorage.encode(db, quiz)))
         pack.reviews.filter { it.quizId == quiz.id }.forEach { dao.deleteReview(it.questionId) }
         reviews.filter { it.quizId == quiz.id }.forEach { dao.put(ReviewRow(it.questionId, PayloadStorage.encode(db, it))) }
@@ -53,15 +60,18 @@ import javax.inject.Singleton
         ContentStorage.cleanupSubject(db, id)
         dao.allQuizzes().map { PayloadStorage.decode<Quiz>(db, it.payload) }.filter { it.subjectId == id }.flatMap { it.questions }.forEach { dao.deleteReview(it.id) }
         dao.deleteSubject(id)
+        FeatureSettingsStorage.prune(db, snapshotInternal())
     }
     suspend fun deleteChapter(id: String) = db.withTransaction {
         ContentStorage.detachChapter(db, id)
         dao.allQuizzes().map { PayloadStorage.decode<Quiz>(db, it.payload) }.filter { it.chapterId == id }.forEach { q -> dao.put(QuizRow(q.id, q.subjectId, PayloadStorage.encode(db, q.copy(chapterId = null)))) }
         dao.deleteChapter(id)
+        FeatureSettingsStorage.prune(db, snapshotInternal())
     }
     suspend fun deleteQuiz(id: String) = db.withTransaction {
         dao.quiz(id)?.let { PayloadStorage.decode<Quiz>(db, it.payload).questions.forEach { q -> dao.deleteReview(q.id) } }
         dao.deleteQuiz(id)
+        FeatureSettingsStorage.prune(db, snapshotInternal())
     }
     suspend fun start(quiz: Quiz, config: QuizConfig, now: Long): Attempt = db.withTransaction {
         val current = dao.quiz(quiz.id)?.let { PayloadStorage.decode<Quiz>(db, it.payload) } ?: error("Quiz no longer exists")
@@ -113,13 +123,17 @@ import javax.inject.Singleton
         preferences?.let { it.validate(); require(it.revisionEnabled && it.quizRevision) { "Quiz revision is paused" } }
         require(expected == null || old == expected) { "This review changed. Reveal the current question again." }
         require(expectedQuestion == null || ReviewContent.same(question, expectedQuestion)) { "This question changed. Reveal the current question again." }
-        require(old.dueAt <= now) { "This question is not due yet" }
+        val context = RecallContext.from(snapshotInternal())
+        val target = context.target(quiz, questionId)
+        val currentPreferences = preferences ?: Preferences()
+        require(context.resolve(target, currentPreferences).included) { "Revision is paused or excluded for this quiz" }
+        require(context.due(target, old.dueAt, old.lastReviewedAt, currentPreferences, zone, old.intervalDays == 0 && old.lastReviewedAt != null) <= now) { "This question is not due yet" }
         val limit = preferences?.dailyReviewLimit ?: dailyLimit
         require(limit in 1..500)
         require(RevisionPlanner.reviewedToday(logs, now, zone) + LearningPlanner.reviewedToday(db.contentDao().allLearningEvent().map { PayloadStorage.decode<LearningEvent>(db, it.payload) }, now, zone) < limit) { "Daily revision limit reached" }
         val next = RevisionScheduler.review(old, rating, now)
         dao.put(ReviewRow(questionId, PayloadStorage.encode(db, next)))
-        val log = ReviewLog(id = actionId ?: newId(), questionId = questionId, at = now, rating = rating, nextDueAt = next.dueAt)
+        val log = ReviewLog(id = actionId ?: newId(), questionId = questionId, at = now, rating = rating, nextDueAt = context.due(target, next.dueAt, next.lastReviewedAt, currentPreferences, zone, rating == Rating.AGAIN))
         dao.put(ReviewLogRow(log.id, PayloadStorage.encode(db, log)))
     }
     suspend fun scheduleQuiz(id: String, now: Long) = db.withTransaction {
@@ -137,7 +151,7 @@ import javax.inject.Singleton
         reviews = dao.allReviews().map { PayloadStorage.decode<ReviewState>(db, it.payload) },
         reviewLogs = dao.allLogs().map { PayloadStorage.decode<ReviewLog>(db, it.payload) }, preferences = preferences,
         decks = extra.decks, notes = extra.notes, qaBanks = extra.qaBanks, learningStates = extra.learningStates, learningEvents = extra.learningEvents, sessions = extra.sessions, plans = extra.plans,
-        ankiArchives = extra.ankiArchives,
+        ankiArchives = extra.ankiArchives, recallPolicies = extra.recallPolicies, examPresets = extra.examPresets,
     )
     }
     suspend fun checkImport(pack: StudyPack) = db.withTransaction {
@@ -160,7 +174,8 @@ import javax.inject.Singleton
             reviews = merged(old.reviews, incoming.reviews) { it.questionId }, reviewLogs = merged(old.reviewLogs, incoming.reviewLogs) { it.id },
             decks = merged(old.decks, incoming.decks) { it.id }, notes = merged(old.notes, incoming.notes) { it.id }, qaBanks = merged(old.qaBanks, incoming.qaBanks) { it.id },
             learningStates = merged(old.learningStates, incoming.learningStates) { it.itemId }, learningEvents = merged(old.learningEvents, incoming.learningEvents) { it.id },
-            sessions = merged(old.sessions, incoming.sessions) { it.id }, plans = merged(old.plans, incoming.plans) { it.date }, ankiArchives = merged(old.ankiArchives, incoming.ankiArchives) { it.id })
+            sessions = merged(old.sessions, incoming.sessions) { it.id }, plans = merged(old.plans, incoming.plans) { it.date }, ankiArchives = merged(old.ankiArchives, incoming.ankiArchives) { it.id },
+            recallPolicies = merged(old.recallPolicies, incoming.recallPolicies) { "${it.scope.kind}:${it.scope.id}" }, examPresets = merged(old.examPresets, incoming.examPresets) { it.id })
         Portability.validate(combined)
         return incoming
     }

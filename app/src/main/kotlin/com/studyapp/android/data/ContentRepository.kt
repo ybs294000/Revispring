@@ -20,28 +20,29 @@ import javax.inject.Singleton
             val unchanged = before != null && before.kind == item.kind && before.answer == item.answer && before.hint == item.hint && before.keywords == item.keywords && (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET) || before.prompt == item.prompt)
             if (state != null && unchanged) state else LearningState(item.itemId, sourceId, item.kind, now)
         }
-        Portability.validate(next.copy(learningStates = old.learningStates.filter { it.sourceId != sourceId } + states))
+        Portability.validate(next.copy(learningStates = old.learningStates.filter { it.sourceId != sourceId } + states, recallPolicies = RecallPolicies.reachable(next)))
         return states
     }
     private suspend fun writeStates(source: String, states: List<LearningState>) { dao.deleteSchedules(source); states.forEach { dao.put(LearningStateRow(it.itemId, it.sourceId, PayloadStorage.encode(db, it))) } }
     suspend fun save(deck: Deck, now: Long = System.currentTimeMillis()) = db.withTransaction {
         deck.validate(); val old = repository.snapshot(); val next = old.copy(decks = replace(old.decks, deck) { it.id })
         val states = prepare(old, next, deck.id, now)
-        dao.put(DeckRow(deck.id, deck.subjectId, PayloadStorage.encode(db, deck))); writeStates(deck.id, states)
+        dao.put(DeckRow(deck.id, deck.subjectId, PayloadStorage.encode(db, deck))); writeStates(deck.id, states); FeatureSettingsStorage.prune(db, next)
     }
     suspend fun save(note: Note, now: Long = System.currentTimeMillis()) = db.withTransaction {
         val updated = note.copy(updatedAt = now); updated.validate(); val old = repository.snapshot()
         val states = prepare(old, old.copy(notes = replace(old.notes, updated) { it.id }), note.id, now)
-        dao.put(NoteRow(updated.id, updated.subjectId, PayloadStorage.encode(db, updated))); writeStates(note.id, states)
+        dao.put(NoteRow(updated.id, updated.subjectId, PayloadStorage.encode(db, updated))); writeStates(note.id, states); FeatureSettingsStorage.prune(db, old.copy(notes = replace(old.notes, updated) { it.id }))
     }
     suspend fun save(bank: QaBank, now: Long = System.currentTimeMillis()) = db.withTransaction {
         bank.validate(); val old = repository.snapshot()
         val states = prepare(old, old.copy(qaBanks = replace(old.qaBanks, bank) { it.id }), bank.id, now)
-        dao.put(QaBankRow(bank.id, bank.subjectId, PayloadStorage.encode(db, bank))); writeStates(bank.id, states)
+        dao.put(QaBankRow(bank.id, bank.subjectId, PayloadStorage.encode(db, bank))); writeStates(bank.id, states); FeatureSettingsStorage.prune(db, old.copy(qaBanks = replace(old.qaBanks, bank) { it.id }))
     }
     suspend fun delete(kind: LearningKind, id: String) = db.withTransaction {
         when (kind) { LearningKind.FLASHCARD -> dao.deleteDeck(id); LearningKind.QA -> dao.deleteQaBank(id); LearningKind.NOTE, LearningKind.SHEET -> dao.deleteNote(id) }
         dao.deleteSchedules(id)
+        FeatureSettingsStorage.prune(db, repository.snapshot())
     }
     suspend fun scheduleSource(sourceId: String, now: Long = System.currentTimeMillis()) = db.withTransaction {
         val pack = repository.snapshot()
@@ -60,12 +61,16 @@ import javax.inject.Singleton
         if (scheduled) {
             require(!subject.archived && LearningPlanner.enabled(item.kind, preferences)) { "Revision is paused for this content" }
             val state = dao.getLearningState(itemId)?.let { PayloadStorage.decode<LearningState>(db, it.payload) } ?: error("Add this content to revision first")
-            require(expectedDue == state.dueAt && state.dueAt <= now) { "This review was already saved or is not due yet" }
+            val context = RecallContext.from(pack); val target = context.target(item, subject.archived)
+            require(context.resolve(target, preferences).included) { "Revision is paused or excluded for this content" }
+            val due = context.due(target, state.dueAt, state.lastReviewedAt, preferences, zone, state.intervalDays == 0 && state.lastReviewedAt != null)
+            require(expectedDue == state.dueAt && due <= now) { "This review was already saved or is not due yet" }
             val count = LearningPlanner.reviewedToday(pack.learningEvents, now, zone) + RevisionPlanner.reviewedToday(pack.reviewLogs, now, zone)
             require(count < preferences.dailyReviewLimit) { "Daily revision limit reached" }
             next = LearningScheduler.rate(state, rating, now)
         }
-        val event = LearningEvent(actionId, item, response, rating, now, next?.dueAt, scheduled)
+        val nextDue = next?.let { state -> RecallContext.from(pack).let { context -> context.due(context.target(item), state.dueAt, state.lastReviewedAt, preferences, zone, rating == Rating.AGAIN) } }
+        val event = LearningEvent(actionId, item, response, rating, now, nextDue, scheduled)
         event.validate()
         next?.let { dao.put(LearningStateRow(it.itemId, it.sourceId, PayloadStorage.encode(db, it))) }
         dao.put(LearningEventRow(event.id, PayloadStorage.encode(db, event))); event

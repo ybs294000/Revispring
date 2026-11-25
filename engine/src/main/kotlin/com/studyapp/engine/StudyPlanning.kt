@@ -37,10 +37,17 @@ object LearningPlanner {
         val midnight = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
         return events.count { it.scheduled && it.at in midnight..now }
     }
-    fun queue(subjects: List<Subject>, items: List<LearningSnapshot>, schedules: List<LearningState>, events: List<LearningEvent>, quizLogs: List<ReviewLog>, p: Preferences, now: Long, zone: ZoneId): LearningQueue {
+    fun queue(subjects: List<Subject>, items: List<LearningSnapshot>, schedules: List<LearningState>, events: List<LearningEvent>, quizLogs: List<ReviewLog>, p: Preferences, now: Long, zone: ZoneId, context: RecallContext = RecallContext(), scope: RecallScope? = null): LearningQueue {
         val activeSubjects = subjects.filter { !it.archived }.map { it.id }.toSet()
         val eligible = items.filter { it.subjectId in activeSubjects && enabled(it.kind, p) }.associateBy { it.itemId }
+        val due = schedules.mapNotNull { state ->
+            val item = eligible[state.itemId] ?: return@mapNotNull null
+            val target = context.target(item)
+            val policy = context.resolve(target, p)
+            val at = RecallPolicies.due(state.dueAt, state.lastReviewedAt, policy.recurrence, zone, state.intervalDays == 0 && state.lastReviewedAt != null)
+            if (policy.included && (scope == null || scope in target.chain) && at <= now) state to at else null
+        }.distinctBy { it.first.itemId }.sortedWith(compareBy<Pair<LearningState, Long>> { it.second }.thenBy { it.first.itemId })
         val count = reviewedToday(events, now, zone) + RevisionPlanner.reviewedToday(quizLogs, now, zone)
-        return LearningQueue(schedules.filter { it.itemId in eligible && it.dueAt <= now }.sortedBy { it.dueAt }, (p.dailyReviewLimit - count).coerceAtLeast(0), count)
+        return LearningQueue(due.map { it.first }, (p.dailyReviewLimit - count).coerceAtLeast(0), count)
     }
 }

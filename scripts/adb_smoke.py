@@ -87,7 +87,7 @@ def capture(name):
         adb("pull", "/sdcard/studyapp-smoke.png", str(args.capture_dir / name))
 
 if args.from_stage == "quiz":
-    adb("shell", "am", "start", "-f", "0x10008000", "-n", f"{args.app_id}/com.studyapp.android.MainActivity")
+    adb("shell", "am", "start", "-W", "-f", "0x10008000", "-n", f"{args.app_id}/com.studyapp.android.MainActivity")
     deadline = time.monotonic() + 30
     while True:
         root = tree()
@@ -108,7 +108,7 @@ if args.from_stage == "quiz":
     tap("Mars")
     time.sleep(0.5)
     adb("shell", "am", "force-stop", args.app_id)
-    adb("shell", "am", "start", "-f", "0x10008000", "-n", f"{args.app_id}/com.studyapp.android.MainActivity")
+    adb("shell", "am", "start", "-W", "-f", "0x10008000", "-n", f"{args.app_id}/com.studyapp.android.MainActivity")
     tap("History")
     tap("Everyday science")
     find("Mars")
@@ -137,7 +137,7 @@ if args.from_stage == "quiz":
 if args.workspace:
     def restart():
         adb("shell", "am", "force-stop", args.app_id)
-        adb("shell", "am", "start", "-f", "0x10008000", "-n", f"{args.app_id}/com.studyapp.android.MainActivity")
+        adb("shell", "am", "start", "-W", "-f", "0x10008000", "-n", f"{args.app_id}/com.studyapp.android.MainActivity")
 
     def enter(label, value, replace=False):
         root = tree()
@@ -337,7 +337,7 @@ if args.timer_alert:
         adb("push", str(temp_path), f"/sdcard/Download/{fixture_name}")
     finally:
         temp_path.unlink()
-    adb("shell", "am", "start", "-f", "0x10008000", "-n", f"{args.app_id}/com.studyapp.android.MainActivity")
+    adb("shell", "am", "start", "-W", "-f", "0x10008000", "-n", f"{args.app_id}/com.studyapp.android.MainActivity")
     tap("Settings")
     scroll_to("Import JSON backup / study pack")
     tap("Import JSON backup / study pack")

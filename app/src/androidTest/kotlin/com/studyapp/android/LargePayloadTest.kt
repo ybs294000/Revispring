@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
     private fun largeDeck() = Deck(id = "large-deck", subjectId = "subject", title = "Large collection", cards = (0 until 80).map {
         Flashcard(id = "card-$it", front = "Question $it " + "α🧬".repeat(5000), back = "Answer $it " + "β🧠".repeat(10000))
     })
-    private fun open(name: String) = Room.databaseBuilder(context, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+    private fun open(name: String) = Room.databaseBuilder(context, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
 
     @Test fun largeDeckSurvivesReopenFlowAndUpdate() = runBlocking {
         val name = "large-${newId()}.db"

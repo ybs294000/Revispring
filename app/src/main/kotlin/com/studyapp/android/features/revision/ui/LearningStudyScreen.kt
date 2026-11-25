@@ -20,7 +20,7 @@ import kotlinx.serialization.encodeToString
 @Composable fun LearningStudyScreen(kind: LearningKind, sourceId: String, scheduled: Boolean, state: AppState, vm: AppViewModel, now: Long, back: () -> Unit) {
     val all = state.library.study.items.filter { it.sourceId == sourceId && it.kind == kind }
     val schedules = state.library.study.learningStates.associateBy { it.itemId }
-    val shared = LearningPlanner.queue(state.library.subjects, state.library.study.items, state.library.study.learningStates, state.library.study.learningEvents, state.library.logs, state.preferences, now, ZoneId.systemDefault())
+    val shared = LearningPlanner.queue(state.library.subjects, state.library.study.items, state.library.study.learningStates, state.library.study.learningEvents, state.library.logs, state.preferences, now, ZoneId.systemDefault(), state.library.recallContext)
     if (all.isEmpty()) { EmptyState("No study content", "Add some content to this collection first."); return }
     val eligible = if (scheduled) all.filter { item -> shared.due.any { it.itemId == item.itemId } } else all
     var order by rememberSaveable(kind, sourceId, scheduled) { mutableStateOf(Portability.json.encodeToString((if (state.preferences.shuffleCards && !scheduled) all.shuffled(Random.Default) else all).map { it.itemId })) }

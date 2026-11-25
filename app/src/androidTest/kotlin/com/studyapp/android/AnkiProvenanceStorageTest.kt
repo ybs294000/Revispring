@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
     @Test fun provenanceSurvivesReopenNativePackExportConflictsAndSourceDeletion() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "anki-provenance-${newId()}.db"
-        fun open() = Room.databaseBuilder(context, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        fun open() = Room.databaseBuilder(context, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         var db = open()
         try {
             val model = AnkiModel("100", "Basic", fields = listOf("Front", "Back"), templates = listOf(AnkiTemplate("Card", "{{Front}}", "{{Back}}")))

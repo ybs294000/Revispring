@@ -21,8 +21,8 @@ import java.time.ZoneId
 @Composable fun RevisionScreen(state: AppState, vm: AppViewModel, now: Long) {
     val activeSubjects = state.library.subjects.filter { !it.archived }.map { it.id }.toSet()
     val quizzes = state.library.quizzes.filter { it.subjectId in activeSubjects }.associateBy { it.id }
-    val plan = RevisionPlanner.plan(state.library.subjects, state.library.quizzes, state.library.reviews, state.library.logs, state.preferences, now, ZoneId.systemDefault())
-    val learning = LearningPlanner.queue(state.library.subjects, state.library.study.items, state.library.study.learningStates, state.library.study.learningEvents, state.library.logs, state.preferences, now, ZoneId.systemDefault())
+    val plan = RevisionPlanner.plan(state.library.subjects, state.library.quizzes, state.library.reviews, state.library.logs, state.preferences, now, ZoneId.systemDefault(), state.library.recallContext)
+    val learning = LearningPlanner.queue(state.library.subjects, state.library.study.items, state.library.study.learningStates, state.library.study.learningEvents, state.library.logs, state.preferences, now, ZoneId.systemDefault(), state.library.recallContext)
     val reviewed = learning.reviewedToday
     val remaining = learning.remaining
     val queue = plan.due

@@ -55,8 +55,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         if (!p.reminders) return Result.success()
         val hour = ZonedDateTime.now().hour
         val library = deps.repository().library.first()
-        val plan = RevisionPlanner.plan(library.subjects, library.quizzes, library.reviews, library.logs, p, System.currentTimeMillis(), java.time.ZoneId.systemDefault())
-        val learning = LearningPlanner.queue(library.subjects, library.study.items, library.study.learningStates, library.study.learningEvents, library.logs, p, System.currentTimeMillis(), java.time.ZoneId.systemDefault())
+        val plan = RevisionPlanner.plan(library.subjects, library.quizzes, library.reviews, library.logs, p, System.currentTimeMillis(), java.time.ZoneId.systemDefault(), library.recallContext)
+        val learning = LearningPlanner.queue(library.subjects, library.study.items, library.study.learningStates, library.study.learningEvents, library.logs, p, System.currentTimeMillis(), java.time.ZoneId.systemDefault(), library.recallContext)
         val due = if (learning.remaining == 0) 0 else plan.due.size + learning.due.size
         val activeSubjects = library.subjects.filter { !it.archived }.map { it.id }.toSet()
         val planned = if (p.planningReminders) library.study.plans.find { it.date == ZonedDateTime.now().toLocalDate().toString() }?.tasks?.count { !it.done && (it.subjectId == null || it.subjectId in activeSubjects) } ?: 0 else 0
