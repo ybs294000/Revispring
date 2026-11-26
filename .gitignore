@@ -11,3 +11,11 @@ keystore.properties
 captures/
 artifacts/
 *.log
+
+# Local execution evidence and secrets never belong in source control.
+logs/
+*.p12
+*.pfx
+*.pem
+.env.*
+__pycache__/

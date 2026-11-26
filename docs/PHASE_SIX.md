@@ -1,0 +1,28 @@
+# Phase Six — authorized 2026-11-26
+
+Baseline: verified Revispring 1.3 beta, commit cd74b0a, tag checkpoint-before-phase-six-2026-11-26. Preserve its APK, checksum, download and source history. New development is on phase-six. No new feature is called complete until its algorithm/storage/UI/portability boundaries and appropriate final minified artifact are verified.
+
+## Inventory and delivery order
+
+Existing: subject/unit organization, search/category filters, note tags/internal links, bulk collections, verified backups, exam configuration presets, durable quiz/focus recovery, scoped recall/reminders/daily limits, plan suggestions, themes, common Anki interoperability, large-library checks and separate purchase preparation. An optional sample quiz and daily focus goal already exist; expand them instead of duplicating them.
+
+Required missing work, grouped into testable stages:
+
+1. Pure learning analytics and honest metric definitions; exam/syllabus/priorities/milestones and bounded automatic planning; versioned workspace state and backward-compatible persistence/backup.
+2. Audio notes: import/recording with explicit microphone action, subject/unit playlists, ordering/bookmarks/speed/seek/resume, background media-session playback and audio cards. Original audio must be portable; playback/timer notifications stay distinct.
+3. New objective/typed/self-assessed question types, passages/cases and native flashcard authoring for cloze/reverse/templates/image masks. Preserve old grading versions and attempt snapshots. Descriptive/AI suggestions must not masquerade as objective correctness.
+4. PDF workspace: private document attachment, page navigation/bookmarks/highlights/annotations/selected-passage content creation and printable content export, with supported API26 fallbacks and bounded rendering.
+5. Unified content index, backlinks/relationships/tags/full-text search, favorites/pins/recent items/duplication, safe trash/recovery and authoring undo. History and attachment reachability must survive delete/restore.
+6. Optional BYOK provider integration, off by default, explicit consent/request/selected-context preview, secure local keys, bounded calls/cancellation/errors and testable transport. No hosted backend or developer-funded tokens. Core offline use must not depend on network/key access.
+7. Reading typography/focus mode/accent/AMOLED, calendar/optional achievements/custom goals, onboarding and explicit sample library, storage dashboard, widgets/shortcuts/keyboard/tablet/accessibility adjustments.
+8. Full regression/migration/backup/import tests, actual final APK audio/media/PDF/Anki/interruptions/permission smoke and focused visual review; publish only verified artifacts and record practical limits.
+
+All items above remain required; the order does not defer the latter items out of scope. New capabilities must be discoverable without overwhelming reading/study screens. No paid service purchase or account setup is authorized. Real Play billing and owner console/physical-phone gates remain external.
+
+## Verification record
+
+Implementation started. Baseline evidence is in RELEASE_1_3.md. New-stage results are appended here and in VERIFICATION.md; old test counts do not validate unbuilt new features.
+
+### Core foundation
+
+193 JVM tests pass (13 new), zero failures/errors/skips: analytics separates objective quiz accuracy from self-rated recall, avoids duplicate quiz logs, retains deleted-source evidence, excludes future events and respects scoped pauses; focus duration merges overlaps and splits DST/local days. Exam planning preserves existing tasks/budgets, prioritizes topics, exposes unscheduled work and rejects stale/repeated applications. Audio queue validation covers identity-preserving resume, deletion, seek bounds, repeat modes, playlists, bookmarks and metadata. These are engine results, not a claim that the new screens/playback/recording are implemented yet. Evidence: artifacts/verification/phase6-core; build logs: logs/phase-six.
