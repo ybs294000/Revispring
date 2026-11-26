@@ -1,3 +1,7 @@
+import java.security.KeyFactory
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -12,7 +16,7 @@ require(!billingEnabled || (!privateBeta && playKey.matches(Regex("[A-Za-z0-9+/=
     "Paid builds require privateBeta=false and a Play RSA public key; the default beta never charges."
 }
 if (billingEnabled) {
-    require(runCatching { java.security.KeyFactory.getInstance("RSA").generatePublic(java.security.spec.X509EncodedKeySpec(java.util.Base64.getDecoder().decode(playKey))) }.isSuccess) { "Play verification key must be a valid RSA public key." }
+    require(runCatching { KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(playKey))) }.isSuccess) { "Play verification key must be a valid RSA public key." }
 }
 android {
     namespace = "com.studyapp.android"
