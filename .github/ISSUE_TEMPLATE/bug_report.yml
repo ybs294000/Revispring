@@ -1,0 +1,21 @@
+name: Bug report
+description: Reproducible behavior with synthetic data
+title: "[Bug] "
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and expected/actual behavior
+      description: Do not include passwords, API keys or private study exports.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: App version, Android version and device
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Relevant redacted logs or screenshot
