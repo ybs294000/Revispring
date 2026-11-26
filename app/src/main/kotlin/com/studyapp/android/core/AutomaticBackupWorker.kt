@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 
 @EntryPoint @InstallIn(SingletonComponent::class) interface BackupDependencies {
     fun control(): BackupControl
+    fun billing(): com.studyapp.android.data.PlayBilling
     fun backups(): AutomaticBackups
 }
 @Singleton class AutomaticBackupScheduler @Inject constructor(@ApplicationContext private val context: Context) {
@@ -39,6 +40,8 @@ class AutomaticBackupWorker(context: Context, params: WorkerParameters) : Corout
     override suspend fun doWork(): Result {
         val deps = EntryPointAccessors.fromApplication(applicationContext, BackupDependencies::class.java)
         return try {
+            deps.billing().restoreOfflineAccess()
+            if (!deps.billing().state.value.unlocked) return Result.success()
             deps.backups().run(inputData.getBoolean("automatic", false)); Result.success()
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) {

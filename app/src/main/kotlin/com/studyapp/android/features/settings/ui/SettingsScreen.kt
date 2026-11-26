@@ -46,6 +46,7 @@ import com.studyapp.android.BuildConfig
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageTitle("Make it yours", "Simple preferences. Your data stays on this device.")
         OutlinedButton({ open("recall-settings") }) { Text("Recall schedules") }
+        OutlinedButton({ open("pro") }) { Text("Study tools & upgrade") }
         OutlinedButton({ open("exam-presets") }) { Text("Exam presets") }
         OutlinedButton({ open("automatic-backups") }) { Text("Automatic backups") }
         Text("Appearance", style = MaterialTheme.typography.titleLarge)

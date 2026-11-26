@@ -106,9 +106,10 @@ import com.studyapp.android.core.StudyTheme
                 else if (state.error != null) EmptyState("Could not load your library", state.error!!, "Retry", vm::retryLoad)
                 else NavHost(navController = nav, startDestination = initial, modifier = Modifier.weight(1f)) {
                     composable("library") { LibraryScreen(latestState.value, vm) { nav.navigate(it) } }
-                    composable("manage-collections/{subjectId}") { e -> BulkCollectionsScreen(e.arguments?.getString("subjectId").orEmpty(), latestState.value, vm) }
-                    composable("exam-presets") { ExamPresetsScreen(latestState.value, vm) }
-                    composable("automatic-backups") { AutomaticBackupScreen(vm) }
+                    composable("manage-collections/{subjectId}") { e -> ConvenienceGate(vm) { BulkCollectionsScreen(e.arguments?.getString("subjectId").orEmpty(), latestState.value, vm) } }
+                    composable("pro") { ProScreen(vm) }
+                    composable("exam-presets") { ConvenienceGate(vm) { ExamPresetsScreen(latestState.value, vm) } }
+                    composable("automatic-backups") { ConvenienceGate(vm) { AutomaticBackupScreen(vm) } }
                     composable("recall-settings") { RecallSettingsScreen(latestState.value, vm, null) { nav.navigate(it) } }
                     composable("recall-settings/{kind}/{id}") { e ->
                         val scope = runCatching { RecallScope(RecallScopeKind.valueOf(e.arguments?.getString("kind").orEmpty()), e.arguments?.getString("id").orEmpty()).also { it.validate() } }.getOrNull()

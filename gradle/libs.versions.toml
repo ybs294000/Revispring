@@ -13,6 +13,7 @@ jsoup = "1.24.1"
 zstd = "1.5.7-29"
 
 [libraries]
+billing = { module = "com.android.billingclient:billing", version = "9.1.0" }
 zstd = { module = "com.github.luben:zstd-jni", version.ref = "zstd" }
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 commonmark-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }

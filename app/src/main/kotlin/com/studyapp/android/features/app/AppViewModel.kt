@@ -16,6 +16,7 @@ import javax.inject.Inject
  data class AppState(val library: Library = Library(), val preferences: Preferences = Preferences(), val loaded: Boolean = false, val error: String? = null)
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel class AppViewModel @Inject constructor(
+    val billing: PlayBilling,
     val repository: StudyRepository, val learning: ContentRepository, private val settings: SettingsRepository,
     private val bundles: BundleFiles,
     private val anki: AnkiFiles,
@@ -35,13 +36,13 @@ import javax.inject.Inject
     val backupState = backupControl.state.catch { emit(BackupControlState(lastError = "Could not read automatic-backup settings. Manual backup remains available.")) }.stateIn(viewModelScope, SharingStarted.Eagerly, BackupControlState())
     val backupRunning = combine(WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow("automatic-study-backup"), WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow("manual-study-backup")) { a, b -> (a + b).any { it.state == WorkInfo.State.RUNNING } }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     fun chooseBackupFolder(uri: Uri) = task("Backup folder selected") { backupControl.choose(uri) }
-    fun enableBackups(value: Boolean) = task { backupControl.enable(value) }
+    fun enableBackups(value: Boolean) = task { if (value) billing.requireTools(); backupControl.enable(value) }
     fun backupFrequency(hours: Long) = task { backupControl.update { it.copy(intervalHours = hours) } }
     fun backupRetention(keep: Int) = task { backupControl.update { it.copy(keep = keep) } }
-    fun runBackup() { backupScheduler.now() }
-    fun savePreset(next: ExamPreset, expected: ExamPreset?, done: () -> Unit) = task("Exam preset saved") { features.savePreset(next, expected); withContext(Dispatchers.Main) { done() } }
+    fun runBackup() = task { billing.requireTools(); backupScheduler.now() }
+    fun savePreset(next: ExamPreset, expected: ExamPreset?, done: () -> Unit) = task("Exam preset saved") { billing.requireTools(); features.savePreset(next, expected); withContext(Dispatchers.Main) { done() } }
     fun deletePreset(expected: ExamPreset, done: () -> Unit) = task("Exam preset deleted") { features.deletePreset(expected); withContext(Dispatchers.Main) { done() } }
-    fun bulk(expected: List<CollectionVersion>, destination: CollectionDestination?, delete: Boolean, done: () -> Unit) = task("Collections updated") { features.bulk(expected, destination, delete); withContext(Dispatchers.Main) { done() } }
+    fun bulk(expected: List<CollectionVersion>, destination: CollectionDestination?, delete: Boolean, done: () -> Unit) = task("Collections updated") { billing.requireTools(); features.bulk(expected, destination, delete); withContext(Dispatchers.Main) { done() } }
     val message = MutableStateFlow<String?>(null)
     val busy = MutableStateFlow(false)
     private var operations = 0

@@ -5,28 +5,39 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
+val privateBeta = providers.gradleProperty("privateBeta").orElse("true").get().toBooleanStrict()
+val billingEnabled = providers.gradleProperty("enableBilling").orElse("false").get().toBooleanStrict()
+val playKey = providers.gradleProperty("playBillingPublicKey").orElse("").get()
+require(!billingEnabled || (!privateBeta && playKey.matches(Regex("[A-Za-z0-9+/=]{64,8192}")))) {
+    "Paid builds require privateBeta=false and a Play RSA public key; the default beta never charges."
+}
 android {
     namespace = "com.studyapp.android"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "com.studyapp.android"
+        buildConfigField("boolean", "PRIVATE_BETA", privateBeta.toString())
+        buildConfigField("boolean", "BILLING_ENABLED", billingEnabled.toString())
+        buildConfigField("String", "PLAY_PUBLIC_KEY", "\"$playKey\"")
+        buildConfigField("String", "PRO_PRODUCT", "\"revispring_pro\"")
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { isCoreLibraryDesugaringEnabled = true; sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     buildTypes {
-        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-dev" }
+        debug { buildConfigField("boolean", "PRIVATE_BETA", "true"); buildConfigField("boolean", "BILLING_ENABLED", "false"); applicationIdSuffix = ".debug"; versionNameSuffix = "-dev" }
         release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") } }
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
     coreLibraryDesugaring(libs.desugar.nio)
     implementation(project(":engine"))
+    implementation(libs.billing)
     implementation(libs.webkit)
     // The Android AAR contains ABI-specific JNI libraries; the desktop JAR is not suitable here.
     implementation(libs.zstd) { artifact { type = "aar"; extension = "aar" } }

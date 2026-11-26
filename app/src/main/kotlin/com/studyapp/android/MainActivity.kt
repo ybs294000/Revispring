@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
+    override fun onResume() { super.onResume(); vm.billing.refreshAsync() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
