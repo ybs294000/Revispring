@@ -72,7 +72,7 @@ import org.junit.runner.RunWith
                     Column {
                         Text(front); Text(back)
                         AttachImageButton(listOf(ImageField("front", "Front"), ImageField("back", "Back")), { selected ->
-                            started.incrementAndGet(); gate.await(); vm.importImage(selected)
+                            started.incrementAndGet(); gate.await(); vm.importImage(selected, "attachment-test-owner")
                         }) { field, asset, description ->
                             if (field == "back") back = ImageMarkup.append(currentBack, asset.id, description, 40_000)
                             else front = ImageMarkup.append(front, asset.id, description, 20_000)

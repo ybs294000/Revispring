@@ -12,7 +12,7 @@ internal fun validateLocation(id: String, subjectId: String, chapterId: String?,
     fun validate() { require(validId(id)); text(front, 20_000, "Card front"); text(back, 40_000, "Card back"); require(hint.length <= 10_000); ankiOrigin?.validate() }
 }
 @Serializable data class Deck(val id: String = newId(), val subjectId: String, val chapterId: String? = null, val title: String, val cards: List<Flashcard> = emptyList(), val ankiArchiveId: String? = null) {
-    fun validate() { validateLocation(id, subjectId, chapterId, title); require(cards.size <= 2000 && cards.map { it.id }.distinct().size == cards.size) { "Too many or duplicate cards" }; cards.forEach { it.validate() }; require(ankiArchiveId == null || validId(ankiArchiveId)) }
+    fun validate() { validateLocation(id, subjectId, chapterId, title); require(cards.size <= 10_000 && cards.map { it.id }.distinct().size == cards.size) { "Use at most 10,000 cards with distinct identifiers" }; cards.forEach { it.validate() }; require(ankiArchiveId == null || validId(ankiArchiveId)) }
 }
 @Serializable data class Note(
     val id: String = newId(), val subjectId: String, val chapterId: String? = null, val title: String,

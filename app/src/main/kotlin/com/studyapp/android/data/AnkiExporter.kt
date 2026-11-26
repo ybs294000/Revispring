@@ -20,7 +20,7 @@ data class AnkiExportFile(val file: File, val warnings: List<String>)
 
 /** Writes a common schema-11 interchange DB in legacy or current compressed APKG transport. */
 @Singleton class AnkiExporter @Inject constructor(@ApplicationContext private val context: Context, private val images: ImageStorage) {
-    fun export(pack: StudyPack, deckIds: Set<String>, modern: Boolean, includeProgress: Boolean, checkActive: () -> Unit = {}): AnkiExportFile {
+    fun export(pack: StudyPack, deckIds: Set<String>, modern: Boolean, includeProgress: Boolean, checkActive: () -> Unit = {}): AnkiExportFile = images.withStableImages {
         val folder = File(context.cacheDir, "anki-export-${UUID.randomUUID()}")
         require(folder.mkdir())
         val target = File(context.cacheDir, "anki-${UUID.randomUUID()}.apkg")
@@ -60,7 +60,7 @@ data class AnkiExportFile(val file: File, val warnings: List<String>)
             }
             require(target.length() in 1..256 * 1024 * 1024L) { "Anki package exceeds 256 MiB" }
             checkActive()
-            return AnkiExportFile(target, plan.warnings)
+            return@withStableImages AnkiExportFile(target, plan.warnings)
         } catch (error: Throwable) { target.delete(); throw error }
         finally { folder.deleteRecursively() } // Only this newly created, private generated directory.
     }

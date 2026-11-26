@@ -108,6 +108,7 @@ import com.studyapp.android.core.StudyTheme
                     composable("library") { LibraryScreen(latestState.value, vm) { nav.navigate(it) } }
                     composable("manage-collections/{subjectId}") { e -> ConvenienceGate(vm) { BulkCollectionsScreen(e.arguments?.getString("subjectId").orEmpty(), latestState.value, vm) } }
                     composable("pro") { ProScreen(vm) }
+                    composable("storage") { StorageScreen(vm) }
                     composable("exam-presets") { ConvenienceGate(vm) { ExamPresetsScreen(latestState.value, vm) } }
                     composable("automatic-backups") { ConvenienceGate(vm) { AutomaticBackupScreen(vm) } }
                     composable("recall-settings") { RecallSettingsScreen(latestState.value, vm, null) { nav.navigate(it) } }

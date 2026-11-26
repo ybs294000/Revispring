@@ -26,6 +26,7 @@ import javax.inject.Inject
     private val backupControl: BackupControl,
     private val backupScheduler: com.studyapp.android.core.AutomaticBackupScheduler,
     private val images: ImageStorage,
+    private val maintenance: StorageMaintenance,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val reload = MutableStateFlow(0)
@@ -81,15 +82,23 @@ import javax.inject.Inject
         }
     }
     fun preferences(transform: (Preferences) -> Preferences) = task { settings.update(transform) }
-    suspend fun importImage(uri: Uri): MediaAsset = withContext(Dispatchers.Main.immediate) {
+    suspend fun importImage(uri: Uri, owner: String): MediaAsset = withContext(Dispatchers.Main.immediate) {
         begin()
         try { withContext(Dispatchers.IO) {
             val job = currentCoroutineContext()
             val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             }?.take(255)?.takeIf { it.isNotBlank() } ?: "Image"
-            context.contentResolver.openInputStream(uri)?.use { images.import(it, name) { job.ensureActive() } } ?: error("Unable to open image")
+            context.contentResolver.openInputStream(uri)?.use { images.importLeased(it, name, owner) { job.ensureActive() } } ?: error("Unable to open image")
         } } finally { end() }
+    }
+    fun closeImageDraft(owner: String, done: () -> Unit) = task {
+        images.releaseLease(owner)
+        withContext(Dispatchers.Main) { done() }
+    }
+    fun cleanStorage() = task {
+        val result = maintenance.clean()
+        message.value = "Removed ${result.chunks} obsolete payload versions and ${result.media.removed} unused images (${result.media.bytes / 1024} KiB). ${result.media.protected} draft/legacy images protected."
     }
     fun start(quiz: Quiz, config: QuizConfig, onStarted: (String) -> Unit) = result({ repository.start(quiz, config, System.currentTimeMillis()) }, "start-quiz:${quiz.id}") { onStarted(it.id) }
     fun saveQuiz(quiz: Quiz, onSaved: () -> Unit) = result({ repository.save(quiz) }, "save-quiz:${quiz.id}") { onSaved() }
@@ -172,13 +181,14 @@ import javax.inject.Inject
         pendingImport.value = null
         pendingMediaCount.value = 0
         task("Import complete") {
+            val mediaOwner = newId()
             try {
                 repository.checkImport(pack)
                 val job = currentCoroutineContext()
-                candidate?.let { bundles.publishImages(it) { job.ensureActive() } }
+                candidate?.let { bundles.publishImages(it, mediaOwner) { job.ensureActive() } }
                 repository.import(pack) // repeats conflict checking inside the write transaction
                 pack.preferences?.let { prefs -> if (restorePreferences) settings.update { prefs } }
-            } finally { candidate?.close() }
+            } finally { try { images.releaseLease(mediaOwner) } finally { candidate?.close() } }
         }
     }
     fun exportAnki(uri: Uri, sourceId: String, modern: Boolean, progress: Boolean) = task("Anki package exported") {

@@ -13,6 +13,8 @@ data class PayloadPart(val digest: String, val ordinal: Int, val text: String)
 @Dao interface PayloadDao {
     @Query("SELECT * FROM payload_parts WHERE digest = :digest ORDER BY ordinal") suspend fun parts(digest: String): List<PayloadPart>
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun put(parts: List<PayloadPart>)
+    @Query("SELECT DISTINCT digest FROM payload_parts") suspend fun digests(): List<String>
+    @Query("DELETE FROM payload_parts WHERE digest = :digest") suspend fun delete(digest: String)
 }
 
 /** Immutable content-addressed chunks keep SQLite cursor rows below Android's CursorWindow limit.

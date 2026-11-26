@@ -66,7 +66,7 @@ import kotlinx.coroutines.*
         } catch (error: Throwable) { candidate.close(); throw error }
     }
 
-    fun export(pack: StudyPack, checkActive: () -> Unit = {}): File {
+    fun export(pack: StudyPack, checkActive: () -> Unit = {}): File = images.withStableImages {
         val media = StudyBundle.mediaIds(pack).map { id ->
             checkActive(); requireNotNull(images.readVerified(id)) { "An image is missing or damaged; export was not written" }.asset
         }
@@ -76,17 +76,17 @@ import kotlinx.coroutines.*
                 StudyBundle.write(pack, media, { id -> requireNotNull(images.readVerified(id)) { "Image is missing or damaged" }.open() }, output, checkActive)
                 output.fd.sync()
             }
-            return file
+            return@withStableImages file
         } catch (error: Throwable) { file.delete(); throw error }
     }
 
     /** Publish immutable media before the DB transaction; failed imports can leave unreferenced
      * objects, but never records pointing at absent media. Reclamation must account for history.
      */
-    fun publishImages(candidate: StudyImportCandidate, checkActive: () -> Unit = {}) {
+    fun publishImages(candidate: StudyImportCandidate, leaseOwner: String = "legacy", checkActive: () -> Unit = {}) {
         candidate.media.forEach { asset ->
             checkActive()
-            val actual = candidate.image(asset.id).inputStream().use { images.import(it, asset.name, checkActive) }
+            val actual = candidate.image(asset.id).inputStream().use { images.importLeased(it, asset.name, leaseOwner, checkActive) }
             require(actual == asset) { "Image changed after preview" }
         }
     }

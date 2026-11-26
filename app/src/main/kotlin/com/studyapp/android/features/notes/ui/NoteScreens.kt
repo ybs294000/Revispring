@@ -21,6 +21,8 @@ import kotlinx.serialization.encodeToString
     val original = state.library.study.notes.find { it.id == noteId }
     if (!create && original == null) { EmptyState("Note unavailable", "It may have been deleted."); return }
     if (state.library.subjects.none { it.id == subjectId }) { EmptyState("Subject unavailable", "Return to your library."); return }
+    val mediaOwner = rememberSaveable(noteId) { newId() }
+    val close = { vm.closeImageDraft(mediaOwner) { vm.noteDrafts.remove(noteId); back() } }
     var encoded by rememberSaveable(noteId) { mutableStateOf(Portability.json.encodeToString(original ?: vm.noteDrafts[noteId] ?: Note(id = noteId, subjectId = subjectId, chapterId = chapterId, title = "", sheet = sheet))) }
     val draft = Portability.json.decodeFromString<Note>(encoded)
     fun update(note: Note) { encoded = Portability.json.encodeToString(note) }
@@ -33,7 +35,7 @@ import kotlinx.serialization.encodeToString
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!preview, { preview = false }, label = { Text("Write") }); FilterChip(preview, { focus.clearFocus(); preview = true }, label = { Text("Preview") }) }
         if (preview) MarkdownContent(draft.markdown)
         else OutlinedTextField(draft.markdown, { update(draft.copy(markdown = it.take(80_000))) }, label = { Text("Markdown content") }, minLines = 10, maxLines = 20, modifier = Modifier.fillMaxWidth())
-        AttachImageButton(listOf(ImageField("body", "Note")), vm::importImage) { _, asset, description ->
+        AttachImageButton(listOf(ImageField("body", "Note")), { uri -> vm.importImage(uri, mediaOwner) }) { _, asset, description ->
             val current = Portability.json.decodeFromString<Note>(encoded)
             update(current.copy(markdown = ImageMarkup.append(current.markdown, asset.id, description, 80_000)))
         }
@@ -48,8 +50,8 @@ import kotlinx.serialization.encodeToString
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         EditorActions(original != draft, saving, {
             focus.clearFocus()
-            runCatching { draft.validate() }.onSuccess { vm.save(draft) { vm.noteDrafts.remove(noteId); back() } }.onFailure { error = it.message }
-        }, { vm.noteDrafts.remove(noteId); back() })
+            runCatching { draft.validate() }.onSuccess { vm.save(draft) { close() } }.onFailure { error = it.message }
+        }, { close() })
     }
 }
 @OptIn(ExperimentalLayoutApi::class)

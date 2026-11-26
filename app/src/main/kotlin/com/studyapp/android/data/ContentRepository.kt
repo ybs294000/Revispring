@@ -14,8 +14,9 @@ import javax.inject.Singleton
     private suspend fun prepare(old: StudyPack, next: StudyPack, sourceId: String, now: Long): List<LearningState> {
         val previous = LearningCatalog.items(old.decks, old.notes, old.qaBanks).filter { it.sourceId == sourceId }.associateBy { it.itemId }
         val nextItems = LearningCatalog.items(next.decks, next.notes, next.qaBanks).filter { it.sourceId == sourceId }
+        val oldStates = old.learningStates.associateBy { it.itemId }
         val states = nextItems.map { item ->
-            val state = old.learningStates.find { it.itemId == item.itemId }
+            val state = oldStates[item.itemId]
             val before = previous[item.itemId]
             val unchanged = before != null && before.kind == item.kind && before.answer == item.answer && before.hint == item.hint && before.keywords == item.keywords && (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET) || before.prompt == item.prompt)
             if (state != null && unchanged) state else LearningState(item.itemId, sourceId, item.kind, now)
@@ -23,7 +24,7 @@ import javax.inject.Singleton
         Portability.validate(next.copy(learningStates = old.learningStates.filter { it.sourceId != sourceId } + states, recallPolicies = RecallPolicies.reachable(next)))
         return states
     }
-    private suspend fun writeStates(source: String, states: List<LearningState>) { dao.deleteSchedules(source); states.forEach { dao.put(LearningStateRow(it.itemId, it.sourceId, PayloadStorage.encode(db, it))) } }
+    private suspend fun writeStates(source: String, states: List<LearningState>) { dao.deleteSchedules(source); dao.putLearningStates(states.map { LearningStateRow(it.itemId, it.sourceId, PayloadStorage.encode(db, it)) }) }
     suspend fun save(deck: Deck, now: Long = System.currentTimeMillis()) = db.withTransaction {
         deck.validate(); val old = repository.snapshot(); val next = old.copy(decks = replace(old.decks, deck) { it.id })
         val states = prepare(old, next, deck.id, now)
@@ -89,8 +90,8 @@ import javax.inject.Singleton
         val next = action(SessionEngine.tick(old, now)); require(next.id == old.id); next.validate()
         if (next != old) dao.put(StudySessionRow(id, PayloadStorage.encode(db, next))); next
     }
-    suspend fun sessions(): List<StudySession> = dao.allStudySession().map { PayloadStorage.decode<StudySession>(db, it.payload) }
-    suspend fun session(id: String): StudySession? = dao.getStudySession(id)?.let { PayloadStorage.decode<StudySession>(db, it.payload) }
+    suspend fun sessions(): List<StudySession> = db.withTransaction { dao.allStudySession().map { PayloadStorage.decode<StudySession>(db, it.payload) } }
+    suspend fun session(id: String): StudySession? = db.withTransaction { dao.getStudySession(id)?.let { PayloadStorage.decode<StudySession>(db, it.payload) } }
 
     /** Claims once before Android posting. Denied/quiet/disabled alerts are consumed, not replayed. */
     suspend fun consumeTimerCompletion(id: String, deadline: Long, preferences: Preferences, permission: Boolean, now: Long, zone: ZoneId = ZoneId.systemDefault()): StudySession? = db.withTransaction {

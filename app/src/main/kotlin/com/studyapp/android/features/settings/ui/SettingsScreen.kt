@@ -100,6 +100,7 @@ import com.studyapp.android.BuildConfig
         }
         HorizontalDivider()
         Text("Your data", style = MaterialTheme.typography.titleLarge)
+        OutlinedButton({ open("storage") }) { Text("Storage cleanup") }
         Text("Export a backup before changing devices or uninstalling. Backups contain all study content, attempts, reviews, sessions, reflections, plans and preferences.")
         OutlinedButton({ export.launch("studyapp-backup.json") }, Modifier.fillMaxWidth()) { Text("Export JSON backup") }
         OutlinedButton({ exportBundle.launch("revispring-backup.zip") }, Modifier.fillMaxWidth()) { Text("Export bundle with images") }

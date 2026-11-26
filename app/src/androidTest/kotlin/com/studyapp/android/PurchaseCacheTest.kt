@@ -41,5 +41,10 @@ import org.junit.runner.RunWith
         billing.requireTools()
         assertNull(billing.state.value.price)
         assertFalse(File(root,"play-purchase.bin").exists())
+        if (!BuildConfig.PLAY_SDK_INCLUDED) {
+            try { Class.forName("com.android.billingclient.api.BillingClient"); fail("Play SDK must be absent from the beta") } catch (_: ClassNotFoundException) { }
+            assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED,app.checkSelfPermission(android.Manifest.permission.INTERNET))
+            assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED,app.checkSelfPermission("com.android.vending.BILLING"))
+        }
     }
 }

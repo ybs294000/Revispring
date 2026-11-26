@@ -28,7 +28,12 @@ import kotlinx.serialization.encodeToString
     val chapterId = if (kind == LearningKind.FLASHCARD) deck!!.chapterId else bank!!.chapterId
     val content = state.library.study.items.filter { it.sourceId == id }
     val schedules = state.library.study.learningStates.filter { it.sourceId == id }
-    val due = schedules.count { it.dueAt <= now }
+    val byId = content.associateBy { it.itemId }
+    val archived = state.library.subjects.find { it.id == subjectId }?.archived != false
+    val due = schedules.count { saved -> byId[saved.itemId]?.let { item ->
+        val target = state.library.recallContext.target(item, archived)
+        state.library.recallContext.resolve(target, state.preferences).included && state.library.recallContext.due(target, saved.dueAt, saved.lastReviewedAt, state.preferences, java.time.ZoneId.systemDefault(), saved.intervalDays == 0 && saved.lastReviewedAt != null) <= now
+    } == true }
     var rename by remember { mutableStateOf(false) }; var delete by remember { mutableStateOf(false) }; var chapter by remember { mutableStateOf(false) }
     var ankiExport by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }; var remove by remember { mutableStateOf<String?>(null) }
@@ -79,6 +84,8 @@ import kotlinx.serialization.encodeToString
     val deck = state.library.study.decks.find { it.id == deckId } ?: return
     val original = deck.cards.find { it.id == cardId }
     if (!create && original == null) { EmptyState("Card unavailable", "It may have been deleted."); return }
+    val mediaOwner = rememberSaveable(deckId, cardId) { newId() }
+    val close = { vm.closeImageDraft(mediaOwner, back) }
     var encoded by rememberSaveable(deckId, cardId) { mutableStateOf(Portability.json.encodeToString(original ?: Flashcard(cardId, "", ""))) }
     val draft = Portability.json.decodeFromString<Flashcard>(encoded)
     fun update(card: Flashcard) { encoded = Portability.json.encodeToString(card) }
@@ -90,7 +97,7 @@ import kotlinx.serialization.encodeToString
         OutlinedTextField(draft.back, { update(draft.copy(back = it.take(40_000))) }, label = { Text("Back") }, minLines = 4, maxLines = 10, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(draft.hint, { update(draft.copy(hint = it.take(10_000))) }, label = { Text("Hint (optional)") }, modifier = Modifier.fillMaxWidth())
         PreviewContentButton { preview = true }
-        AttachImageButton(listOf(ImageField("front", "Front"), ImageField("back", "Back"), ImageField("hint", "Hint")), vm::importImage) { field, asset, description ->
+        AttachImageButton(listOf(ImageField("front", "Front"), ImageField("back", "Back"), ImageField("hint", "Hint")), { uri -> vm.importImage(uri, mediaOwner) }) { field, asset, description ->
             val current = Portability.json.decodeFromString<Flashcard>(encoded)
             update(when (field) {
                 "front" -> current.copy(front = ImageMarkup.append(current.front, asset.id, description, 20_000))
@@ -101,8 +108,8 @@ import kotlinx.serialization.encodeToString
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         EditorActions(original != draft, saving, {
-            runCatching { draft.validate() }.onSuccess { vm.save(deck.copy(cards = if (create) deck.cards + draft else deck.cards.map { if (it.id == cardId) draft else it }), back) }.onFailure { error = it.message }
-        }, back)
+            runCatching { draft.validate() }.onSuccess { vm.save(deck.copy(cards = if (create) deck.cards + draft else deck.cards.map { if (it.id == cardId) draft else it }), { close() }) }.onFailure { error = it.message }
+        }, { close() })
     }
     if (preview) RichPreviewDialog("Card preview", listOf("Front" to draft.front, "Back" to draft.back, "Hint" to draft.hint)) { preview = false }
 }
@@ -110,6 +117,8 @@ import kotlinx.serialization.encodeToString
     val bank = state.library.study.qaBanks.find { it.id == bankId } ?: return
     val original = bank.questions.find { it.id == questionId }
     if (!create && original == null) { EmptyState("Prompt unavailable", "It may have been deleted."); return }
+    val mediaOwner = rememberSaveable(bankId, questionId) { newId() }
+    val close = { vm.closeImageDraft(mediaOwner, back) }
     var prompt by rememberSaveable(bankId, questionId) { mutableStateOf(original?.prompt ?: "") }
     var answer by rememberSaveable(bankId, questionId) { mutableStateOf(original?.answer ?: "") }
     var required by rememberSaveable(bankId, questionId) { mutableStateOf(original?.keywords?.required?.joinToString("\n") ?: "") }
@@ -125,7 +134,7 @@ import kotlinx.serialization.encodeToString
         OutlinedTextField(prompt, { prompt = it.take(20_000) }, label = { Text("Recall question") }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(answer, { answer = it.take(40_000) }, label = { Text("Model answer") }, minLines = 5, maxLines = 10, modifier = Modifier.fillMaxWidth())
         PreviewContentButton { preview = true }
-        AttachImageButton(listOf(ImageField("prompt", "Recall question"), ImageField("answer", "Model answer")), vm::importImage) { field, asset, description ->
+        AttachImageButton(listOf(ImageField("prompt", "Recall question"), ImageField("answer", "Model answer")), { uri -> vm.importImage(uri, mediaOwner) }) { field, asset, description ->
             when (field) {
                 "prompt" -> prompt = ImageMarkup.append(prompt, asset.id, description, 20_000)
                 "answer" -> answer = ImageMarkup.append(answer, asset.id, description, 40_000)
@@ -142,8 +151,8 @@ import kotlinx.serialization.encodeToString
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         EditorActions(dirty, saving, {
             runCatching { RecallQuestion(questionId, prompt, answer, KeywordPolicy(required.lines().map { it.trim() }.filter { it.isNotBlank() }, supporting.lines().map { it.trim() }.filter { it.isNotBlank() }, threshold.toInt())).also { it.validate() } }
-                .onSuccess { draft -> vm.save(bank.copy(questions = if (create) bank.questions + draft else bank.questions.map { if (it.id == questionId) draft else it }), back) }.onFailure { error = it.message ?: "Check the question and keywords" }
-        }, back)
+                .onSuccess { draft -> vm.save(bank.copy(questions = if (create) bank.questions + draft else bank.questions.map { if (it.id == questionId) draft else it }), { close() }) }.onFailure { error = it.message ?: "Check the question and keywords" }
+        }, { close() })
     }
     if (preview) RichPreviewDialog("Recall preview", listOf("Question" to prompt, "Model answer" to answer)) { preview = false }
 }

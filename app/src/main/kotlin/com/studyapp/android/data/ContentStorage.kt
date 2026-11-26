@@ -29,7 +29,7 @@ internal object ContentStorage {
         pack.decks.forEach { d.put(DeckRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
         pack.notes.forEach { d.put(NoteRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
         pack.qaBanks.forEach { d.put(QaBankRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
-        pack.learningStates.forEach { d.put(LearningStateRow(it.itemId, it.sourceId, PayloadStorage.encode(db, it))) }
+        d.putLearningStates(pack.learningStates.map { LearningStateRow(it.itemId, it.sourceId, PayloadStorage.encode(db, it)) })
         pack.learningEvents.forEach { d.put(LearningEventRow(it.id, PayloadStorage.encode(db, it))) }
         pack.sessions.forEach { d.put(StudySessionRow(it.id, PayloadStorage.encode(db, it))) }
         pack.plans.forEach { d.put(DailyPlanRow(it.date, PayloadStorage.encode(db, it))) }

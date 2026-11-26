@@ -41,6 +41,7 @@ data class LearningStateRow(@PrimaryKey val itemId: String, val sourceId: String
     @Query("SELECT * FROM learning_states") suspend fun allLearningState(): List<LearningStateRow>
     @Query("SELECT * FROM learning_states WHERE itemId = :id") suspend fun getLearningState(id: String): LearningStateRow?
     @Upsert suspend fun put(row: LearningStateRow)
+    @Upsert suspend fun putLearningStates(rows: List<LearningStateRow>)
     @Query("DELETE FROM learning_states WHERE itemId = :id") suspend fun deleteLearningState(id: String)
     @Query("SELECT * FROM learning_events") fun observeLearningEvent(): Flow<List<LearningEventRow>>
     @Query("SELECT * FROM learning_events") suspend fun allLearningEvent(): List<LearningEventRow>

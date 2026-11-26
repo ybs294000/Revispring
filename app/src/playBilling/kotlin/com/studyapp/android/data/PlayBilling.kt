@@ -16,14 +16,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
 import java.util.concurrent.TimeUnit
 
-data class BillingState(
-    val access: ProAccess = if (BuildConfig.PRIVATE_BETA) ProAccess.PRIVATE_BETA else ProAccess.FREE,
-    val price: String? = null,
-    val busy: Boolean = false,
-    val message: String? = null,
-) {
-    val unlocked: Boolean get() = !BuildConfig.BILLING_ENABLED || access.toolsAvailable
-}
 /** One non-consumable. No BillingClient is even constructed in beta or the public free fallback. */
 @Singleton class PlayBilling @Inject constructor(@ApplicationContext private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -58,7 +50,10 @@ data class BillingState(
         if (loaded) return
         val saved = withContext(Dispatchers.IO) { cache.read() }
         val verified = saved?.let { PlayReceipt.verify(BuildConfig.PLAY_PUBLIC_KEY, it.json, it.signature, context.packageName, BuildConfig.PRO_PRODUCT) }
-        if (verified?.state == StorePurchaseState.PURCHASED) mutable.value = mutable.value.copy(access = ProAccess.OWNED)
+        if (verified?.state == StorePurchaseState.PURCHASED) {
+            mutable.value = mutable.value.copy(access = ProAccess.OWNED)
+            if (!saved.acknowledged) scheduleRetry()
+        }
         loaded = true
     }
     private suspend fun connect() {
@@ -101,6 +96,8 @@ data class BillingState(
         val owned = verified.firstOrNull { it.second.state == StorePurchaseState.PURCHASED }
         if (owned != null) {
             val (purchase, receipt) = owned
+            // Enqueue recovery before cache/grant so interruption cannot strand an unacknowledged order.
+            if (!purchase.isAcknowledged) scheduleRetry()
             // Durable before entitlement/ack: a process interruption is recovered by refresh + worker.
             withContext(Dispatchers.IO) { cache.write(PurchaseCacheRecord(purchase.originalJson, purchase.signature, purchase.isAcknowledged)) }
             mutable.value = mutable.value.copy(access = ProAccess.OWNED, message = "Pro is available on this device.")
@@ -122,6 +119,7 @@ data class BillingState(
         } else if (pending && mutable.value.access != ProAccess.OWNED) {
             mutable.value = mutable.value.copy(access = ProAccess.PENDING, message = "Payment is pending. You can keep studying while it completes.")
         }
+        if (pending) { scheduleRetry(); return false }
         return true
     }
     private suspend fun queryPrice() {

@@ -29,3 +29,11 @@ Release hardening of the existing workspace and explicit user-requested timer-co
 JSON v3 carries timer completion/handled state and supports v1/v2 input. Restoring finished timers consumes pending historical alerts; unfinished timers keep their deadline. Cross-content ID validation, stale-review protection, import error handling, duplicate saves and interruption/large-text behavior have regression coverage. Phone acceptance and Play publication remain separate gates.
 
 Release appearance: Revispring display name and original adaptive/themed book icon; Sky (white/light blue) and Forest palettes with system/light/dark appearance; compact navigation without repeated root branding. Settings includes an optional capability/permissions explanation page. Name research found no matching indexed study app; legal clearance and direct Play verification remain publication gates.
+
+## Authorized expanded beta (1.3 candidate)
+
+The phase-four/five scope supersedes earlier rich-content deferrals: offline KaTeX/mhchem rendering, local raster/plain SVG images with authoring and inspection, full/selected portable image bundles, common Obsidian/Notion Markdown ZIP patterns, common legacy/current Anki packages and explicit scheduling choices. Subjects and unit folders remain the organizing hierarchy. Scoped inclusion/pause and inherited adaptive/fixed/weekday recall have independent reminder timing, quiet hours, snoozing and durable digest deduplication.
+
+The unlocked beta includes named exam presets, stale-safe bulk collection moves/deletes and optional verified automatic backups. A separately configured paid path is prepared, while beta/free builds exclude the Play SDK and cannot charge. Free core/manual backup/saved-content access remain protected. Storage cleanup uses coherent chunk roots and history-aware media reachability with persistent draft/import pins. Flashcard decks/CSV permit 10,000 cards within documented byte bounds. See PHASE_FOUR.md, PHASE_FIVE.md and VERIFICATION.md for actual acceptance status and compatibility limits.
+
+Audio playlists, BYOK AI, hosting/sync, accounts, advertising, analytics and StudyDesk-format migration remain outside this implementation.

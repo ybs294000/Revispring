@@ -11,11 +11,15 @@ val playKey = providers.gradleProperty("playBillingPublicKey").orElse("").get()
 require(!billingEnabled || (!privateBeta && playKey.matches(Regex("[A-Za-z0-9+/=]{64,8192}")))) {
     "Paid builds require privateBeta=false and a Play RSA public key; the default beta never charges."
 }
+if (billingEnabled) {
+    require(runCatching { java.security.KeyFactory.getInstance("RSA").generatePublic(java.security.spec.X509EncodedKeySpec(java.util.Base64.getDecoder().decode(playKey))) }.isSuccess) { "Play verification key must be a valid RSA public key." }
+}
 android {
     namespace = "com.studyapp.android"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "com.studyapp.android"
+        buildConfigField("boolean", "PLAY_SDK_INCLUDED", billingEnabled.toString())
         buildConfigField("boolean", "PRIVATE_BETA", privateBeta.toString())
         buildConfigField("boolean", "BILLING_ENABLED", billingEnabled.toString())
         buildConfigField("String", "PLAY_PUBLIC_KEY", "\"$playKey\"")
@@ -26,6 +30,7 @@ android {
         versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    sourceSets.getByName("main").kotlin.directories.add(if (billingEnabled) "src/playBilling/kotlin" else "src/noBilling/kotlin")
     sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { isCoreLibraryDesugaringEnabled = true; sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
@@ -37,7 +42,7 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
     coreLibraryDesugaring(libs.desugar.nio)
     implementation(project(":engine"))
-    implementation(libs.billing)
+    if (billingEnabled) implementation(libs.billing)
     implementation(libs.webkit)
     // The Android AAR contains ABI-specific JNI libraries; the desktop JAR is not suitable here.
     implementation(libs.zstd) { artifact { type = "aar"; extension = "aar" } }

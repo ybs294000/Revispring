@@ -24,6 +24,8 @@ import kotlinx.serialization.encodeToString
 @Composable fun QuestionEditorScreen(quizId: String, questionId: String, state: AppState, vm: AppViewModel, back: () -> Unit) {
     val quiz = state.library.quizzes.find { it.id == quizId } ?: return
     val original = quiz.questions.find { it.id == questionId }
+    val mediaOwner = rememberSaveable(quizId, questionId) { newId() }
+    val close = { vm.closeImageDraft(mediaOwner, back) }
     var draftJson by rememberSaveable(quizId, questionId) { mutableStateOf(Portability.json.encodeToString(original ?: Question(prompt = "", options = listOf(Option(text = ""), Option(text = "")), correctIds = emptySet()))) }
     val draft = Portability.json.decodeFromString<Question>(draftJson)
     fun update(q: Question) { draftJson = Portability.json.encodeToString(q) }
@@ -58,7 +60,7 @@ import kotlinx.serialization.encodeToString
         OutlinedTextField(draft.hint, { update(draft.copy(hint = it)) }, label = { Text("Hint (optional)") }, modifier = Modifier.fillMaxWidth())
         PreviewContentButton { preview = true }
         AttachImageButton(listOf(ImageField("prompt", "Question"), ImageField("explanation", "Explanation"), ImageField("hint", "Hint")) +
-            if (draft.type == QuestionType.TRUE_FALSE) emptyList() else draft.options.mapIndexed { index, option -> ImageField("option:${option.id}", "Option ${index + 1}") }, vm::importImage) { field, asset, description ->
+            if (draft.type == QuestionType.TRUE_FALSE) emptyList() else draft.options.mapIndexed { index, option -> ImageField("option:${option.id}", "Option ${index + 1}") }, { uri -> vm.importImage(uri, mediaOwner) }) { field, asset, description ->
             val current = Portability.json.decodeFromString<Question>(draftJson)
             update(when (field) {
                 "prompt" -> current.copy(prompt = ImageMarkup.append(current.prompt, asset.id, description, 100_000))
@@ -77,12 +79,12 @@ import kotlinx.serialization.encodeToString
         Button(onClick = {
             runCatching { draft.validate() }.onSuccess {
                 val questions = if (original == null) quiz.questions + draft else quiz.questions.map { if (it.id == draft.id) draft else it }
-                vm.saveQuiz(quiz.copy(questions = questions), back)
+                vm.saveQuiz(quiz.copy(questions = questions)) { close() }
             }.onFailure { error = it.message }
         }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("Save question") }
-        TextButton({ if (dirty) exitConfirm = true else back() }) { Text("Cancel") }
+        TextButton({ if (dirty) exitConfirm = true else close() }) { Text("Cancel") }
     }
     if (preview) RichPreviewDialog("Question preview", listOf("Question" to draft.prompt) + draft.options.mapIndexed { index, option -> "Option ${index + 1}" to option.text } + listOf("Hint" to draft.hint, "Explanation" to draft.explanation)) { preview = false }
     if (override) MarkingEditor(draft.marking ?: quiz.config.marking, { override = false }) { update(draft.copy(marking = it)) }
-    if (exitConfirm) ConfirmDialog("Discard changes?", "Your unsaved question changes will be lost.", { exitConfirm = false }, back)
+    if (exitConfirm) ConfirmDialog("Discard changes?", "Your unsaved question changes will be lost.", { exitConfirm = false }, { close() })
 }

@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--serial", required=True)
+parser.add_argument("--expected-format-version", type=int, default=5, help="Shipping backup format; use 3 for the preserved public 1.2 APK")
 parser.add_argument("--app-id", default="com.studyapp.android")
 parser.add_argument("--adb", default=shutil.which("adb"))
 parser.add_argument("--capture-dir", type=Path)
@@ -245,7 +246,7 @@ if args.documents:
         restart()
         tap("Settings")
         pack, filename = export_document()
-        assert pack["format"] == "studyapp" and pack["version"] == 3
+        assert pack["format"] == "studyapp" and pack["version"] == args.expected_format_version
         assert pack["quizzes"] and pack["decks"] and pack["sessions"]
         scroll_to("Import JSON backup / study pack")
         tap("Import JSON backup / study pack")
@@ -255,7 +256,7 @@ if args.documents:
         find("Import study data?")
         tap("Import")
         find("Import complete")
-        print("PASS: system Downloads provider exported valid v3 JSON and re-imported the identical backup", flush=True)
+        print(f"PASS: system Downloads provider exported valid v{args.expected_format_version} JSON and re-imported the identical backup", flush=True)
 
 if args.timer_alert:
     sdk = int(adb("shell", "getprop", "ro.build.version.sdk").strip())

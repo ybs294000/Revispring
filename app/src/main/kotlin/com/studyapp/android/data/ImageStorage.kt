@@ -18,14 +18,17 @@ import javax.inject.Singleton
 import kotlinx.serialization.encodeToString
 
 /** Blocking private-file adapter; callers use Dispatchers.IO. Imported names never become paths.
- * Immutable objects are retained until coherent library/history-aware reclamation is available.
+ * Immutable objects are reclaimed only by coherent maintenance with persistent draft/import pins.
  */
 @Singleton class ImageStorage @Inject constructor(@ApplicationContext context: Context) {
     private val root = File(context.filesDir, "study-media")
-    private val lock = Any()
+    private val lock get() = storageLock
+    private val leases = MediaLeases(context.filesDir)
 
     /** The caller owns [input]. Cancellation checks run between bounded reads and before publication. */
-    fun import(input: InputStream, name: String, checkActive: () -> Unit = {}): MediaAsset {
+    fun import(input: InputStream, name: String, checkActive: () -> Unit = {}): MediaAsset = importLeased(input, name, "legacy", checkActive)
+
+    fun importLeased(input: InputStream, name: String, owner: String, checkActive: () -> Unit = {}): MediaAsset {
         require(name.isNotBlank() && name.length <= 255 && name.none { it.code < 32 }) { "Invalid image name" }
         synchronized(lock) { require(root.isDirectory || root.mkdirs()) { "Cannot create private media storage" } }
         val stage = File(root, ".stage-${UUID.randomUUID()}")
@@ -56,6 +59,8 @@ import kotlinx.serialization.encodeToString
             checkActive()
             synchronized(lock) {
                 val target = File(root, id)
+                if (target.exists() && id !in leases.read().managed) leases.acquire("legacy", id)
+                leases.acquire(owner, id) // Journal before publication; survives process death and GC races.
                 if (target.exists()) {
                     // Good objects remain immutable. Validated bytes with this exact SHA can
                     // repair a damaged/missing file or sidecar without changing any references.
@@ -149,7 +154,34 @@ import kotlinx.serialization.encodeToString
         image.open().use { it.copyTo(output) }
     }
 
+    fun releaseLease(owner: String) = synchronized(lock) { leases.release(owner) }
+    fun <T> withStableImages(block: () -> T): T = synchronized(lock, block)
+    /** Delete only journalled, released objects; preserve unknown old files and all active pins. */
+    fun reclaim(references: Set<String>): MediaCleanup = synchronized(lock) {
+        require(references.all(::validMediaId))
+        val before = leases.read()
+        val pinned = before.owners.values.flatten().toSet()
+        val candidates = before.managed - references - pinned
+        var removed = 0; var bytes = 0L
+        val gone = mutableSetOf<String>()
+        candidates.forEach { id ->
+            val folder = File(root,id)
+            require(folder.canonicalFile.parentFile == root.canonicalFile) { "Invalid media storage path" }
+            if (!folder.exists()) { gone += id; return@forEach }
+            val content = File(folder,"content"); val metadata = File(folder,"metadata.json")
+            val size = content.length()
+            if ((!content.exists() || content.delete()) && (!metadata.exists() || metadata.delete()) && folder.delete()) {
+                gone += id; removed++; bytes += size
+            }
+        }
+        if (gone.isNotEmpty()) leases.write(before.copy(managed = before.managed - gone))
+        val protected = root.listFiles().orEmpty().count { validMediaId(it.name) && (it.name in pinned || it.name !in before.managed) }
+        MediaCleanup(removed,bytes,protected)
+    }
+
     companion object {
+        // Instances created by previews, workers and tests must coordinate with each other.
+        private val storageLock = Any()
         private const val MAX_BYTES = 20 * 1024 * 1024L
         private val RASTER_TYPES = setOf("image/png", "image/jpeg", "image/webp", "image/gif")
     }
