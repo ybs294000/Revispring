@@ -17,7 +17,7 @@ import dagger.hilt.android.AndroidEntryPoint
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val session = intent.getStringExtra("open_session")?.takeIf { com.studyapp.engine.validId(it) }
-        val initial = if (session != null) "session/$session" else if (intent.getBooleanExtra("open_today", false)) "today" else if (intent.getBooleanExtra("open_revision", false)) "revision" else "library"
+        val initial = if (intent.getBooleanExtra("open_audio",false)) "audio" else if (session != null) "session/$session" else if (intent.getBooleanExtra("open_today", false)) "today" else if (intent.getBooleanExtra("open_revision", false)) "revision" else "library"
         setContent { StudyApp(vm, initial) }
     }
 }

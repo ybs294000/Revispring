@@ -197,3 +197,16 @@ Default beta/free builds exclude the Play SDK entirely; debug flags additionally
 ## ADR 033 — Coherent reclamation and persistent media leases
 
 Maintenance validates one Room snapshot and finds chunk roots across all current/history payload tables in that same transaction. Media reachability includes history and retained original Anki assets. New image publication journals per-editor/import ownership before rename; saved-instance owner IDs survive recreation and release after save/discard. A shared storage lock spans publication, export and reclaim across adapters. Legacy/unknown/abandoned pins remain protected rather than guessing a draft lifetime. See STORAGE_MAINTENANCE.md. Native benchmarks and regression remain mandatory before calling the release accepted.
+
+
+## ADR 034 — Versioned extension graph and verified binary attachments
+
+Use an additive Room 5→6 workspace_state row for the initial exam/audio/attachment graph, backed by the existing checksummed chunk storage. Include it in coherent snapshot invalidation and chunk reachability. Validate references and global collection identifiers against the complete proposed graph before transactions publish changes. Expected-object checks protect exam and authoring edits; transport-only updates merge into current rows.
+
+JSON format6 carries the extension metadata and accepts earlier published formats. Binary-bundle version2 adds exact attachment descriptors and bytes; version1 remains readable. Preserve archive byte/entry limits, manifest set equality, hash checks, native audio/PDF inspection and atomic database publication. Content-addressed private file paths are independent of user display names. Plain JSON cannot carry original binary files; portable ZIP is the complete media backup.
+
+## ADR 035 — Native background audio and recoverable capture
+
+Use Media3 local playback through MediaSessionService, with an atomic transport checkpoint and independently merged note positions. No startup auto-play. Resolve controller IDs through the current database and verified private assets, ignoring supplied URIs/metadata; allow same-UID and system-trusted connections, restrict external queue changes. Coalesce pending per-track position updates without losing completion/reset information when a track changes.
+
+Recording is an explicit microphone permission action in a separate foreground microphone service. Keep a draft descriptor/file until the audio container is finalized, native inspection succeeds and the Room note commit completes. Recovery recognizes an already-committed immutable asset instead of creating a duplicate. Keep failed/unfinalized drafts for explicit recovery/discard, and prevent concurrent discard during capture/recovery. Emulator fixture tests validate boundaries and persistence, not physical microphone quality. See AUDIO_STUDY.md.

@@ -45,6 +45,7 @@ import com.studyapp.android.BuildConfig
     val importProgress by vm.importProgress.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageTitle("Make it yours", "Simple preferences. Your data stays on this device.")
+        OutlinedButton({ open("audio") }) { Text("Audio notes & playlists") }
         OutlinedButton({ open("analytics") }) { Text("Learning insights") }
         OutlinedButton({ open("examinations") }) { Text("Exams & syllabus") }
         OutlinedButton({ open("recall-settings") }) { Text("Recall schedules") }

@@ -46,6 +46,6 @@ internal object AudioFixture {
         assertTrue(File(folder,"study-attachments").listFiles().orEmpty().none { it.name.startsWith(".stage-") })
         val bytes=AudioFixture.wav();val audio=storage.import(bytes.inputStream(),"Original.wav",AttachmentKind.AUDIO)
         storage.readVerified(audio.id)!!.second.appendBytes(byteArrayOf(0));assertNull(storage.readVerified(audio.id))
-        val repaired=storage.import(bytes.inputStream(),"Repaired.wav",AttachmentKind.AUDIO);assertEquals(audio.id,repaired.id);assertArrayEquals(bytes,storage.readVerified(audio.id)!!.second.readBytes())
+        val repaired=storage.import(bytes.inputStream(),"Repaired.wav",AttachmentKind.AUDIO);assertEquals(audio,repaired);assertArrayEquals(bytes,storage.readVerified(audio.id)!!.second.readBytes())
     }
 }

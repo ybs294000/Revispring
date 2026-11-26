@@ -88,6 +88,7 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
             if (tab == StudyCategory.SHEETS) OutlinedButton({ generate = true }) { Text("Generate from content") }
             TextButton({ chapterDialog = true }) { Text("New chapter") }
             TextButton({ open("recall-settings/SUBJECT/$id") }) { Text("Recall settings") }
+            TextButton({ open("audio/$id") }) { Text("Audio notes & playlists") }
             TextButton({ open("manage-collections/$id") }) { Text("Manage collections") }
             ExportBundleButton(
                 if (selectedChapter == null) BundleSelection(subjectIds = setOf(id)) else BundleSelection(chapterIds = setOf(selectedChapter!!)),

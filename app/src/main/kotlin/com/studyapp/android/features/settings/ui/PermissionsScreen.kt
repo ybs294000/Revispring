@@ -58,7 +58,11 @@ import com.studyapp.android.core.ui.PageTitle
         HorizontalDivider()
         Text("Files & backups", style = MaterialTheme.typography.titleLarge)
         Text("No access to your entire storage is needed. Import and export use Android's file picker, which lets you choose each file or destination. Keep an exported backup before uninstalling or changing phones.")
-        Text("No camera, microphone, contacts or location access is requested. This release has no internet access, account or tracking.", style = MaterialTheme.typography.bodyMedium)
+        Text("Microphone",style=MaterialTheme.typography.titleLarge)
+        Text("Optional, used only when you choose Record audio. Recording uses an ongoing Android notification with a Stop & save action. Imported audio playback does not need microphone access.")
+        Text(if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) "Microphone allowed" else "Microphone not granted")
+        OutlinedButton({open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,"package:${context.packageName}".toUri()))},Modifier.fillMaxWidth()){Text("Open app permissions")}
+        Text("No camera, contacts or location access is requested. Core studying and audio playback work offline without an account or tracking.", style = MaterialTheme.typography.bodyMedium)
         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }

@@ -40,4 +40,14 @@ import java.time.LocalDate
         assertEquals(before,repo.snapshot());repo.deleteChapter(unit.id);assertNull(repo.snapshot().workspace.examinations.single().topics.single().unitId)
         repo.deleteSubject(subject.id);assertTrue(repo.snapshot().workspace.examinations.isEmpty());Portability.validate(repo.snapshot())
     }
+    @Test fun playbackPositionAndAuthoringEditsDoNotClobberEachOther(): Unit = runBlocking {
+        val asset=StudyAttachment("b".repeat(64),"b.wav","audio/wav",100,AttachmentKind.AUDIO,10000)
+        val original=AudioNote("audio",subject.id,title="Lecture",assetId=asset.id)
+        workspace.addAudio(asset,original);workspace.recordPosition(original.id,6000)
+        workspace.saveAudio(original.copy(title="Edited lecture"),original)
+        val saved=repo.snapshot().workspace.audioNotes.single();assertEquals(6000,saved.resumeMs);assertEquals("Edited lecture",saved.title)
+        try {workspace.saveAudio(original.copy(title="Stale edit"),original);fail()}catch(_:IllegalArgumentException){}
+        assertEquals(saved,repo.snapshot().workspace.audioNotes.single())
+    }
+
 }

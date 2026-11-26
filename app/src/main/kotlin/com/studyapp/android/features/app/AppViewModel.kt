@@ -18,6 +18,9 @@ import javax.inject.Inject
 @HiltViewModel class AppViewModel @Inject constructor(
     val billing: PlayBilling,
     val workspace: WorkspaceRepository,
+    val audio: com.studyapp.android.features.audio.AudioPlayback,
+    val recorder: com.studyapp.android.features.audio.AudioRecorder,
+    private val attachments: AttachmentStorage,
     val repository: StudyRepository, val learning: ContentRepository, private val settings: SettingsRepository,
     private val bundles: BundleFiles,
     private val anki: AnkiFiles,
@@ -97,6 +100,21 @@ import javax.inject.Inject
         images.releaseLease(owner)
         withContext(Dispatchers.Main) { done() }
     }
+
+    fun importAudio(uri: Uri, subjectId: String, unitId: String?) = task("Audio note imported") {
+        val job=currentCoroutineContext()
+        val name=context.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use { if(it.moveToFirst())it.getString(0) else null }?.take(255)?.filter { it.code>=32 }?.takeIf { it.isNotBlank() } ?: "Audio recording"
+        val asset=context.contentResolver.openInputStream(uri)?.use { attachments.import(it,name,AttachmentKind.AUDIO){job.ensureActive()} } ?: error("Cannot open the selected audio file")
+        workspace.addAudio(asset,AudioNote(subjectId=subjectId,unitId=unitId,title=name.take(300),assetId=asset.id))
+    }
+    fun toggleAudio() = task {audio.toggle()}
+    fun playAudio(ids: List<String>,index: Int=0,playlist: String?=null) = task { audio.play(ids,index,playlist) }
+    fun saveAudio(next: AudioNote,expected: AudioNote,done: ()->Unit) = task("Audio note saved") {
+        workspace.saveAudio(next,expected);withContext(Dispatchers.Main){done()}
+    }
+    fun savePlaylist(next: AudioPlaylist,expected: AudioPlaylist?,done: ()->Unit) = task("Playlist saved") {
+        workspace.savePlaylist(next,expected);withContext(Dispatchers.Main){done()}
+    }
     fun saveExam(next: Examination, expected: Examination?, done: () -> Unit) = task("Exam saved") { workspace.saveExam(next,expected);withContext(Dispatchers.Main) { done() } }
     fun applyExamPlan(exam: Examination, proposal: ExamPlanProposal, expected: List<DailyPlan>, done: () -> Unit) = task("Study plan added") { workspace.applyPlan(exam,proposal,expected);withContext(Dispatchers.Main) { done() } }
     fun cleanStorage() = task {
@@ -126,6 +144,7 @@ import javax.inject.Inject
         pendingBundle.getAndSet(null)?.let(bundles::discard)
     }
     override fun onCleared() {
+        audio.disconnect()
         pendingBundle.getAndSet(null)?.let(bundles::discard)
     }
     fun previewImport(uri: Uri) = previewData(uri, false)

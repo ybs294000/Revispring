@@ -27,7 +27,10 @@ import kotlinx.serialization.encodeToString
             file.outputStream().use { output -> val bytes=ByteArray(32768)
                 while(true) { check();val n=input.read(bytes);if(n<0)break;if(n==0)continue;count+=n;require(count<=MAX_BYTES) { "Attachment exceeds 128 MiB" };output.write(bytes,0,n) };output.fd.sync()
             }
-            val asset=inspect(file,name,kind,check)
+            val inspected=inspect(file,name,kind,check)
+            // A repaired immutable object retains its original display metadata, so saved
+            // database descriptors and other tracks sharing the asset remain valid.
+            val asset=stable {descriptor(inspected.id)?.takeIf {it.copy(name=inspected.name)==inspected}} ?: inspected
             File(stage,"metadata.json").outputStream().use { output -> output.write(Portability.json.encodeToString(asset).toByteArray(Charsets.UTF_8));output.fd.sync() }
             check()
             return stable {
@@ -82,15 +85,16 @@ import kotlinx.serialization.encodeToString
             }
         }.also { it.validate() }
     }
-    fun readVerified(id: String): Pair<StudyAttachment,File>? {
+    private fun descriptor(id: String): StudyAttachment? {
         if(!validMediaId(id))return null
-        val folder=File(root,id);val meta=File(folder,"metadata.json");val content=File(folder,"content")
-        if(!meta.isFile || meta.length() !in 1..4096 || !content.isFile || content.length() !in 1..MAX_BYTES)return null
-        return runCatching {
-            val asset=Portability.json.decodeFromString<StudyAttachment>(meta.readText(Charsets.UTF_8));asset.validate()
-            require(asset.id==id && asset.bytes==content.length() && hash(content,{})==id)
-            asset to content
-        }.getOrNull()
+        val meta=File(File(root,id),"metadata.json")
+        if(!meta.isFile || meta.length() !in 1..4096)return null
+        return runCatching {Portability.json.decodeFromString<StudyAttachment>(meta.readText(Charsets.UTF_8)).also {it.validate();require(it.id==id)}}.getOrNull()
+    }
+    fun readVerified(id: String): Pair<StudyAttachment,File>? {
+        val asset=descriptor(id) ?: return null;val content=File(File(root,id),"content")
+        if(!content.isFile || content.length()!=asset.bytes)return null
+        return runCatching {require(hash(content,{})==id);asset to content}.getOrNull()
     }
     private fun hash(file: File,check: ()->Unit): String {
         val digest=MessageDigest.getInstance("SHA-256")

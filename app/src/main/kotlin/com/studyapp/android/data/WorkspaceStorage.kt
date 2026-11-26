@@ -38,11 +38,23 @@ val MIGRATION_5_6 = object : Migration(5,6) {
         old.copy(attachments=old.attachments.filterNot { it.id==asset.id }+asset,audioNotes=old.audioNotes+note)
     }
     suspend fun saveAudio(next: AudioNote, expected: AudioNote) = update { old ->
-        require(old.audioNotes.find { it.id==expected.id }==expected && next.id==expected.id) { "This audio note changed. Reopen it before editing." }
-        old.copy(audioNotes=old.audioNotes.map { if(it.id==next.id) next else it })
+        val current=old.audioNotes.find { it.id==expected.id }
+        require(current?.copy(resumeMs=0)==expected.copy(resumeMs=0) && next.id==expected.id) { "This audio note changed. Reopen it before editing." }
+        old.copy(audioNotes=old.audioNotes.map { if(it.id==next.id) next.copy(resumeMs=current!!.resumeMs) else it })
     }
     suspend fun savePlaylist(next: AudioPlaylist, expected: AudioPlaylist?) = update { old ->
         require(old.audioPlaylists.find { it.id==next.id }==expected) { "This playlist changed. Reopen it before editing." }
         old.copy(audioPlaylists=old.audioPlaylists.filterNot { it.id==next.id }+next)
+    }
+    /** Playback checkpoints cannot overwrite concurrent edits to titles or bookmarks. */
+    suspend fun recordPosition(id: String,position: Long) = recordPositions(mapOf(id to position))
+    suspend fun recordPositions(positions: Map<String,Long>) = db.withTransaction {
+        if(positions.isEmpty())return@withTransaction
+        val old=WorkspaceStorage.read(db);val assets=old.attachments.associateBy {it.id}
+        val tracks=old.audioNotes.map {track ->
+            val position=positions[track.id];val duration=assets[track.assetId]?.durationMs
+            if(position!=null && duration!=null)track.copy(resumeMs=position.coerceIn(0,duration)) else track
+        }
+        if(tracks!=old.audioNotes)WorkspaceStorage.write(db,old.copy(audioNotes=tracks))
     }
 }

@@ -31,8 +31,8 @@ import java.time.*
             OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(exam.title,style=MaterialTheme.typography.titleLarge)
                 Text("${exam.date} · %02d:%02d".format(exam.startMinute/60,exam.startMinute%60))
-                val minutes=(exam.at(ZoneId.systemDefault())-now)/60000
-                Text(if(minutes<0) "Exam time has passed" else "${minutes/1440} days · ${(minutes%1440)/60} hours remaining")
+                val delta=exam.at(ZoneId.systemDefault())-now;val minutes=delta/60000
+                Text(if(delta<0) "Exam time has passed" else "${minutes/1440} days · ${(minutes%1440)/60} hours remaining")
                 Text("${exam.topics.count { it.completedPercent==100 }}/${exam.topics.size} topics complete · ${exam.topics.sumOf { it.remainingMinutes }} estimated minutes remaining")
                 exam.milestones.filterNot { it.completed }.forEach { Text("${it.date}: ${it.title}") }
                 if(exam.archived) Text("Archived")
@@ -51,14 +51,18 @@ import java.time.*
     planning?.let { id -> exams.find { it.id==id }?.let { ExamPlanDialog(it,state,vm) { planning=null } } }
 }
 @Composable private fun ExamEditor(original: Examination?, state: AppState, vm: AppViewModel, dismiss: ()->Unit) {
-    val initial=original ?: Examination(title="",subjectId=state.library.subjects.first { !it.archived }.id,date=LocalDate.now().plusDays(30).toString())
+    val expectedJson by rememberSaveable(original?.id) {mutableStateOf(original?.let {Portability.json.encodeToString(it)})}
+    val expected=remember(expectedJson){expectedJson?.let {Portability.json.decodeFromString<Examination>(it)}}
+    val initial=expected ?: Examination(title="",subjectId=state.library.subjects.first { !it.archived }.id,date=LocalDate.now().plusDays(30).toString())
     var encoded by rememberSaveable(original?.id) { mutableStateOf(Portability.json.encodeToString(initial)) }
     val draft=Portability.json.decodeFromString<Examination>(encoded)
     fun update(value: Examination) { encoded=Portability.json.encodeToString(value) }
     var error by remember { mutableStateOf<String?>(null) }
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val focus=androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var discard by rememberSaveable { mutableStateOf(false) }
-    fun close() { if(original!=draft) discard=true else dismiss() }
+    fun close() { if(expected!=draft) discard=true else dismiss() }
     if(discard) ConfirmDialog("Discard exam changes?","Unsaved syllabus changes will be lost.",{discard=false},dismiss)
     androidx.compose.ui.window.Dialog(onDismissRequest={close()},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize()) { Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
@@ -102,7 +106,7 @@ import java.time.*
                 OutlinedButton({update(draft.copy(milestones=draft.milestones+ExamMilestone(title="",date=draft.date)))},enabled=draft.milestones.size<100){Text("Add milestone")}
                 error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
             }
-            Button({runCatching {draft.validate()}.onSuccess {vm.saveExam(draft,original,dismiss)}.onFailure {error=it.message ?: "Check the exam and syllabus fields"}},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Save exam")}
+            Button({runCatching {draft.validate()}.onSuccess {focus.clearFocus();keyboard?.hide();vm.saveExam(draft,expected,dismiss)}.onFailure {error=it.message ?: "Check the exam and syllabus fields"}},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Save exam")}
         } }
     }
 }
