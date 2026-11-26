@@ -7,6 +7,8 @@ import java.io.File
 interface StudyImportCandidate : Closeable {
     val pack: StudyPack
     val media: List<MediaAsset>
+    val attachments: List<StudyAttachment> get() = emptyList()
+    fun attachment(id: String): File = error("Attachment is not present in this import")
     val warnings: List<String> get() = emptyList()
     val locations: List<MarkdownLocation> get() = emptyList()
     fun image(id: String): File

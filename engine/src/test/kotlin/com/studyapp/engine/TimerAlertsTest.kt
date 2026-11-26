@@ -43,7 +43,7 @@ class TimerAlertsTest {
     }
     @Test fun versionTwoBackupsUpgradeAndVersionThreePreservesReceipt() {
         val legacy = Portability.decode("""{"format":"studyapp","version":2,"sessions":[{"id":"timer","startedAt":1000,"targetMinutes":1}]}""")
-        assertEquals(5, legacy.version); assertNull(legacy.sessions.single().timerCompletedAt)
+        assertEquals(6, legacy.version); assertNull(legacy.sessions.single().timerCompletedAt)
         val done = SessionEngine.tick(session, 61000).copy(completionHandled = true)
         val pack = StudyPack(sessions = listOf(done), preferences = p)
         assertEquals(pack, Portability.decode(Portability.encode(pack)))

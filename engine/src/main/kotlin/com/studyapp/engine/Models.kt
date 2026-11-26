@@ -102,7 +102,7 @@ fun validId(value: String): Boolean = idPattern.matches(value)
     }
 }
 @Serializable data class StudyPack(
-    val format: String = "studyapp", val version: Int = 5,
+    val format: String = "studyapp", val version: Int = 6,
     val subjects: List<Subject> = emptyList(), val chapters: List<Chapter> = emptyList(),
     val quizzes: List<Quiz> = emptyList(), val attempts: List<Attempt> = emptyList(),
     val reviews: List<ReviewState> = emptyList(), val reviewLogs: List<ReviewLog> = emptyList(),
@@ -112,4 +112,5 @@ fun validId(value: String): Boolean = idPattern.matches(value)
     val sessions: List<StudySession> = emptyList(), val plans: List<DailyPlan> = emptyList(),
     val ankiArchives: List<AnkiArchive> = emptyList(),
     val recallPolicies: List<RecallPolicy> = emptyList(), val examPresets: List<ExamPreset> = emptyList(),
+    val workspace: StudyWorkspace = StudyWorkspace(),
 )

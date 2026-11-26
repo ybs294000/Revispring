@@ -20,13 +20,20 @@ object SelectedBundle {
         val locations = library.quizzes.map { Triple(it.id, it.subjectId, it.chapterId) } +
             library.decks.map { Triple(it.id, it.subjectId, it.chapterId) } +
             library.notes.map { Triple(it.id, it.subjectId, it.chapterId) } +
-            library.qaBanks.map { Triple(it.id, it.subjectId, it.chapterId) }
+            library.qaBanks.map { Triple(it.id, it.subjectId, it.chapterId) } +
+            library.workspace.audioNotes.map { Triple(it.id,it.subjectId,it.unitId) } + library.workspace.audioPlaylists.map { Triple(it.id,it.subjectId,it.unitId) } + library.workspace.examinations.map { Triple(it.id,it.subjectId,null) }
         require(library.subjects.map { it.id }.toSet().containsAll(selection.subjectIds) &&
             library.chapters.map { it.id }.toSet().containsAll(selection.chapterIds) &&
             locations.map { it.first }.toSet().containsAll(selection.collectionIds)) { "Selected content is unavailable; choose it again" }
-        val sourceIds = locations.filter { (id, subject, chapter) ->
+        var sourceIds = locations.filter { (id, subject, chapter) ->
             id in selection.collectionIds || subject in selection.subjectIds || chapter in selection.chapterIds
         }.map { it.first }.toSet()
+        val playlists=library.workspace.audioPlaylists.filter { it.id in sourceIds }
+        sourceIds=sourceIds+playlists.flatMap { it.trackIds }
+        val audio=library.workspace.audioNotes.filter { it.id in sourceIds }.map { if(includeHistory)it else it.copy(resumeMs=0) }
+        val requiredAttachments=audio.map { it.assetId }.toSet()
+        val exams=library.workspace.examinations.filter { it.id in sourceIds }.map { if(includeHistory)it else it.copy(topics=it.topics.map { t -> t.copy(completedPercent=0) },milestones=it.milestones.map { m -> m.copy(completed=false) }) }
+        val workspace=StudyWorkspace(exams,library.workspace.attachments.filter { it.id in requiredAttachments },audio,playlists)
         val requiredChapters = locations.filter { it.first in sourceIds }.mapNotNull { it.third }.toSet()
         val chapters = library.chapters.filter { c ->
             c.id in selection.chapterIds || c.subjectId in selection.subjectIds || c.id in requiredChapters
@@ -45,6 +52,7 @@ object SelectedBundle {
             reviewLogs = if (includeHistory) library.reviewLogs.filter { it.questionId in questionIds } else emptyList(),
             learningStates = if (includeHistory) library.learningStates.filter { it.sourceId in sourceIds } else emptyList(),
             learningEvents = if (includeHistory) library.learningEvents.filter { it.snapshot.sourceId in sourceIds } else emptyList(),
+            workspace=workspace,
         ).also(Portability::validate)
     }
 }

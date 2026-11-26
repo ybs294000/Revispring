@@ -30,8 +30,8 @@ android {
         buildConfigField("String", "PRO_PRODUCT", "\"revispring_pro\"")
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("main").kotlin.directories.add(if (billingEnabled) "src/playBilling/kotlin" else "src/noBilling/kotlin")
@@ -48,6 +48,8 @@ dependencies {
     implementation(project(":engine"))
     if (billingEnabled) implementation(libs.billing)
     implementation(libs.webkit)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
     // The Android AAR contains ABI-specific JNI libraries; the desktop JAR is not suitable here.
     implementation(libs.zstd) { artifact { type = "aar"; extension = "aar" } }
     implementation(platform(libs.compose.bom))

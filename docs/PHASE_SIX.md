@@ -26,3 +26,7 @@ Implementation started. Baseline evidence is in RELEASE_1_3.md. New-stage result
 ### Core foundation
 
 193 JVM tests pass (13 new), zero failures/errors/skips: analytics separates objective quiz accuracy from self-rated recall, avoids duplicate quiz logs, retains deleted-source evidence, excludes future events and respects scoped pauses; focus duration merges overlaps and splits DST/local days. Exam planning preserves existing tasks/budgets, prioritizes topics, exposes unscheduled work and rejects stale/repeated applications. Audio queue validation covers identity-preserving resume, deletion, seek bounds, repeat modes, playlists, bookmarks and metadata. These are engine results, not a claim that the new screens/playback/recording are implemented yet. Evidence: artifacts/verification/phase6-core; build logs: logs/phase-six.
+
+### Phase Six workspace checkpoint — 2026-11-26
+
+201 JVM tests and 10 focused Android tests per API26/API37 emulator passed, zero failures/errors/skips. Debug APK/test APK assembly and lint passed (0 errors; existing warnings retained). Room 5→6 is additive; v6 JSON/workspace and v2 binary bundles preserve exams, audio playlists and verified attachment descriptors. WAV/PDF native inspection, hash tamper/repair, cancellation, stale plans and analytics recreation were exercised. Audio playback/recording and later Phase Six features are not covered by these results. Evidence: artifacts/verification/phase6-workspace; logs/phase-six.

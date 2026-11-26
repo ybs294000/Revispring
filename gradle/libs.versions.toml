@@ -13,6 +13,8 @@ jsoup = "1.24.1"
 zstd = "1.5.7-29"
 
 [libraries]
+media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version = "1.11.1" }
+media3-session = { module = "androidx.media3:media3-session", version = "1.11.1" }
 billing = { module = "com.android.billingclient:billing", version = "9.1.0" }
 zstd = { module = "com.github.luben:zstd-jni", version.ref = "zstd" }
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }

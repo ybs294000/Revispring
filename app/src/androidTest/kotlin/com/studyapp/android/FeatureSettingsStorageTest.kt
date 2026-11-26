@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
     private val unit = Chapter("unit", subject.id, "Cells")
     private val deck = Deck("deck", subject.id, unit.id, "Recall", listOf(Flashcard("card", "Cell?", "A unit of life")))
     private fun open() {
-        db = Room.databaseBuilder(context, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+        db = Room.databaseBuilder(context, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
         repository = StudyRepository(db); content = ContentRepository(db, repository); features = FeatureSettingsRepository(db, repository)
     }
     @Before fun setup() = runBlocking { open(); repository.save(subject); repository.save(unit); content.save(deck, 1000) }

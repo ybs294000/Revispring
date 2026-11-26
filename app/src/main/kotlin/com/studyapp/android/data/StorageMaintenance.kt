@@ -15,7 +15,7 @@ data class StorageCleanup(val chunks: Int, val media: MediaCleanup, val archives
         val obsolete = old.ankiArchives.filter { it.id !in archives }
         obsolete.forEach { db.contentDao().deleteAnkiArchive(it.id) }
         val pack = old.copy(ankiArchives = old.ankiArchives.filter { it.id in archives })
-        val tables = listOf("quizzes", "attempts", "reviews", "review_logs", "decks", "notes", "qa_banks", "learning_states", "learning_events", "study_sessions", "daily_plans", "anki_archives", "recall_policies", "exam_presets")
+        val tables = listOf("quizzes", "attempts", "reviews", "review_logs", "decks", "notes", "qa_banks", "learning_states", "learning_events", "study_sessions", "daily_plans", "anki_archives", "recall_policies", "exam_presets", "workspace_state")
         val sqlite = db.openHelper.writableDatabase
         val live = mutableSetOf<String>()
         tables.forEach { table ->

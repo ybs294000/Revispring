@@ -8,16 +8,16 @@ object Portability {
     val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = false }
     fun encode(pack: StudyPack): String {
         validate(pack)
-        return json.encodeToString(pack.copy(version = 5)).also { require(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "Backup exceeds the 20 MB format limit" } }
+        return json.encodeToString(pack.copy(version = 6)).also { require(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "Backup exceeds the 20 MB format limit" } }
     }
     fun decode(text: String): StudyPack {
         require(text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "File exceeds 20 MB" }
         val pack = json.decodeFromString<StudyPack>(text.removePrefix("\uFEFF")).also(::validate)
         val pauses = if (pack.version < 5) LegacyAnkiPauses.policies(pack.ankiArchives, pack.decks, pack.learningStates.map { it.itemId }.toSet()) else pack.recallPolicies
-        return pack.copy(version = 5, recallPolicies = pauses)
+        return pack.copy(version = 6, recallPolicies = pauses)
     }
     fun validate(p: StudyPack) {
-        require(p.format == "studyapp" && p.version in 1..5) { "Unsupported StudyApp format/version" }
+        require(p.format == "studyapp" && p.version in 1..6) { "Unsupported StudyApp format/version" }
         fun <T> unique(xs: List<T>, id: (T) -> String) {
             require(xs.size <= 50_000 && xs.map(id).all(::validId) && xs.map(id).toSet().size == xs.size) { "Duplicate/empty identifiers or too many records" }
         }
@@ -67,7 +67,7 @@ object Portability {
         p.qaBanks.forEach { it.validate(); location(it.subjectId, it.chapterId) }
         val content = LearningCatalog.items(p.decks, p.notes, p.qaBanks)
         require((p.decks.flatMap { it.cards }.map { it.id } + p.notes.map { it.id } + p.qaBanks.flatMap { it.questions }.map { it.id } + allQuestions.map { it.id }).let { it.distinct().size == it.size }) { "Duplicate learning item identifiers" }
-        require((p.quizzes.map { it.id } + p.decks.map { it.id } + p.notes.map { it.id } + p.qaBanks.map { it.id }).let { it.distinct().size == it.size }) { "Duplicate content collection identifiers" }
+        require((p.quizzes.map { it.id } + p.decks.map { it.id } + p.notes.map { it.id } + p.qaBanks.map { it.id } + p.workspace.examinations.map { it.id } + p.workspace.audioNotes.map { it.id } + p.workspace.audioPlaylists.map { it.id }).let { it.distinct().size == it.size }) { "Duplicate content collection identifiers" }
         val itemMap = content.associateBy { it.itemId }
         p.learningStates.forEach { state ->
             state.validate()
@@ -82,6 +82,8 @@ object Portability {
         RecallPolicies.validate(p.recallPolicies); ExamPresets.validate(p.examPresets)
         val scopes = RecallPolicies.scopes(p)
         require(p.recallPolicies.all { it.scope in scopes }) { "Recall policy refers to missing content" }
+        require(p.version>=6 || p.workspace==StudyWorkspace()) { "Extended workspace requires format v6" }
+        p.workspace.validate(p.subjects,p.chapters)
         p.preferences?.validate()
     }
     fun validateAttempt(a: Attempt) {

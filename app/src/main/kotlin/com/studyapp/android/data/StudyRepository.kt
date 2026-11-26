@@ -14,21 +14,27 @@ import javax.inject.Singleton
     val subjects: List<Subject> = emptyList(), val chapters: List<Chapter> = emptyList(),
     val quizzes: List<Quiz> = emptyList(), val attempts: List<Attempt> = emptyList(),
     val reviews: List<ReviewState> = emptyList(), val logs: List<ReviewLog> = emptyList(), val study: StudyLibrary = StudyLibrary(),
+    val workspace: StudyWorkspace = StudyWorkspace(),
 ) {
     val recallContext: RecallContext by lazy(LazyThreadSafetyMode.PUBLICATION) {
         RecallContext(study.recallPolicies, (study.decks.map { it.id to it.chapterId } + study.notes.map { it.id to it.chapterId } + study.qaBanks.map { it.id to it.chapterId }).toMap())
     }
 }
+/** Immutable UI snapshot converted without another database query. */
+fun Library.asPack(preferences: Preferences? = null) = StudyPack(subjects=subjects,chapters=chapters,quizzes=quizzes,attempts=attempts,reviews=reviews,reviewLogs=logs,preferences=preferences,
+    decks=study.decks,notes=study.notes,qaBanks=study.qaBanks,learningStates=study.learningStates,learningEvents=study.learningEvents,sessions=study.sessions,plans=study.plans,
+    ankiArchives=study.ankiArchives,recallPolicies=study.recallPolicies,examPresets=study.examPresets,workspace=workspace)
+
 @Singleton class StudyRepository @Inject constructor(private val db: StudyDatabase) {
     private val dao get() = db.dao()
     private val json get() = Portability.json
     // Materialize one coherent Room transaction before emitting. A delayed Flow collector
     // must never decode an old row after maintenance reclaims its obsolete chunks.
-    val library = db.invalidationTracker.createFlow("subjects", "chapters", "quizzes", "attempts", "reviews", "review_logs", "decks", "notes", "qa_banks", "learning_states", "learning_events", "study_sessions", "daily_plans", "anki_archives", "recall_policies", "exam_presets").map {
+    val library = db.invalidationTracker.createFlow("subjects", "chapters", "quizzes", "attempts", "reviews", "review_logs", "decks", "notes", "qa_banks", "learning_states", "learning_events", "study_sessions", "daily_plans", "anki_archives", "recall_policies", "exam_presets", "workspace_state").map {
         db.withTransaction {
             val pack = snapshotInternal()
             Library(pack.subjects.sortedBy { it.name.lowercase(java.util.Locale.ROOT) }, pack.chapters.sortedBy { it.name.lowercase(java.util.Locale.ROOT) }, pack.quizzes, pack.attempts.sortedByDescending { it.startedAt }, pack.reviews, pack.reviewLogs,
-                StudyLibrary(pack.decks, pack.notes, pack.qaBanks, pack.learningStates, pack.learningEvents, pack.sessions.sortedByDescending { it.startedAt }, pack.plans, pack.ankiArchives, pack.recallPolicies, pack.examPresets))
+                StudyLibrary(pack.decks, pack.notes, pack.qaBanks, pack.learningStates, pack.learningEvents, pack.sessions.sortedByDescending { it.startedAt }, pack.plans, pack.ankiArchives, pack.recallPolicies, pack.examPresets),pack.workspace)
         }
     }.flowOn(Dispatchers.Default)
     suspend fun save(subject: Subject) { require(validId(subject.id) && subject.name.isNotBlank() && subject.name.length <= 300); dao.put(SubjectRow(subject.id, subject.name.trim(), subject.archived)) }
@@ -57,12 +63,14 @@ import javax.inject.Singleton
         reviews.filter { it.quizId == quiz.id }.forEach { dao.put(ReviewRow(it.questionId, PayloadStorage.encode(db, it))) }
     }
     suspend fun deleteSubject(id: String) = db.withTransaction {
+        WorkspaceStorage.write(db,WorkspaceStorage.read(db).withoutSubject(id))
         ContentStorage.cleanupSubject(db, id)
         dao.allQuizzes().map { PayloadStorage.decode<Quiz>(db, it.payload) }.filter { it.subjectId == id }.flatMap { it.questions }.forEach { dao.deleteReview(it.id) }
         dao.deleteSubject(id)
         FeatureSettingsStorage.prune(db, snapshotInternal())
     }
     suspend fun deleteChapter(id: String) = db.withTransaction {
+        WorkspaceStorage.write(db,WorkspaceStorage.read(db).detachUnit(id))
         ContentStorage.detachChapter(db, id)
         dao.allQuizzes().map { PayloadStorage.decode<Quiz>(db, it.payload) }.filter { it.chapterId == id }.forEach { q -> dao.put(QuizRow(q.id, q.subjectId, PayloadStorage.encode(db, q.copy(chapterId = null)))) }
         dao.deleteChapter(id)
@@ -151,7 +159,7 @@ import javax.inject.Singleton
         reviews = dao.allReviews().map { PayloadStorage.decode<ReviewState>(db, it.payload) },
         reviewLogs = dao.allLogs().map { PayloadStorage.decode<ReviewLog>(db, it.payload) }, preferences = preferences,
         decks = extra.decks, notes = extra.notes, qaBanks = extra.qaBanks, learningStates = extra.learningStates, learningEvents = extra.learningEvents, sessions = extra.sessions, plans = extra.plans,
-        ankiArchives = extra.ankiArchives, recallPolicies = extra.recallPolicies, examPresets = extra.examPresets,
+        ankiArchives = extra.ankiArchives, recallPolicies = extra.recallPolicies, examPresets = extra.examPresets, workspace=WorkspaceStorage.read(db),
     )
     }
     suspend fun checkImport(pack: StudyPack) = db.withTransaction {
@@ -175,7 +183,7 @@ import javax.inject.Singleton
             decks = merged(old.decks, incoming.decks) { it.id }, notes = merged(old.notes, incoming.notes) { it.id }, qaBanks = merged(old.qaBanks, incoming.qaBanks) { it.id },
             learningStates = merged(old.learningStates, incoming.learningStates) { it.itemId }, learningEvents = merged(old.learningEvents, incoming.learningEvents) { it.id },
             sessions = merged(old.sessions, incoming.sessions) { it.id }, plans = merged(old.plans, incoming.plans) { it.date }, ankiArchives = merged(old.ankiArchives, incoming.ankiArchives) { it.id },
-            recallPolicies = merged(old.recallPolicies, incoming.recallPolicies) { "${it.scope.kind}:${it.scope.id}" }, examPresets = merged(old.examPresets, incoming.examPresets) { it.id })
+            recallPolicies = merged(old.recallPolicies, incoming.recallPolicies) { "${it.scope.kind}:${it.scope.id}" }, examPresets = merged(old.examPresets, incoming.examPresets) { it.id }, workspace=old.workspace.merge(incoming.workspace))
         Portability.validate(combined)
         return incoming
     }
@@ -188,6 +196,7 @@ import javax.inject.Singleton
         incoming.reviews.forEach { dao.put(ReviewRow(it.questionId, PayloadStorage.encode(db, it))) }
         incoming.reviewLogs.forEach { dao.put(ReviewLogRow(it.id, PayloadStorage.encode(db, it))) }
         ContentStorage.write(db, incoming)
+        WorkspaceStorage.write(db,WorkspaceStorage.read(db).merge(incoming.workspace))
         val importedAt = System.currentTimeMillis()
         val today = java.time.LocalDate.now()
         val midnight = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()

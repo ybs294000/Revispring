@@ -18,7 +18,7 @@ class AnkiProvenanceTest {
         reject { Portability.validate(pack.copy(version = 3)) }
         for (version in 1..3) {
             val old = StudyPack(version = version, subjects = pack.subjects)
-            assertEquals(5, Portability.decode(Portability.encode(old)).version)
+            assertEquals(6, Portability.decode(Portability.encode(old)).version)
         }
     }
     @Test fun absentDisconnectedAndDuplicateOriginalRecordsReject() {

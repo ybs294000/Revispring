@@ -105,6 +105,8 @@ import com.studyapp.android.core.StudyTheme
                 if (!state.loaded) Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
                 else if (state.error != null) EmptyState("Could not load your library", state.error!!, "Retry", vm::retryLoad)
                 else NavHost(navController = nav, startDestination = initial, modifier = Modifier.weight(1f)) {
+                    composable("examinations") { com.studyapp.android.features.exams.ui.ExaminationScreen(latestState.value,vm,latestNow.value) }
+                    composable("analytics") { com.studyapp.android.features.analytics.ui.AnalyticsScreen(latestState.value,latestNow.value) }
                     composable("library") { LibraryScreen(latestState.value, vm) { nav.navigate(it) } }
                     composable("manage-collections/{subjectId}") { e -> ConvenienceGate(vm) { BulkCollectionsScreen(e.arguments?.getString("subjectId").orEmpty(), latestState.value, vm) } }
                     composable("pro") { ProScreen(vm) }

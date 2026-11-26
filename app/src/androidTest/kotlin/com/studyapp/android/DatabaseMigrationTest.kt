@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
             query("SELECT COUNT(*) FROM anki_archives").use { assertTrue(it.moveToFirst()); assertEquals(0, it.getInt(0)) }
             close()
         }
-        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
         try { assertEquals(note, StudyRepository(db).snapshot().notes.single()) }
         finally { db.close(); instrumentation.targetContext.deleteDatabase(name) }
     }
@@ -50,7 +50,7 @@ import org.junit.runner.RunWith
             query("SELECT payload FROM attempts").use { assertTrue(it.moveToFirst()); assertEquals(attemptJson, it.getString(0)) }
             close()
         }
-        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
         try {
             val pack = StudyRepository(db).snapshot()
             assertEquals(quiz, pack.quizzes.single()); assertEquals(attempt, pack.attempts.single())
@@ -71,7 +71,7 @@ import org.junit.runner.RunWith
             for (table in listOf("recall_policies", "exam_presets", "recall_claims")) query("SELECT COUNT(*) FROM $table").use { assertTrue(it.moveToFirst()); assertEquals(0, it.getInt(0)) }
             close()
         }
-        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
         try { assertEquals(listOf(archive), StudyRepository(db).snapshot().ankiArchives) }
         finally { db.close(); instrumentation.targetContext.deleteDatabase(name) }
     }
@@ -99,7 +99,7 @@ import org.junit.runner.RunWith
             close()
         }
         helper.runMigrationsAndValidate(name, 5, true, MIGRATION_4_5).close()
-        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+        val db = Room.databaseBuilder(instrumentation.targetContext, StudyDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
         try {
             val repository = StudyRepository(db); val pack = repository.snapshot(); Portability.validate(pack)
             assertEquals(archive, pack.ankiArchives.single()); assertEquals(listOf(progress), pack.learningStates)
@@ -110,4 +110,17 @@ import org.junit.runner.RunWith
             assertEquals(archive, resumed.ankiArchives.single())
         } finally { db.close(); instrumentation.targetContext.deleteDatabase(name) }
     }
+    @Test fun versionFiveUpgradePreservesDataAndAddsEmptyWorkspace(): Unit = runBlocking {
+        val name="migration-workspace-${newId()}.db"
+        helper.createDatabase(name,5).apply {
+            execSQL("INSERT INTO subjects(id,name,archived) VALUES('old','Existing',0)");close()
+        }
+        helper.runMigrationsAndValidate(name,6,true,MIGRATION_5_6).apply {
+            query("SELECT COUNT(*) FROM workspace_state").use { assertTrue(it.moveToFirst());assertEquals(0,it.getInt(0)) };close()
+        }
+        val db=Room.databaseBuilder(instrumentation.targetContext,StudyDatabase::class.java,name).addMigrations(MIGRATION_5_6).build()
+        try { val pack=StudyRepository(db).snapshot();assertEquals("Existing",pack.subjects.single().name);assertEquals(StudyWorkspace(),pack.workspace) }
+        finally {db.close();instrumentation.targetContext.deleteDatabase(name)}
+    }
+
 }

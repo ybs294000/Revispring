@@ -13,7 +13,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.*
 
 /** Blocking I/O adapter. The ViewModel dispatches import/export work off the main thread. */
-@Singleton class BundleFiles @Inject constructor(@ApplicationContext private val context: Context, private val images: ImageStorage) {
+@Singleton class BundleFiles @Inject constructor(@ApplicationContext private val context: Context, private val images: ImageStorage, private val attachments: AttachmentStorage = AttachmentStorage(context)) {
     private val cleanup = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun previewMarkdown(input: InputStream, subject: Subject, units: List<Chapter>, selectedUnit: String?, checkActive: () -> Unit = {}): StudyImportCandidate {
@@ -62,6 +62,9 @@ import kotlinx.coroutines.*
                 checkActive()
                 require(images.inspect(candidate.image(asset.id), asset.name, checkActive) == asset) { "Image metadata does not match its bytes" }
             }
+            candidate.attachments.forEach { asset ->
+                checkActive();require(attachments.inspect(candidate.attachment(asset.id),asset.name,asset.kind,checkActive)==asset) { "Attachment metadata does not match its bytes" }
+            }
             return candidate
         } catch (error: Throwable) { candidate.close(); throw error }
     }
@@ -73,7 +76,9 @@ import kotlinx.coroutines.*
         val file = File.createTempFile("study-export-", ".zip", context.cacheDir)
         try {
             file.outputStream().use { output ->
-                StudyBundle.write(pack, media, { id -> requireNotNull(images.readVerified(id)) { "Image is missing or damaged" }.open() }, output, checkActive)
+                attachments.stable {
+                    StudyBundle.writeWithAttachments(pack,media,{ id -> requireNotNull(images.readVerified(id)) { "Image is missing or damaged" }.open() },pack.workspace.attachments,{ id -> requireNotNull(attachments.readVerified(id)) { "Audio or PDF attachment is missing or damaged" }.second.inputStream() },output,checkActive)
+                }
                 output.fd.sync()
             }
             return@withStableImages file
@@ -88,6 +93,10 @@ import kotlinx.coroutines.*
             checkActive()
             val actual = candidate.image(asset.id).inputStream().use { images.importLeased(it, asset.name, leaseOwner, checkActive) }
             require(actual == asset) { "Image changed after preview" }
+        }
+        candidate.attachments.forEach { asset ->
+            checkActive();val actual=candidate.attachment(asset.id).inputStream().use { attachments.import(it,asset.name,asset.kind,checkActive) }
+            require(actual==asset) { "Attachment changed after preview" }
         }
     }
 

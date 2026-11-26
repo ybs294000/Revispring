@@ -17,6 +17,7 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel class AppViewModel @Inject constructor(
     val billing: PlayBilling,
+    val workspace: WorkspaceRepository,
     val repository: StudyRepository, val learning: ContentRepository, private val settings: SettingsRepository,
     private val bundles: BundleFiles,
     private val anki: AnkiFiles,
@@ -96,6 +97,8 @@ import javax.inject.Inject
         images.releaseLease(owner)
         withContext(Dispatchers.Main) { done() }
     }
+    fun saveExam(next: Examination, expected: Examination?, done: () -> Unit) = task("Exam saved") { workspace.saveExam(next,expected);withContext(Dispatchers.Main) { done() } }
+    fun applyExamPlan(exam: Examination, proposal: ExamPlanProposal, expected: List<DailyPlan>, done: () -> Unit) = task("Study plan added") { workspace.applyPlan(exam,proposal,expected);withContext(Dispatchers.Main) { done() } }
     fun cleanStorage() = task {
         val result = maintenance.clean()
         message.value = "Removed ${result.chunks} obsolete payload versions and ${result.media.removed} unused images (${result.media.bytes / 1024} KiB). ${result.media.protected} draft/legacy images protected."
