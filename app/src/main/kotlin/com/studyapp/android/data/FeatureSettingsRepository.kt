@@ -79,4 +79,26 @@ import javax.inject.Singleton
         dao.pruneClaims((now - 14 * 86400000L).coerceAtLeast(0))
         notice
     }
+    suspend fun bulk(expected: List<CollectionVersion>, destination: CollectionDestination?, delete: Boolean) = db.withTransaction {
+        val before = repository.snapshot()
+        val after = BulkCollections.apply(before, expected, destination, delete)
+        val keys = expected.map { it.key }.toSet()
+        if (delete) {
+            expected.forEach { version -> when (version.key.kind) {
+                CollectionKind.QUIZ -> {
+                    before.quizzes.single { it.id == version.key.id }.questions.forEach { db.dao().deleteReview(it.id) }
+                    db.dao().deleteQuiz(version.key.id)
+                }
+                CollectionKind.DECK -> { db.contentDao().deleteSchedules(version.key.id); db.contentDao().deleteDeck(version.key.id) }
+                CollectionKind.NOTE -> { db.contentDao().deleteSchedules(version.key.id); db.contentDao().deleteNote(version.key.id) }
+                CollectionKind.QA -> { db.contentDao().deleteSchedules(version.key.id); db.contentDao().deleteQaBank(version.key.id) }
+            } }
+        } else {
+            after.quizzes.filter { CollectionKey(CollectionKind.QUIZ, it.id) in keys }.forEach { db.dao().put(QuizRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
+            after.decks.filter { CollectionKey(CollectionKind.DECK, it.id) in keys }.forEach { db.contentDao().put(DeckRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
+            after.notes.filter { CollectionKey(CollectionKind.NOTE, it.id) in keys }.forEach { db.contentDao().put(NoteRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
+            after.qaBanks.filter { CollectionKey(CollectionKind.QA, it.id) in keys }.forEach { db.contentDao().put(QaBankRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
+        }
+        FeatureSettingsStorage.prune(db, before.copy(quizzes = after.quizzes, decks = after.decks, notes = after.notes, qaBanks = after.qaBanks))
+    }
 }

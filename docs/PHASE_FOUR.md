@@ -25,5 +25,5 @@ The 2026-11-24 expansion in PHASE_FIVE.md additionally authorizes image handling
 ## Progress
 
 - Pure engine foundation implemented and verified: exam-preset validation/stale edit handling, Pro access policy and managed verified-backup retention. The expanded JVM suite passes 72 tests.
-- App persistence/UI, bulk operations, automatic backup adapters and Play Billing implementation are still pending. These foundation types are not exposed as completed app features.
+- Preset persistence/editor/start flow, stale-safe atomic bulk moves/deletes, and optional verified automatic-backup adapters/UI are implemented. They passed 176 engine tests and 9 native/UI tests per API26/API37 (2026-11-26). A real system-folder smoke, billing preparation, full expanded regression and final release acceptance remain pending.
 - Further name comparison retained Revispring; no application rename or APK change is needed for that decision. Preliminary name research still does not establish trademark rights.

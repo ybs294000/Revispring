@@ -14,6 +14,8 @@ import javax.inject.Inject
     @Inject lateinit var timers: TimerScheduler
     @Inject lateinit var repository: StudyRepository
     @Inject lateinit var features: com.studyapp.android.data.FeatureSettingsRepository
+    @Inject lateinit var backupControl: com.studyapp.android.data.BackupControl
+    @Inject lateinit var backupScheduler: com.studyapp.android.core.AutomaticBackupScheduler
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @OptIn(FlowPreview::class)
     override fun onCreate() {
@@ -32,6 +34,14 @@ import javax.inject.Inject
                     catch (cancelled: CancellationException) { throw cancelled }
                     catch (error: Exception) { android.util.Log.e("StudyApp", "Could not refresh reminder schedule", error); reminders.schedule(prefs) }
                 }
+        }
+        applicationScope.launch {
+            backupControl.state.map { Triple(it.enabled, it.intervalHours, it.folder) }.distinctUntilChanged().catch { error ->
+                android.util.Log.e("StudyApp", "Could not read automatic-backup configuration", error)
+                emit(Triple<Boolean, Long, String?>(false, 24L, null))
+            }.collect { (enabled, hours, folder) ->
+                backupScheduler.schedule(enabled && folder?.let { backupControl.granted(it) } == true, hours)
+            }
         }
     }
 }

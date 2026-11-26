@@ -15,4 +15,7 @@ import javax.inject.Singleton
 @Module @InstallIn(SingletonComponent::class) object AppModule {
     @Provides @Singleton fun database(@ApplicationContext context: Context): StudyDatabase =
         Room.databaseBuilder(context, StudyDatabase::class.java, "studyapp.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+    @Provides @Singleton fun backupDocuments(@ApplicationContext context: Context): com.studyapp.android.data.BackupDocuments = com.studyapp.android.data.SafBackupDocuments(context)
+    @Provides @Singleton @javax.inject.Named("backup-control") fun backupControlStore(@ApplicationContext context: Context): androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> =
+        androidx.datastore.preferences.core.PreferenceDataStoreFactory.create { java.io.File(context.filesDir, "datastore/automatic-backup-control.preferences_pb") }
 }

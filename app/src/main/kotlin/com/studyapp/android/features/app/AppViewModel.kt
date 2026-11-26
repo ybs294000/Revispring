@@ -2,6 +2,7 @@ package com.studyapp.android.features.app
 
 import android.content.Context
 import android.net.Uri
+import androidx.work.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studyapp.android.data.*
@@ -21,6 +22,8 @@ import javax.inject.Inject
     private val ankiExporter: AnkiExporter,
     private val features: FeatureSettingsRepository,
     private val reminders: com.studyapp.android.core.ReminderScheduler,
+    private val backupControl: BackupControl,
+    private val backupScheduler: com.studyapp.android.core.AutomaticBackupScheduler,
     private val images: ImageStorage,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -29,6 +32,16 @@ import javax.inject.Inject
         combine(repository.library, settings.preferences) { l, p -> AppState(l, p, true) }
             .catch { emit(AppState(loaded = true, error = "Couldn't open your study data. Please retry; saved records have not been cleared.")) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppState())
+    val backupState = backupControl.state.catch { emit(BackupControlState(lastError = "Could not read automatic-backup settings. Manual backup remains available.")) }.stateIn(viewModelScope, SharingStarted.Eagerly, BackupControlState())
+    val backupRunning = combine(WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow("automatic-study-backup"), WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow("manual-study-backup")) { a, b -> (a + b).any { it.state == WorkInfo.State.RUNNING } }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    fun chooseBackupFolder(uri: Uri) = task("Backup folder selected") { backupControl.choose(uri) }
+    fun enableBackups(value: Boolean) = task { backupControl.enable(value) }
+    fun backupFrequency(hours: Long) = task { backupControl.update { it.copy(intervalHours = hours) } }
+    fun backupRetention(keep: Int) = task { backupControl.update { it.copy(keep = keep) } }
+    fun runBackup() { backupScheduler.now() }
+    fun savePreset(next: ExamPreset, expected: ExamPreset?, done: () -> Unit) = task("Exam preset saved") { features.savePreset(next, expected); withContext(Dispatchers.Main) { done() } }
+    fun deletePreset(expected: ExamPreset, done: () -> Unit) = task("Exam preset deleted") { features.deletePreset(expected); withContext(Dispatchers.Main) { done() } }
+    fun bulk(expected: List<CollectionVersion>, destination: CollectionDestination?, delete: Boolean, done: () -> Unit) = task("Collections updated") { features.bulk(expected, destination, delete); withContext(Dispatchers.Main) { done() } }
     val message = MutableStateFlow<String?>(null)
     val busy = MutableStateFlow(false)
     private var operations = 0

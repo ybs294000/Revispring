@@ -46,6 +46,8 @@ import com.studyapp.android.BuildConfig
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageTitle("Make it yours", "Simple preferences. Your data stays on this device.")
         OutlinedButton({ open("recall-settings") }) { Text("Recall schedules") }
+        OutlinedButton({ open("exam-presets") }) { Text("Exam presets") }
+        OutlinedButton({ open("automatic-backups") }) { Text("Automatic backups") }
         Text("Appearance", style = MaterialTheme.typography.titleLarge)
         ThemeMode.entries.forEach { mode -> FilterChip(p.theme == mode, { vm.preferences { it.copy(theme = mode) } }, label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }) }
         Text("Color palette", style = MaterialTheme.typography.titleMedium)

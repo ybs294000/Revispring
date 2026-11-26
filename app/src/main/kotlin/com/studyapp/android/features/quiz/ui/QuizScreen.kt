@@ -24,6 +24,7 @@ import kotlinx.serialization.encodeToString
     val q = state.library.quizzes.find { it.id == id }
     if (q == null) { EmptyState("Quiz unavailable", "It may have been deleted."); return }
     var rename by remember { mutableStateOf(false) }; var delete by remember { mutableStateOf(false) }
+    var presetPicker by rememberSaveable { mutableStateOf(false) }
     var configuration by remember { mutableStateOf(false) }; var startConfig by remember { mutableStateOf(false) }
     var chapterPicker by remember { mutableStateOf(false) }; var removeQuestion by remember { mutableStateOf<Question?>(null) }
     val importCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> vm.importCsv(uri, id) } }
@@ -38,6 +39,7 @@ import kotlinx.serialization.encodeToString
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton({ startConfig = true }, enabled = q.questions.isNotEmpty()) { Text("Custom session") }; OutlinedButton({ configuration = true }) { Text("Quiz defaults") } } }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button({ open("question/$id/new") }) { Text("Add question") }; TextButton({ importCsv.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Import CSV") } } }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextButton({ exportJson.launch("quiz-$id.json") }) { Text("Export JSON") }; TextButton({ exportCsv.launch("questions-$id.csv") }) { Text("Export CSV") } } }
+        if (state.library.study.examPresets.isNotEmpty()) item { OutlinedButton({ presetPicker = true }) { Text("Start with preset") } }
         item { TextButton({ open("recall-settings/QUIZ/$id") }) { Text("Recall settings") } }
         item { ExportBundleButton(BundleSelection(collectionIds = setOf(id)), export = vm::exportSelection) }
         if (state.preferences.revisionEnabled) item { TextButton({ vm.task("Questions added to revision") { vm.repository.scheduleQuiz(id, System.currentTimeMillis()) } }, enabled = q.questions.isNotEmpty()) { Text("Add questions to revision queue") } }
@@ -63,4 +65,11 @@ import kotlinx.serialization.encodeToString
             state.library.chapters.filter { it.subjectId == q.subjectId }.forEach { c -> TextButton({ vm.saveQuiz(q.copy(chapterId = c.id)) {}; chapterPicker = false }) { Text(c.name) } }
         }
     }, confirmButton = { TextButton({ chapterPicker = false }) { Text("Close") } })
+    if (presetPicker) AlertDialog(onDismissRequest = { presetPicker = false }, title = { Text("Choose exam preset") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.library.study.examPresets.sortedBy { it.name.lowercase(java.util.Locale.ROOT) }.forEach { preset ->
+                OutlinedButton({ presetPicker = false; vm.start(q, preset.config) { open("attempt/$it") } }, Modifier.fillMaxWidth(), enabled = q.questions.isNotEmpty()) { Text(preset.name) }
+            }
+        }
+    }, confirmButton = { TextButton({ presetPicker = false }) { Text("Cancel") } })
 }

@@ -182,3 +182,10 @@ Compute review eligibility and notification timing separately. Fixed/weekdays us
 Consume claims atomically before posting to avoid duplicate concurrent workers. A posting failure/revocation can consume that delivery; no exact-delivery guarantee is implied. Claims are device-local and excluded from portable backups. Historical imports suppress same-day replay. Background data-reader failures retry without clearing saved records.
 
 Persistent Anki card pauses replace the old absence-of-schedule convention. Upgrades preserve original archive bytes and existing native schedules, adding pauses only for unscheduled suspended/buried originals. Progress export carries suspension; fresh export starts fresh. Fixed/weekday recurrence remains a native policy and is explicitly not represented as ongoing Anki scheduling.
+
+
+## ADR 031: stale-safe collection batches and journalled verified backups
+
+Capture typed content fingerprints at confirmation and verify them against one current Room snapshot inside the batch transaction. Move only current definition rows, retaining identifiers, adaptive progress, history and item overrides; destination inheritance is derived. Deletion removes current content/schedules and prunes current policies while historical snapshots remain. Preset edits use the same expected-object discipline; attempts receive a configuration snapshot.
+
+Automatic backups use a separate device-local control DataStore and a small document boundary, with production SAF grants. Stage a complete portable bundle, create one owned document, journal its URI, write and read the bundle back with media/manifest checks, then record verified ownership before retention. Prune only exact journalled older verified URIs, never directory patterns/enumeration. Failed deletions stay tracked for retry. New failures clean only their own incomplete output; previous verified backups remain. Folder changes do not prune the previous folder. A periodic WorkManager job and explicit run share one mutex. Folder grants/control journals are not portable study settings. Manual full recovery remains free.
