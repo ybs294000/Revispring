@@ -261,3 +261,9 @@ The first compile identified an attachment test helper missing the newly mandato
 The no-billing source set removes the Play SDK/transport dependencies from beta and free builds. The rebuilt default merged manifest has neither INTERNET nor BILLING permission. Full regression, paid-adapter compile and final minified runtime/visual delivery still follow.
 
 The enabled paid source set separately passed `:app:compileReleaseKotlin` with billing enabled, private beta disabled and an ephemeral valid RSA public verification key (49s, phase4-paid-adapter-compile-fixed.log). No private key was written and no Play service or transaction was invoked. Gradle now validates RSA key structure; explicit imports avoid the Gradle Java extension shadowing the Java package. This compile is not a live billing acceptance result.
+
+### Final minified JNI finding — 2026-11-26
+
+The first signed 1.3 candidate passed debug regression but its actual Android8 modern-APKG picker import triggered a native abort. DropBox identified JNI field lookups for ZstdInputStreamNoFinalizer.srcPos/dstPos after R8 renamed/removed private fields. The AAR did not preserve this boundary sufficiently. Added an explicit keep rule for com.github.luben.zstd classes/members, as required for native reflection. The initial candidate is not a publishable artifact. Rebuild and exact-package import/export checks follow; debug success alone did not establish minified native compatibility.
+
+Upstream zstd-jni documents that its Java classes cannot be renamed/minimized because native linkage depends on their names: https://github.com/luben/zstd-jni/blob/master/README.md . The local keep rule preserves members too, including private srcPos/dstPos fields shown by the actual minified crash.
