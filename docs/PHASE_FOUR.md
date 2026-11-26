@@ -24,6 +24,7 @@ The 2026-11-24 expansion in PHASE_FIVE.md additionally authorizes image handling
 
 ## Progress
 
-- Pure engine foundation implemented and verified: exam-preset validation/stale edit handling, Pro access policy and managed verified-backup retention. The expanded JVM suite passes 72 tests.
-- Preset persistence/editor/start flow, stale-safe atomic bulk moves/deletes, and optional verified automatic-backup adapters/UI are implemented. They passed 176 engine tests and 9 native/UI tests per API26/API37 (2026-11-26). A real system-folder smoke, billing preparation, full expanded regression and final release acceptance remain pending.
-- Further name comparison retained Revispring; no application rename or APK change is needed for that decision. Preliminary name research still does not establish trademark rights.
+- Presets/editor/start snapshots, stale-safe atomic bulk moves/deletes and optional verified automatic backups are implemented. The local Android folder provider passed persisted-grant restart, read-back, retention and unrelated-file checks.
+- Beta/free builds omit the Play SDK entirely. The separate paid adapter compiles with a valid ephemeral RSA public key; signed-state policy/crypto and encrypted-cache tests pass. No live sale, pending-payment completion or refund has been performed.
+- The expanded source passed 180 JVM and 145 Android cases per API26/API37, no failures/errors/skips. Debug/minified release/AAB build and signing/alignment checks pass. Exact artifact acceptance and delivery are recorded in RELEASE_1_3.md; live Play gates above remain owner-controlled.
+- Name comparison retained Revispring. Preliminary research does not establish trademark rights.

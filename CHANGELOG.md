@@ -1,16 +1,19 @@
 # Changelog
 
-## Unreleased — rich-content expansion in progress
+## 1.3.0 — unlocked beta candidate, 2026-11-26
 
 - Add testable Markdown/math sanitization, Anki template/cloze and package metadata foundations; vendor offline KaTeX/mhchem assets. Add restricted offline mathematical rendering and editor previews across quizzes, flashcards, notes, Q&A and historical snapshots.
 - Add Room schema 3 and checksum-verified chunk storage for large collections/history, preserving schema 1/2 migration paths.
 - Add independently Anki-generated format fixtures, native decompression and multi-megabyte storage tests.
-- Add private raster-image staging/deduplication, integrity-checked local renderer serving and bounded ZIP staging with path/conflict/CRC/cancellation checks. Add Settings actions for full-library native bundle export/import, including historical images, preview, cancellation and conflict rechecks. Add common Markdown/image ZIP import patterns from Obsidian/Notion exports, folder mapping and full warning previews, stable source-path IDs and safe native note links. Add image attachment actions across editors, meaningful descriptions and a native zoomable inspection gallery. Preserve current drafts across asynchronous attachment import and recreation; repair damaged image objects from validated identical bytes. Anki adapters remain in progress.
+- Add private raster-image staging/deduplication, integrity-checked local renderer serving and bounded ZIP staging with path/conflict/CRC/cancellation checks. Add Settings actions for full-library native bundle export/import, including historical images, preview, cancellation and conflict rechecks. Add common Markdown/image ZIP import patterns from Obsidian/Notion exports, folder mapping and full warning previews, stable source-path IDs and safe native note links. Add image attachment actions across editors, meaningful descriptions and a native zoomable inspection gallery. Preserve current drafts across asynchronous attachment import and recreation; repair damaged image objects from validated identical bytes. Common legacy/current Anki workflows are included.
 - Add selected subject/chapter/collection bundles with required parent labels and images, opt-in matching history, saved picker scope and destination validation before writing. Personal settings/plans/focus reflections stay out of these sharing exports.
 - Add bounded plain SVG attachments, offline image display and native/Markdown bundle restoration with exact byte identity; reject active/external content and excessive reference expansion.
 - Add staged legacy/current APKG import/export with explicit native progress choices, common Basic/reversed/cloze models, stable note GUIDs and shared original metadata. Add additive Room schema 4 and JSON format 4 with older-format compatibility. Preserve source progress on unchanged reimport and include original local media in full backups. Sanitize imported/exported HTML and styles; keep literal Markdown/code and multiline TeX intact. Independently verify actual Android-produced packages in official Anki; see docs/ANKI_COMPATIBILITY.md for passing evidence and unfinished release work.
 - Add scoped recall inheritance/pause, adaptive/fixed/weekday recurrence, independently timed reminder slots and snoozing, durable deduplicated/throttled digests, preserved progress through moves/pauses, format 5 and additive schema 5. Retain suspended Anki pause intent across upgrades and progress export.
-- Keep the public 1.2 beta and installable checkpoint unchanged until expanded release verification is complete.
+- Add named exam presets with attempt snapshots, atomic stale-safe bulk collection moves/deletes and optional verified automatic backups with persisted folder grants and safe retention.
+- Add coherent payload/media cleanup with persistent editor/import pins and historical reachability. Verify 10,000-card import/reopen/edit/backup flows and expand deck/CSV limits within byte bounds.
+- Prepare a separately enabled one-time Play upgrade with signed receipt verification, encrypted no-backup caching, pending/restore/ack retry handling and free core access. Exclude the Play SDK from the fully unlocked beta/free fallback; no live purchase is claimed.
+- Preserve the public 1.2 beta and original assets. New 1.3 artifacts are packaged separately; see docs/RELEASE_1_3.md for final evidence and owner-controlled publication gates.
 
 ## 1.2.0 — release candidate, 2026-11-23
 

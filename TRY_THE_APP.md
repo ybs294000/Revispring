@@ -1,27 +1,26 @@
-# Revispring phone testing checkpoint
+# Try Revispring 1.3 beta
 
-Install `artifacts/Revispring-LATEST-test.apk` (same APK as `Revispring-1.2.0-test.apk`; the older `StudyApp-LATEST-test.apk` link is also refreshed). This is the minified release build signed with the local development key for phone testing, not a Play-signed distribution build. Android 8.0 or newer is required. Transfer the APK to your phone and allow installation from your chosen file app when Android asks.
+Install `artifacts/candidates/1.3.0/Revispring-1.3.0-beta.apk` on Android 8.0 or newer. This is a minified, development-signed APK for feedback, not a Play-signed distribution. The older 1.2 fallback is preserved separately. Follow Android's normal installer prompts; do not disable Play Protect or antivirus software.
 
-The previous StudyApp test installation should update without clearing data if it uses the same application ID and key. Export a JSON backup first if you have important existing study data. Do not uninstall to work around an update error before backing up; uninstalling removes local data.
+An existing same-key 1.2 installation can update without uninstalling; both emulator upgrades retained their study collection counts. Back up important data first. Do not uninstall to work around an update error before exporting a bundle with images. Uninstalling clears private study data. A future Play-signed installation may use a different key and need backup/re-import.
 
-## What is included
+All conveniences are unlocked and purchases are disabled. No account or Internet permission is required. There is no backend, advertising, analytics or AI service.
 
-Subjects/chapters; single-choice, multiple-choice and true/false quizzes; grading and hint penalties; timers; saved attempts, results and retry; flashcards; notes and revision sheets; Q&A recall; scheduled revision; focus/break/stopwatch sessions; reflections, plans, notification settings and local import/export. Sky/Forest colour palettes, light/dark/system appearance and an optional permissions guide. No accounts, network access, ads, purchases or AI. Pro/BYOK/images/Anki are discussion items for later releases.
+## Useful checks on your phone
 
-## Useful phone checks
+1. Create a subject/unit or choose the optional science sample. Complete a quiz, leave midway, reopen and inspect answers/results/retry.
+2. Create flashcards/notes, attach an image, preview a formula and reopen after an app restart. Import a Markdown/image ZIP or supported Anki package; read its preview/warnings before confirming.
+3. Change Recall schedules at a subject, unit or item; try pause, inheritance, fixed days/weekdays and separate reminders. Saved progress should remain intact.
+4. Enable optional timer alerts, allow notifications and precise alarms if offered, then test a short focus timer from the home screen. Quiet hours apply. Android force-stop prevents background delivery until reopening; OEM battery rules may delay work.
+5. Export a full bundle with images and restore it. Try optional automatic backups in a new folder; the app verifies the new file before retaining only its managed copies. Keep backups outside the app before uninstalling.
+6. Try presets and bulk moves, dark/light palettes, large system text, landscape and your keyboard. At 150% text and above the bottom Navigate button provides all destinations.
 
-1. Create a subject and quiz, or load the optional science sample. Try a quiz, leave midway, reopen it and check the saved answers and result review.
-2. Create your own flashcard/note. Try Review and the independent revision settings.
-3. Start a short focus timer. Enable timer-completion notifications in Settings, permit Android notifications, and allow precise timer alerts if offered. Return to the home screen and check its alert. Quiet hours apply. Swiping away/ordinary process death is supported; Android force-stop prevents background delivery until reopening.
-4. Export a JSON backup using Settings and confirm you can select it again for import. Keep the backup outside the app before uninstalling/changing phones. Conflicting content IDs are rejected instead of silently overwritten.
-5. Try dark mode, larger system text, landscape and your normal keyboard. Tell me where content feels cramped or controls are hard to find.
+For a problem, record screen, steps, expected/actual result, Android/device model and app version. A screenshot is useful for a visual issue; there is no need to capture every screen.
 
-For each issue, record the screen, steps, expected/actual behavior, phone/Android version and app version. A screenshot is useful for a visual issue; no need to capture every screen.
+## Evidence and limits
 
-## Verification checkpoint
+180 core tests and 145 Android cases on each API26/API37 emulator pass, with zero failures/errors/skips. Debug/minified APK/AAB builds, signatures and 16-KiB alignment pass. The final APK's runtime/visual checks and hashes are recorded in docs/RELEASE_1_3.md; detailed logs are referenced by docs/VERIFICATION.md. Tests cover scoped recall, grading, interruptions, imports, migration, history/media retention, real local folder access and a 10,000-card benchmark.
 
-Core engine: 62 tests passed. Android integration/UI: 69 tests per emulator on API26 and API37 passed, zero failures/errors/skips. Debug/release APK and AAB builds passed; fresh lint: zero errors and one reviewed compatibility warning. Real background timer delivery after process death, notification tap-through, permission denial/no replay and file-picker smoke passed. Eight representative final APK captures cover light/dark themes, permission explanations and 200% navigation. See docs/PHASE_THREE_DELIVERY.md for the evidence and practical limits.
+This does not replace your physical-phone/OEM/TalkBack acceptance. Compatibility is bounded; unsupported Anki add-ons/audio/video, arbitrary scripts, full Notion databases and Obsidian plugins are not implemented. See the format documents. Audio playlists and BYOK AI remain later ideas.
 
-At system text sizes of 150% and above, use the bottom **Navigate** button to open all five destinations. This keeps navigation labels readable without shrinking your chosen font size.
-
-The first public release still requires your phone acceptance, final identity/branding, production signing and Play account/testing/listing steps. The early APK beta is published at https://github.com/ybs294000/Revispring-beta/releases/tag/v1.2.0-beta.1 . No Google Play upload or publication has occurred.
+No Play publication or live billing is claimed. Production signing, account/listing/privacy/testing/review and real purchase license tests remain owner-controlled gates.

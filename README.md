@@ -1,60 +1,43 @@
 # Revispring
 
-Offline-first native Android study app with quizzes, flashcards, notes, Q&A recall, revision sheets, focus sessions and daily planning. Kotlin, Compose Material 3, Room, Hilt, Flow, Navigation Compose and DataStore. Android 8.0+ (API 26).
+An offline native Android study workspace for quizzes, flashcards, notes, Q&A, revision, focus sessions and daily planning. Android 8.0+ (API 26). Kotlin, Compose Material 3, Room, Hilt, Coroutines/Flow, Navigation, Serialization and DataStore; grading and scheduling live in the independent JVM engine.
 
-## Try the current candidate
+## Try the 1.3 beta
 
-[Public early-beta download and screenshots](https://github.com/ybs294000/Revispring-beta/releases/tag/v1.2.0-beta.1). This is a direct APK prerelease, separate from Google Play testing.
+[Public download](https://github.com/ybs294000/Revispring-beta/releases/tag/v1.3.0-beta.1) · [Local APK](artifacts/candidates/1.3.0/Revispring-1.3.0-beta.apk) · [Phone testing](TRY_THE_APP.md) · [Release evidence](docs/RELEASE_1_3.md).
 
-Install [Revispring-LATEST-test.apk](artifacts/Revispring-LATEST-test.apk) on an Android 8.0+ phone. See [phone testing instructions](TRY_THE_APP.md) and [delivery evidence](docs/PHASE_THREE_DELIVERY.md). This APK uses a development signature; no Play publication is claimed.
+This is minified release code with a development signature. All conveniences are unlocked. No account, Internet/billing permission, ads, analytics, backend or AI service. Purchases cannot run in this beta. The preserved [public 1.2 fallback](https://github.com/ybs294000/Revispring-beta/releases/tag/v1.2.0-beta.1) and its original files remain available; it does not include the new rich-content features.
 
-Rebuild and package on Windows with `./scripts/package_test.ps1` (uses the local Android development key; production keys are never used). Use `-SkipBuild` only after the checks have already passed for the current sources.
+Export a bundle with images before changing devices or uninstalling. JSON and standalone Markdown retain image references without image bytes. A future Play-signed installation may require export/re-import rather than an in-place update from this development-signed APK.
 
-## Rich-content development checkpoint
+## Included
 
-The public 1.2 assets remain frozen while the expanded release is in progress. Current source adds offline mathematical rendering, full-library and selected-content ZIP bundles with verified raster images including optional historical snapshots, and common Obsidian/Notion-style Markdown/image ZIP imports with local note links and warning/mapping previews. See [bundle format](docs/NATIVE_BUNDLE_FORMAT.md), [remaining requirements](docs/PHASE_FIVE.md) and [actual test evidence](docs/VERIFICATION.md). Image attachment controls and native inspection/zoom are implemented in the development source. Bounded plain SVG drawings are supported too (docs/SVG_SUPPORT.md). Anki import/export is implemented for common legacy/current packages with shared provenance, explicit progress choices and independent Anki checks; see docs/ANKI_COMPATIBILITY.md for the exact verification status and limits. Scoped recall controls, inheritance, fixed/weekday/adaptive recurrence and independently timed durable reminder digests are implemented and passed the full 173-engine/129-tests-per-device regression. Maintenance/performance acceptance and Pro/automatic-backup app integration remain unfinished. Save development APKs under `artifacts/checkpoints`; do not run the default public packaging command against this unversioned work and overwrite the preserved 1.2 artifacts.
+- Subjects and optional chapters/units; single/multiple-choice and true/false quizzes, marking/hint overrides, timers, shuffling, feedback, persistent attempts, historical review and retry.
+- Flashcards, Markdown notes, Q&A recall, revision sheets, focus/break/stopwatch sessions, reflections and next-day plans.
+- Scoped adaptive/fixed/weekday recall, inheritance, pause, quiet hours, snoozing, independent reminders and timer-completion notifications.
+- Offline maths/chemistry, raster/plain SVG attachments and inspection, full/selected image bundles, common Obsidian/Notion Markdown ZIP imports, common legacy/current Anki packages and explicit scheduling choices.
+- Named exam presets, stale-safe bulk collection tools, optional verified automatic backups, conservative history/draft-aware cleanup and 10,000-card decks/CSV within byte bounds.
+- Sky white/light blue and Forest palettes, light/dark/system appearance, large-font navigation and optional permission explanations.
 
-## Development
+Import compatibility is bounded and warnings are shown. Arbitrary Anki scripts/add-ons/audio/video, full Notion databases/Obsidian plugins and unlimited archives are not supported. BYOK AI and audio playlists remain later ideas.
 
-Install a compatible Android Studio, JDK 21 and Android SDK platform 37. Set ANDROID_HOME or create an ignored local.properties with sdk.dir. Use the checked-in Gradle Wrapper; no global Gradle required.
+## Build and verify
+
+Use JDK 21 and the Android SDK specified in the pinned Gradle catalog. Set ANDROID_HOME or use an ignored local.properties; run the checked-in wrapper. No global Gradle installation is required.
 
 ```powershell
-.\gradlew.bat :engine:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+.\gradlew.bat :engine:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease
 .\gradlew.bat :app:connectedDebugAndroidTest
+python scripts/verify_test_results.py --expected-devices 2 --min-device-tests 145 --min-engine-tests 180
+.\scripts\package_candidate.ps1 -SkipBuild
 ```
 
-The app requests notification permission when study reminders or timer-completion alerts are enabled. All study data stays local. Export a JSON backup regularly. No network permission or account. Publication, signing and Play Console configuration are separate release steps.
+Run instrumented tests on disposable emulators only: fixtures modify the debug app's study data. Debug package `com.studyapp.android.debug` is separate from release `com.studyapp.android`. The current suite passes 180 JVM and 145 Android cases per API26/API37 emulator, no failures/errors/skips. Final exact-APK and visual evidence is in [RELEASE_1_3.md](docs/RELEASE_1_3.md).
 
-See docs/PRODUCT_SPEC.md, docs/ARCHITECTURE.md, docs/ROADMAP.md and docs/VERIFICATION.md. The application identifier is provisional and must be finalized before publication.
+The default source set excludes the Play SDK. A separately enabled paid adapter is prepared and compile-checked, with client-only verification limits and real license-test gates documented in [PLAY_BILLING.md](docs/PLAY_BILLING.md). Core learning, manual backup and saved-content access stay free.
 
-## Test builds and device verification
+## Documentation
 
-Developer builds use `com.studyapp.android.debug`; release builds use `com.studyapp.android`. This keeps developer/test data separate from the release installation. Run instrumented tests only on disposable emulators: their fixtures clear the developer app's study tables.
+[Architecture](docs/ARCHITECTURE.md), [product scope](docs/PRODUCT_SPEC.md), [roadmap](docs/ROADMAP.md), [verification](docs/VERIFICATION.md), [privacy draft](docs/PRIVACY.md), [format v5](docs/JSON_FORMAT_SPEC.md), [Anki compatibility](docs/ANKI_COMPATIBILITY.md), [Markdown import](docs/MARKDOWN_IMPORT.md), [storage limits/benchmarks](docs/STORAGE_MAINTENANCE.md) and [Play release gates](docs/RELEASE_CHECKLIST.md).
 
-Physical-tap smoke test after installing an APK:
-
-```powershell
-python scripts/adb_smoke.py --serial emulator-5554 --app-id com.studyapp.android.debug
-```
-
-Use `--app-id com.studyapp.android` for the release candidate. Set ANDROID_HOME or pass `--adb`. The script is restricted to emulators, creates sample content and verifies selection persistence after force-stop/clear-task restart plus a complete three-type quiz. It does not clear or uninstall study data.
-
-Installable candidate artifacts are in the ignored `artifacts/` directory. The test APK uses the local Android debug key, while the AAB is unsigned. Final publication requires a unique application ID, user-controlled upload signing, branding and Play Console review.
-
-Check actual per-device execution after the test run (the runner can sometimes log an installation failure without failing the Gradle command):
-
-```powershell
-python scripts/verify_test_results.py --expected-devices 2 --min-device-tests 99 --min-engine-tests 125
-```
-
-These minimum counts describe the current development regression suite, not the frozen public 1.2 APK; update them when intentionally changing the suite.
-
-## Study workspace
-
-Organize content within subjects and optional chapters. Use Review for the shared due queue, Today for focus timers and plans, and History for immutable quiz/review snapshots and completed sessions. Each content type has an independent revision toggle. Free practice records a review without moving its due date or consuming the daily scheduled-review limit.
-
-Notes support a safe native Markdown subset, including headings, emphasis, lists, quotations and fenced code. Revision sheets are editable snapshots generated from explicitly selected local content. Q&A keywords provide transparent recall guidance; you self-rate the answer.
-
-Full JSON format v3 contains study content, progress, sessions, reflections, plans and optional preferences; v1/v2 StudyApp backups remain importable. Deck CSV and note Markdown are also supported. StudyDesk JSON uses a different schema and is not directly compatible. See [portability](docs/JSON_FORMAT_SPEC.md) and [phase two](docs/PHASE_TWO.md).
-
-Timer-completion notifications are optional and separate from daily reminders. They cover timed focus sessions and breaks, respect quiet hours and Android permissions, and offer precise-alarm access on newer Android versions. Delivery can be delayed when precise access is unavailable or Android restricts execution. See [timer behavior and verification](docs/TIMER_NOTIFICATIONS.md).
+Play publication requires owner-controlled account verification, signing, listing/privacy materials, applicable testing and review. No Play upload or live sale is claimed.

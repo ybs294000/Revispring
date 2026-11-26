@@ -26,3 +26,7 @@ The checksum identifies bytes, not an independent security certification. The re
 REDDIT_BETA_POST.md and artifacts/share/Revispring-1.2.0-early-beta/REDDIT_DRAFT.txt contain a ready-to-copy invitation with the real public release link. Nothing was posted to Reddit. This sideload feedback trial does not satisfy the later Google Play closed-test requirement.
 
 Local publication receipt: artifacts/share/github-publication-receipt.json. Local public repository checkout: artifacts/share/Revispring-beta-repository (both ignored by the development repository).
+
+## Expanded 1.3 beta — 2026-11-26
+
+[Release](https://github.com/ybs294000/Revispring-beta/releases/tag/v1.3.0-beta.1) · [APK](https://github.com/ybs294000/Revispring-beta/releases/download/v1.3.0-beta.1/Revispring-1.3.0-beta.apk). Release ID 459303938; source remains private. APK 5,064,746 bytes, SHA-256 `7f588b517999bba6f4443e7d99f18489a91cf71783a4ff63560546030dd602c9`. GitHub asset digest and anonymous download match the exact tested minified APK. APK/checksum, updated testing notes and a self-authored sample-note screenshot were published; the 1.2 release/assets remain unchanged. Final receipts: artifacts/candidates/1.3.0/github-publication-receipt.json. No Reddit post, Play upload, production signing key or source publication occurred. See RELEASE_1_3.md for tests and compatibility limits.

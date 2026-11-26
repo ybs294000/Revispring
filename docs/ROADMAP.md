@@ -18,4 +18,10 @@ Release hardening and timer-completion notifications are implemented and verifie
 
 ## Later releases, only when requested
 
-AI, sync, voice recall, gamification, advanced rendering and migration from other applications. No backend, auth, advertising, analytics or paid service is introduced by this roadmap.
+BYOK AI, audio-note playlists, sync, voice recall, gamification, cross-platform support and StudyDesk-format migration. No backend, auth, advertising, analytics or paid service is introduced by this roadmap.
+
+## Expanded beta: 1.3 candidate
+
+Implemented: offline maths and image authoring/inspection, full and selected image bundles, common Markdown/image ZIP imports, common legacy/current Anki packages, scoped periodic recall and reminders, named exam presets, bulk collection management, verified optional automatic backups, safe storage cleanup and 10,000-card deck/CSV support within byte limits. The default beta/free source set excludes Play Billing entirely; a separately configured one-time purchase adapter has been compiled. Full-suite/minified/runtime/targeted visual acceptance is complete for the sideload beta; see RELEASE_1_3.md for exact artifacts, evidence and limits.
+
+Production publication and real sales still require owner-controlled Play setup, signing, required testing/review and live billing license tests. No new AI/backend/paid hosting work is implied.

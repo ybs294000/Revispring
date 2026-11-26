@@ -154,7 +154,7 @@ if args.workspace:
         time.sleep(0.4)
 
     def scroll_to(label):
-        for _ in range(6):
+        for _ in range(12):
             if any(n.get("text") == label for n in tree().iter("node")):
                 return
             size = adb("shell", "wm", "size")
@@ -239,8 +239,16 @@ if args.documents:
         adb("shell", "input", "text", filename)
         adb("shell", "input", "keyevent", "4")
         tap_native(lambda n: n.get("text", "").lower() == "save")
-        find("Export saved")
-        return json.loads(adb("shell", "cat", f"/sdcard/Download/{filename}")), filename
+        # Verify the actual provider output; a short-lived snackbar can disappear
+        # while accessibility services settle on slower emulators.
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            try:
+                pack = json.loads(adb("shell", "cat", f"/sdcard/Download/{filename}"))
+                return pack, filename
+            except (subprocess.CalledProcessError, json.JSONDecodeError):
+                time.sleep(0.3)
+        raise AssertionError("Provider did not produce a complete JSON backup")
 
     if args.from_stage != "timer":
         restart()
