@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.studyapp.engine.*
 import com.studyapp.android.BuildConfig
 
-@Composable fun SettingsScreen(state: AppState, vm: AppViewModel, permissions: () -> Unit) {
+@Composable fun SettingsScreen(state: AppState, vm: AppViewModel, permissions: () -> Unit, open: (String) -> Unit = {}) {
     val p = state.preferences
     val context = LocalContext.current
     var precise by remember { mutableStateOf(TimerAlarms.precise(context)) }
@@ -45,6 +45,7 @@ import com.studyapp.android.BuildConfig
     val importProgress by vm.importProgress.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageTitle("Make it yours", "Simple preferences. Your data stays on this device.")
+        OutlinedButton({ open("recall-settings") }) { Text("Recall schedules") }
         Text("Appearance", style = MaterialTheme.typography.titleLarge)
         ThemeMode.entries.forEach { mode -> FilterChip(p.theme == mode, { vm.preferences { it.copy(theme = mode) } }, label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }) }
         Text("Color palette", style = MaterialTheme.typography.titleMedium)

@@ -83,14 +83,13 @@ object AnkiImport {
         val states = decks.flatMap { deck -> deck.cards.mapNotNull { card ->
             if (card.id in oldIds) return@mapNotNull null // never reset studied/paused existing cards
             val raw = rawByNative.getValue(card.id)
-            if (raw.queue < 0) {
-                warnings += "Buried/suspended Anki cards are available for practice and are not added to the due queue automatically."
-                return@mapNotNull null
-            }
-            if (keepSchedule) schedule(raw, card.id, deck.id, collection.createdSeconds, now, zone)
+            if (raw.queue < 0) warnings += "Buried/suspended Anki cards are paused in Recall settings. Resume them explicitly; free practice stays available."
+            val mapped = if (raw.queue < 0) raw.copy(queue = if (raw.type == 2) 2 else if (raw.type == 1 || raw.type == 3) 1 else 0) else raw
+            if (keepSchedule) schedule(mapped, card.id, deck.id, collection.createdSeconds, now, zone)
             else LearningState(card.id, deck.id, LearningKind.FLASHCARD, now)
         } }
-        val pack = StudyPack(subjects = listOf(subject), chapters = requiredUnits.values.toList(), decks = decks, learningStates = states, ankiArchives = listOf(archive))
+        val pauses = decks.flatMap { it.cards }.filter { it.id !in oldIds && rawByNative.getValue(it.id).queue < 0 }.map { RecallPolicy(RecallScope(RecallScopeKind.CARD, it.id), paused = true) }
+        val pack = StudyPack(subjects = listOf(subject), chapters = requiredUnits.values.toList(), decks = decks, learningStates = states, ankiArchives = listOf(archive), recallPolicies = pauses)
         Portability.encode(pack) // validates complete graph and actual JSON byte limit before preview
         return AnkiImportPlan(pack, images.values.distinctBy { it.id }, locations, warnings.toList())
     }

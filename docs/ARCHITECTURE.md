@@ -173,3 +173,12 @@ Store recall policies and exam presets in new Room schema5 tables through additi
 Replace independently combined raw-row flows with an invalidation-triggered snapshot materialized inside one Room transaction and dispatched off the UI thread. A collector receives decoded immutable content rather than rows whose chunk references might become obsolete before decoding. This is a prerequisite for coherent chunk reclamation; reclamation itself is still pending. Cache the derived learning catalog per immutable snapshot to avoid recreating it for each UI read. Notification claims are separate non-exported rows and do not trigger full-library UI decoding.
 
 The storage/engine phase passed167 engine tests and13 native checks per API26/API37. This does not claim the scope browser, per-scope background reminders or Pro conveniences are complete.
+
+
+## ADR 030: independent reminder slots, durable digests and retained pause intent
+
+Compute review eligibility and notification timing separately. Fixed/weekdays use local calendar dates while adaptive progress stays stored; short relearning retries stay available. Notification slots obey inherited local times/quiet hours, with durable per-item/day claims and digest throttling (30minutes,4 per day). Schedule the next meaningful background opportunity, including tomorrow after a daily limit and future study plans, rather than polling the whole library frequently. Re-evaluate current records/settings when work runs, and replan on content/policy changes, foreground permission refresh, boot and clock/zone changes. Use WorkManager's inexact delivery; the focus timer's optional precision access remains separate.
+
+Consume claims atomically before posting to avoid duplicate concurrent workers. A posting failure/revocation can consume that delivery; no exact-delivery guarantee is implied. Claims are device-local and excluded from portable backups. Historical imports suppress same-day replay. Background data-reader failures retry without clearing saved records.
+
+Persistent Anki card pauses replace the old absence-of-schedule convention. Upgrades preserve original archive bytes and existing native schedules, adding pauses only for unscheduled suspended/buried originals. Progress export carries suspension; fresh export starts fresh. Fixed/weekday recurrence remains a native policy and is explicitly not represented as ongoing Anki scheduling.

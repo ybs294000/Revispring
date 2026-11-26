@@ -67,6 +67,7 @@ import kotlinx.serialization.encodeToString
             OutlinedButton({ open("note-edit/${note.subjectId}/$id?create=false") }) { Text("Edit") }
             ExportBundleButton(BundleSelection(collectionIds = setOf(id)), export = vm::exportSelection)
             Box { TextButton({ menu = true }) { Text("Manage") }; DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("Recall settings") }, { menu = false; open("recall-settings/NOTE/$id") })
                 DropdownMenuItem({ Text("Export Markdown") }, { menu = false; markdown.launch("note-$id.md") })
                 DropdownMenuItem({ Text("Export JSON") }, { menu = false; json.launch("note-$id.json") })
                 DropdownMenuItem({ Text("Delete") }, { menu = false; delete = true })

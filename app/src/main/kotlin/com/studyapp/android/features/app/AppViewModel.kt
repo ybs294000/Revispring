@@ -19,6 +19,8 @@ import javax.inject.Inject
     private val bundles: BundleFiles,
     private val anki: AnkiFiles,
     private val ankiExporter: AnkiExporter,
+    private val features: FeatureSettingsRepository,
+    private val reminders: com.studyapp.android.core.ReminderScheduler,
     private val images: ImageStorage,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -239,6 +241,23 @@ import javax.inject.Inject
     fun save(deck: Deck, done: () -> Unit) = result({ learning.save(deck) }, "save:${deck.id}") { done() }
     fun save(note: Note, done: () -> Unit) = result({ learning.save(note) }, "save:${note.id}") { done() }
     fun save(bank: QaBank, done: () -> Unit) = result({ learning.save(bank) }, "save:${bank.id}") { done() }
+    fun refreshReminders() { viewModelScope.launch(Dispatchers.IO) {
+        try { reminders.reconcile(settings.preferences.first(), features) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { message.value = "Could not refresh study reminders. Try again in Settings." }
+    } }
+    fun openScopeReview(scope: RecallScope, done: () -> Unit) = task {
+        features.activateScope(scope, state.value.preferences)
+        withContext(Dispatchers.Main) { done() }
+    }
+    fun saveRecallPolicy(next: RecallPolicy, expected: RecallPolicy?, done: () -> Unit) = task("Recall settings saved") {
+        features.savePolicy(next, expected, state.value.preferences)
+        withContext(Dispatchers.Main) { done() }
+    }
+    fun resetRecallPolicy(expected: RecallPolicy, done: () -> Unit) = task("Inherited settings restored") {
+        features.resetPolicy(expected)
+        withContext(Dispatchers.Main) { done() }
+    }
     fun openReview(sourceId: String, done: () -> Unit) = result({ learning.scheduleSource(sourceId) }) { done() }
     fun review(item: LearningSnapshot, rating: Rating, response: String, scheduled: Boolean, expectedDue: Long?, actionId: String, done: () -> Unit) = result({
         learning.rate(item.itemId, rating, response, scheduled, expectedDue, actionId, state.value.preferences, System.currentTimeMillis(), expectedItem = item)

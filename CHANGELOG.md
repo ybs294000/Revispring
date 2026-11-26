@@ -9,6 +9,7 @@
 - Add selected subject/chapter/collection bundles with required parent labels and images, opt-in matching history, saved picker scope and destination validation before writing. Personal settings/plans/focus reflections stay out of these sharing exports.
 - Add bounded plain SVG attachments, offline image display and native/Markdown bundle restoration with exact byte identity; reject active/external content and excessive reference expansion.
 - Add staged legacy/current APKG import/export with explicit native progress choices, common Basic/reversed/cloze models, stable note GUIDs and shared original metadata. Add additive Room schema 4 and JSON format 4 with older-format compatibility. Preserve source progress on unchanged reimport and include original local media in full backups. Sanitize imported/exported HTML and styles; keep literal Markdown/code and multiline TeX intact. Independently verify actual Android-produced packages in official Anki; see docs/ANKI_COMPATIBILITY.md for passing evidence and unfinished release work.
+- Add scoped recall inheritance/pause, adaptive/fixed/weekday recurrence, independently timed reminder slots and snoozing, durable deduplicated/throttled digests, preserved progress through moves/pauses, format 5 and additive schema 5. Retain suspended Anki pause intent across upgrades and progress export.
 - Keep the public 1.2 beta and installable checkpoint unchanged until expanded release verification is complete.
 
 ## 1.2.0 — release candidate, 2026-11-23

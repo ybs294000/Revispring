@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.studyapp.android.data.*
 import com.studyapp.engine.*
 import java.time.ZoneId
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import org.junit.*
@@ -97,5 +98,27 @@ import org.junit.runner.RunWith
         try { content.rate("card", Rating.GOOD, "", true, after.dueAt, newId(), Preferences(), now + 20 * 86400000L); fail() } catch (_: IllegalArgumentException) { }
         assertEquals(after, repository.snapshot().learningStates.single())
         assertEquals(1, repository.snapshot().learningEvents.size)
+    }
+    @Test fun concurrentReminderWorkersClaimOneDigestAndDeniedPermissionDoesNotConsumeIt() = runBlocking {
+        val preferences = Preferences(reminders = true, reminderHour = 0, reminderMinute = 0, quietStart = 0, quietEnd = 0)
+        assertNull(features.consumeNotice(preferences, false))
+        assertTrue(db.featureSettingsDao().claims(0).isEmpty())
+        val results = kotlinx.coroutines.coroutineScope {
+            listOf(async(kotlinx.coroutines.Dispatchers.IO) { features.consumeNotice(preferences, true) }, async(kotlinx.coroutines.Dispatchers.IO) { features.consumeNotice(preferences, true) }).map { it.await() }
+        }
+        assertEquals(1, results.count { it != null })
+        assertEquals(1, results.filterNotNull().single().itemCount)
+        assertEquals(1, db.featureSettingsDao().claims(0).count { it.id.startsWith("digest:") })
+        assertNull(features.consumeNotice(preferences, true))
+        assertEquals(1000L, repository.snapshot().learningStates.single().dueAt)
+    }
+    @Test fun futurePlanRetainsBackgroundWakeupEvenWhenRecallIsPaused() = runBlocking {
+        val zone = ZoneId.systemDefault(); val now = System.currentTimeMillis()
+        val tomorrow = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1)
+        content.save(DailyPlan(tomorrow.toString(), listOf(PlanTask(title = "Read tomorrow"))))
+        val p = Preferences(reminders = true, revisionEnabled = false, planningReminders = true, reminderHour = 10, reminderMinute = 15, quietStart = 0, quietEnd = 0)
+        val plan = features.reminderPlan(p, now, zone)
+        assertNull(plan.notice)
+        assertEquals(tomorrow.atTime(10, 15).atZone(zone).toInstant().toEpochMilli(), plan.nextAt)
     }
 }

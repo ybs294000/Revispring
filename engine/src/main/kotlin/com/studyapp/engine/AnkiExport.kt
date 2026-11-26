@@ -80,6 +80,7 @@ object AnkiExport {
         val cards = mutableListOf<AnkiExportCard>()
         val guids = mutableMapOf<String, String>()
         val states = pack.learningStates.associateBy { it.itemId }
+        val recallPolicies = pack.recallPolicies.associateBy { it.scope }
         val archives = pack.ankiArchives.associateBy { it.id }
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         selected.sortedBy { it.id }.forEach { deck ->
@@ -115,11 +116,15 @@ object AnkiExport {
                 require(path.isNotBlank() && path.length <= 1000)
                 val parts = path.split("::")
                 parts.indices.forEach { end -> val parent = parts.take(end + 1).joinToString("::"); decks[identifier("deck:$parent")] = parent }
+                val target = RecallTarget(card.id, "FLASHCARD", deck.subjectId, deck.chapterId, deck.id, RecallScopeKind.DECK, RecallScopeKind.CARD, pack.subjects.find { it.id == deck.subjectId }?.archived == true)
+                val policy = RecallPolicies.resolve(target, recallPolicies, Preferences())
+                if (includeProgress && policy.recurrence.mode != RecallMode.ADAPTIVE) warnings += "Fixed/weekday recurrence remains native; Anki receives common adaptive review state only."
+                val suspended = includeProgress && !policy.included
                 val state = states[card.id].takeIf { includeProgress }
                 val reviewed = state?.lastReviewedAt != null
                 val due = if (reviewed) ChronoUnit.DAYS.between(today, Instant.ofEpochMilli(state.dueAt).atZone(zone).toLocalDate()).coerceAtLeast(0) else cards.size + 1L
                 cards += AnkiExportCard(identifier("card:${card.id}"), note.id, identifier("deck:$path"), if (preserve) raw!!.ordinal else 0,
-                    if (reviewed) 2 else 0, if (reviewed) 2 else 0, due,
+                    if (reviewed) 2 else 0, if (suspended) -1 else if (reviewed) 2 else 0, due,
                     if (reviewed) state.intervalDays.coerceAtLeast(1) else 0, if (reviewed) state.easePermille else 0,
                     if (reviewed) state.repetitions else 0, if (reviewed) state.lapses else 0)
             }

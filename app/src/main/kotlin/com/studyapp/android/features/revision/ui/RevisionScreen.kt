@@ -18,11 +18,11 @@ import com.studyapp.engine.*
 import java.time.Instant
 import java.time.ZoneId
 
-@Composable fun RevisionScreen(state: AppState, vm: AppViewModel, now: Long) {
+@Composable fun RevisionScreen(state: AppState, vm: AppViewModel, now: Long, scope: RecallScope? = null) {
     val activeSubjects = state.library.subjects.filter { !it.archived }.map { it.id }.toSet()
     val quizzes = state.library.quizzes.filter { it.subjectId in activeSubjects }.associateBy { it.id }
-    val plan = RevisionPlanner.plan(state.library.subjects, state.library.quizzes, state.library.reviews, state.library.logs, state.preferences, now, ZoneId.systemDefault(), state.library.recallContext)
-    val learning = LearningPlanner.queue(state.library.subjects, state.library.study.items, state.library.study.learningStates, state.library.study.learningEvents, state.library.logs, state.preferences, now, ZoneId.systemDefault(), state.library.recallContext)
+    val plan = RevisionPlanner.plan(state.library.subjects, state.library.quizzes, state.library.reviews, state.library.logs, state.preferences, now, ZoneId.systemDefault(), state.library.recallContext, scope)
+    val learning = LearningPlanner.queue(state.library.subjects, state.library.study.items, state.library.study.learningStates, state.library.study.learningEvents, state.library.logs, state.preferences, now, ZoneId.systemDefault(), state.library.recallContext, scope)
     val reviewed = learning.reviewedToday
     val remaining = learning.remaining
     val queue = plan.due
@@ -34,7 +34,7 @@ import java.time.ZoneId
     var revealed by rememberSaveable(review?.questionId, review?.dueAt, question) { mutableStateOf(false) }
     val actionId = rememberSaveable(review?.questionId, review?.dueAt, question) { newId() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PageTitle("A little revision", "$reviewed reviewed today · ${queue.size + learning.due.size} due")
+        PageTitle(if (scope == null) "A little revision" else "Review this scope", "$reviewed reviewed today · ${queue.size + learning.due.size} due")
         when {
             !state.preferences.revisionEnabled -> EmptyState("Revision is paused", "Enable revision in Settings to use the due queue.")
             remaining == 0 -> EmptyState("Daily review goal complete", "Your next session will be ready tomorrow. You can change the daily limit in Settings.")
@@ -55,7 +55,11 @@ import java.time.ZoneId
                     Rating.entries.forEach { rating ->
                         val next = RevisionScheduler.review(review, rating, now)
                         OutlinedButton(onClick = { vm.task { vm.repository.rate(review.questionId, rating, System.currentTimeMillis(), state.preferences.dailyReviewLimit, preferences = vm.state.value.preferences, expected = review, expectedQuestion = question, actionId = actionId) } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("${rating.name.lowercase().replaceFirstChar { it.uppercase() }} · ${if (rating == Rating.AGAIN) "10 minutes" else "${next.intervalDays} day(s)"}")
+                            val context = state.library.recallContext
+                            val target = context.target(quizzes.getValue(review.quizId), question.id)
+                            val recurrence = context.resolve(target, state.preferences).recurrence
+                            val timing = if (recurrence.mode != RecallMode.ADAPTIVE && rating != Rating.AGAIN) date(context.due(target, next.dueAt, next.lastReviewedAt, state.preferences, ZoneId.systemDefault())) else if (rating == Rating.AGAIN) "10 minutes" else "${next.intervalDays} day(s)"
+                            Text("${rating.name.lowercase().replaceFirstChar { it.uppercase() }} · $timing")
                         }
                     }
                 }

@@ -46,6 +46,7 @@ import kotlinx.serialization.encodeToString
             Button({ edit(newId(), true) }) { Text(if (kind == LearningKind.FLASHCARD) "Add card" else "Add prompt") }
             ExportBundleButton(BundleSelection(collectionIds = setOf(id)), export = vm::exportSelection)
             Box { TextButton({ menu = true }) { Text("Manage") }; DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("Recall settings") }, { menu = false; open("recall-settings/${if (kind == LearningKind.FLASHCARD) "DECK" else "QA_BANK"}/$id") })
                 DropdownMenuItem({ Text("Rename") }, { menu = false; rename = true })
                 DropdownMenuItem({ Text("Choose chapter") }, { menu = false; chapter = true })
                 DropdownMenuItem({ Text("Export JSON") }, { menu = false; jsonExport.launch("study-$id.json") })

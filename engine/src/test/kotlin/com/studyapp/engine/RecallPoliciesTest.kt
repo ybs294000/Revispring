@@ -45,7 +45,7 @@ class RecallPoliciesTest {
         val zone = ZoneId.of("UTC")
         val now = ZonedDateTime.of(2026, 11, 25, 19, 30, 0, 0, zone).toInstant().toEpochMilli()
         val effective = resolve()
-        val due = RecallDue(target, now - 1000, effective)
+        val due = RecallDue(target, now - 3600000, effective)
         assertEquals(1, RecallPolicies.eligible(listOf(due, due), subject, now).size)
         assertTrue(RecallPolicies.eligible(listOf(due), RecallScope(RecallScopeKind.UNIT, "other"), now).isEmpty())
         val alert = RecallPolicies.alerts(listOf(due, due), p, now, zone, emptySet()).single()

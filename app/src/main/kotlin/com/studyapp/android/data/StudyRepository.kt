@@ -188,5 +188,11 @@ import javax.inject.Singleton
         incoming.reviews.forEach { dao.put(ReviewRow(it.questionId, PayloadStorage.encode(db, it))) }
         incoming.reviewLogs.forEach { dao.put(ReviewLogRow(it.id, PayloadStorage.encode(db, it))) }
         ContentStorage.write(db, incoming)
+        val importedAt = System.currentTimeMillis()
+        val today = java.time.LocalDate.now()
+        val midnight = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (incoming.learningEvents.isNotEmpty() || incoming.reviewLogs.isNotEmpty() || incoming.learningStates.any { it.dueAt < midnight } || incoming.reviews.any { it.dueAt < midnight }) {
+            db.featureSettingsDao().claim(RecallClaimRow("restored:$today", importedAt))
+        }
     }
 }

@@ -15,6 +15,7 @@ import com.studyapp.android.MainActivity
 import com.studyapp.android.R
 import com.studyapp.android.data.SettingsRepository
 import com.studyapp.android.data.StudyRepository
+import com.studyapp.android.data.FeatureSettingsRepository
 import com.studyapp.engine.Preferences
 import com.studyapp.engine.ReminderPolicy
 import com.studyapp.engine.RevisionPlanner
@@ -32,16 +33,23 @@ import javax.inject.Singleton
 @EntryPoint @InstallIn(SingletonComponent::class) interface ReminderDependencies {
     fun settings(): SettingsRepository
     fun repository(): StudyRepository
+    fun features(): FeatureSettingsRepository
     fun reminders(): ReminderScheduler
 }
 @Singleton class ReminderScheduler @Inject constructor(@dagger.hilt.android.qualifiers.ApplicationContext private val context: Context) {
-    fun schedule(p: Preferences, replace: Boolean = true) {
+    fun permitted(): Boolean = (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    fun schedule(p: Preferences, replace: Boolean = true) = scheduleAt(p, System.currentTimeMillis() + ReminderPolicy.delayMillis(ZonedDateTime.now(), p), replace)
+    fun scheduleAt(p: Preferences, nextAt: Long?, replace: Boolean = true, append: Boolean = false) {
         val work = WorkManager.getInstance(context)
-        if (!p.reminders) { work.cancelUniqueWork("study-reminder"); return }
+        if (!p.reminders || nextAt == null) { work.cancelUniqueWork("study-reminder"); return }
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
-            .setInitialDelay(ReminderPolicy.delayMillis(ZonedDateTime.now(), p), TimeUnit.MILLISECONDS)
+            .setInitialDelay((nextAt - System.currentTimeMillis()).coerceAtLeast(1000), TimeUnit.MILLISECONDS)
             .addTag("study-reminder").build()
-        work.enqueueUniqueWork("study-reminder", if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
+        work.enqueueUniqueWork("study-reminder", if (append) ExistingWorkPolicy.APPEND_OR_REPLACE else if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
+    }
+    suspend fun reconcile(p: Preferences, features: FeatureSettingsRepository, append: Boolean = false) {
+        val at = if (!p.reminders) null else if (!permitted()) System.currentTimeMillis() + ReminderPolicy.delayMillis(ZonedDateTime.now(), p) else features.reminderPlan(p).nextAt
+        scheduleAt(p, at, append = append)
     }
     fun channel() {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -53,27 +61,24 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val deps = EntryPointAccessors.fromApplication(applicationContext, ReminderDependencies::class.java)
         val p = deps.settings().preferences.first()
         if (!p.reminders) return Result.success()
-        val hour = ZonedDateTime.now().hour
-        val library = deps.repository().library.first()
-        val plan = RevisionPlanner.plan(library.subjects, library.quizzes, library.reviews, library.logs, p, System.currentTimeMillis(), java.time.ZoneId.systemDefault(), library.recallContext)
-        val learning = LearningPlanner.queue(library.subjects, library.study.items, library.study.learningStates, library.study.learningEvents, library.logs, p, System.currentTimeMillis(), java.time.ZoneId.systemDefault(), library.recallContext)
-        val due = if (learning.remaining == 0) 0 else plan.due.size + learning.due.size
-        val activeSubjects = library.subjects.filter { !it.archived }.map { it.id }.toSet()
-        val planned = if (p.planningReminders) library.study.plans.find { it.date == ZonedDateTime.now().toLocalDate().toString() }?.tasks?.count { !it.done && (it.subjectId == null || it.subjectId in activeSubjects) } ?: 0 else 0
-        val permission = Build.VERSION.SDK_INT < 33 || applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (ReminderPolicy.shouldNotify(p, hour, due, permission, planned)) {
-            deps.reminders().channel()
-            val intent = Intent(applicationContext, MainActivity::class.java).putExtra(if (due == 0 && planned > 0) "open_today" else "open_revision", true)
-            val pending = PendingIntent.getActivity(applicationContext, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val notification = NotificationCompat.Builder(applicationContext, "study").setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("A little progress today")
-                .setContentText(when { due > 0 && planned > 0 -> "$due reviews and $planned planned tasks are ready."; due > 0 -> "$due items are ready for revision."; planned > 0 -> "$planned planned tasks are waiting."; else -> "Make time for a little study when you're ready." })
-                .setContentIntent(pending).setAutoCancel(true).build()
-            try { NotificationManagerCompat.from(applicationContext).notify(1, notification) } catch (_: SecurityException) { /* Permission may be revoked between check and delivery. */ }
+        val notice = deps.features().consumeNotice(p, deps.reminders().permitted())
+        val latest = deps.settings().preferences.first()
+        if (notice != null && latest.reminders && deps.reminders().permitted()) {
+            val due = if (latest.revisionEnabled) notice.itemCount else 0
+            val planned = if (latest.planningReminders) notice.plannedCount else 0
+            val generic = notice.generic && latest.revisionEnabled && !latest.dueOnlyReminder
+            if (due > 0 || planned > 0 || generic) {
+                deps.reminders().channel()
+                val intent = Intent(applicationContext, MainActivity::class.java).putExtra(if (due == 0 && planned > 0) "open_today" else "open_revision", true)
+                val pending = PendingIntent.getActivity(applicationContext, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                val notification = NotificationCompat.Builder(applicationContext, "study").setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle("A little progress today")
+                    .setContentText(when { due > 0 && planned > 0 -> "$due reviews and $planned planned tasks are ready."; due > 0 -> "$due items are ready for revision."; planned > 0 -> "$planned planned tasks are waiting."; else -> "Make time for a little study when you're ready." })
+                    .setContentIntent(pending).setAutoCancel(true).build()
+                try { NotificationManagerCompat.from(applicationContext).notify(1, notification) } catch (_: SecurityException) { /* A revoked permission consumes this delivery claim. */ }
+            }
         }
-        // Append a successor instead of replacing/cancelling this running worker.
-        val next = OneTimeWorkRequestBuilder<ReminderWorker>().setInitialDelay(ReminderPolicy.delayMillis(ZonedDateTime.now(), p), TimeUnit.MILLISECONDS).build()
-        WorkManager.getInstance(applicationContext).enqueueUniqueWork("study-reminder", ExistingWorkPolicy.APPEND_OR_REPLACE, next)
+        deps.reminders().reconcile(latest, deps.features(), append = true)
         return Result.success()
     }
 }

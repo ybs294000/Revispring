@@ -53,12 +53,21 @@ import org.junit.runner.RunWith
                 }
                 // Retain actual Android output for independent Anki import, never a user profile.
                 exported.file.copyTo(File(outputs, if (modern) "modern.apkg" else "legacy.apkg"), overwrite = true)
+                androidx.test.platform.io.PlatformTestStorageRegistry.getInstance().openOutputFile(if (modern) "anki-modern.apkg" else "anki-legacy.apkg").use { output -> exported.file.inputStream().use { it.copyTo(output) } }
             } finally { exported.file.delete() }
         }
         val first = pack.decks.first { it.cards.isNotEmpty() }
         val reviewed = LearningState(first.cards.first().id, first.id, LearningKind.FLASHCARD, System.currentTimeMillis() + 9 * 86400000L, 9, 2300, 6, 1, System.currentTimeMillis() - 1000)
-        val progress = adapter.export(pack.copy(learningStates = listOf(reviewed)), pack.decks.map { it.id }.toSet(), true, true)
-        try { progress.file.copyTo(File(outputs, "progress.apkg"), overwrite = true) } finally { progress.file.delete() }
+        val progress = adapter.export(pack.copy(learningStates = listOf(reviewed), recallPolicies = listOf(RecallPolicy(RecallScope(RecallScopeKind.CARD, reviewed.itemId), paused = true))), pack.decks.map { it.id }.toSet(), true, true)
+        try {
+            progress.file.copyTo(File(outputs, "progress.apkg"), overwrite = true)
+            androidx.test.platform.io.PlatformTestStorageRegistry.getInstance().openOutputFile("anki-progress.apkg").use { output -> progress.file.inputStream().use { it.copyTo(output) } }
+            progress.file.inputStream().use { input -> AnkiFiles(context, images).preview(input, Subject("progress-copy", "Progress"), StudyPack(), null, true).use { candidate ->
+                assertTrue(candidate.pack.recallPolicies.single().paused)
+                val retained = candidate.pack.learningStates.single { it.repetitions == 6 }
+                assertEquals(9, retained.intervalDays); assertEquals(2300, retained.easePermille)
+            } }
+        } finally { progress.file.delete() }
         assertTrue(context.cacheDir.listFiles()!!.isEmpty())
     }
     @Test fun cancellationAndMissingMediaLeaveNoPartialExport() {

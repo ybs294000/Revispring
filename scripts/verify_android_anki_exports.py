@@ -14,7 +14,9 @@ from anki import import_export_pb2 as protocol
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--adb', required=True)
+    parser.add_argument('--adb')
+    parser.add_argument('--source-dir', type=Path)
+    parser.add_argument('--expect-paused-progress', action='store_true')
     parser.add_argument('--serial', required=True)
     args = parser.parse_args()
     root = Path('artifacts/verification/anki-android-export') / args.serial
@@ -23,7 +25,11 @@ def main():
     receipts = []
     for transport in ['legacy', 'modern', 'progress']:
         package = root / f'{transport}.apkg'
-        data = subprocess.run([args.adb, '-s', args.serial, 'exec-out', 'run-as', 'com.studyapp.android.debug', 'cat', f'files/compat-outputs/{transport}.apkg'], check=True, stdout=subprocess.PIPE).stdout
+        if args.source_dir:
+            data = (args.source_dir / f'anki-{transport}.apkg').read_bytes()
+        else:
+            if not args.adb: parser.error('--adb or --source-dir is required')
+            data = subprocess.run([args.adb, '-s', args.serial, 'exec-out', 'run-as', 'com.studyapp.android.debug', 'cat', f'files/compat-outputs/{transport}.apkg'], check=True, stdout=subprocess.PIPE).stdout
         assert data.startswith(b'PK'), 'No actual Android package output'
         package.write_bytes(data)
         with tempfile.TemporaryDirectory(dir=root, prefix='profile-') as temp:
@@ -34,6 +40,8 @@ def main():
                 assert collection.card_count() == 13, f'{transport}: card count {collection.card_count()}'
                 reviewed = [tuple(row) for row in collection.db.all('select ivl,factor,reps,lapses from cards where type=2')]
                 assert reviewed == [(9, 2300, 6, 1)] if transport == 'progress' else reviewed == [], f'Progress export did not match explicit choice: {reviewed!r}'
+                if transport == 'progress' and args.expect_paused_progress:
+                    assert collection.db.scalar('select count(*) from cards where queue=-1') == 1, 'Explicit pause did not export as suspended'
                 guids = set(collection.db.list('select guid from notes'))
                 assert guids == {note['guid'] for note in expected['notes']}, 'Original Anki identities changed'
                 for original in expected['notes']:

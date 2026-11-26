@@ -22,6 +22,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class) class ReminderTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val deps get() = EntryPointAccessors.fromApplication(context, ReminderDependencies::class.java)
+    @Before fun prepare() = runBlocking {
+        EntryPointAccessors.fromApplication(context, TestDependencies::class.java).database().clearAllTables()
+        deps.settings().update { Preferences(reminderHour = 0, reminderMinute = 0) }
+    }
     @After fun clean() = runBlocking {
         deps.settings().update { Preferences() }
         context.getSystemService(NotificationManager::class.java).cancelAll()
@@ -63,7 +67,7 @@ import org.junit.runner.RunWith
         testDeps.database().clearAllTables()
         val today = java.time.LocalDate.now().toString()
         testDeps.content().save(DailyPlan(today, listOf(PlanTask(title = "Read cells"))))
-        deps.settings().update { Preferences(reminders = true, revisionEnabled = false, dueOnlyReminder = true, planningReminders = true, quietStart = 0, quietEnd = 0) }
+        deps.settings().update { Preferences(reminderHour = 0, reminderMinute = 0, reminders = true, revisionEnabled = false, dueOnlyReminder = true, planningReminders = true, quietStart = 0, quietEnd = 0) }
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.cancelAll()
         TestListenableWorkerBuilder<ReminderWorker>(context).build().doWork()
@@ -74,5 +78,27 @@ import org.junit.runner.RunWith
         deps.settings().update { it.copy(planningReminders = false) }
         TestListenableWorkerBuilder<ReminderWorker>(context).build().doWork()
         assertTrue(manager.activeNotifications.isEmpty())
+    }
+    @Test fun scopedPauseSuppressesPostingAndResumePostsOnlyOneDigest() = runBlocking {
+        if (Build.VERSION.SDK_INT >= 33) InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        val test = EntryPointAccessors.fromApplication(context, TestDependencies::class.java)
+        val subject = Subject("reminder-subject", "Cells")
+        test.repository().save(subject)
+        test.content().save(Deck("reminder-deck", subject.id, title = "Cells", cards = listOf(Flashcard("reminder-card", "Cell?", "Life"))), System.currentTimeMillis() - 86400000L)
+        val policy = RecallPolicy(RecallScope(RecallScopeKind.SUBJECT, subject.id), paused = true)
+        val preferences = Preferences(reminders = true, reminderHour = 0, reminderMinute = 0, quietStart = 0, quietEnd = 0)
+        deps.features().savePolicy(policy, null, preferences)
+        deps.settings().update { preferences }
+        val manager = context.getSystemService(NotificationManager::class.java); manager.cancelAll()
+        TestListenableWorkerBuilder<ReminderWorker>(context).build().doWork()
+        assertTrue(manager.activeNotifications.isEmpty())
+        deps.features().savePolicy(policy.copy(paused = false), policy, preferences)
+        TestListenableWorkerBuilder<ReminderWorker>(context).build().doWork()
+        withTimeout(5000) { while (manager.activeNotifications.none { it.id == 1 }) delay(50) }
+        assertEquals(1, manager.activeNotifications.count { it.id == 1 })
+        manager.cancelAll(); withTimeout(5000) { while (manager.activeNotifications.isNotEmpty()) delay(50) }
+        TestListenableWorkerBuilder<ReminderWorker>(context).build().doWork()
+        assertTrue(manager.activeNotifications.isEmpty())
+        assertEquals(1, test.database().featureSettingsDao().claims(0).count { it.id.startsWith("digest:") })
     }
 }

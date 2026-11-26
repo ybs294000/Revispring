@@ -49,6 +49,11 @@ import kotlinx.serialization.encodeToString
     val actionId = rememberSaveable(item.itemId, schedule?.dueAt) { newId() }
     val saving by vm.busy.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
+    val appState by vm.state.collectAsStateWithLifecycle()
+    val context = appState.library.recallContext
+    val target = context.target(item)
+    val policy = context.resolve(target, appState.preferences)
+
     Text(item.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     RichContent(item.prompt, style = MaterialTheme.typography.headlineSmall)
     if (item.kind == LearningKind.QA && !revealed) OutlinedTextField(response, { response = it.take(20_000) }, label = { Text("Your recall (optional)") }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
@@ -73,7 +78,10 @@ import kotlinx.serialization.encodeToString
         Rating.entries.forEach { rating ->
             val next = if (scheduled && schedule != null) LearningScheduler.rate(schedule, rating, System.currentTimeMillis()) else null
             OutlinedButton({ vm.review(item, rating, response, scheduled, schedule?.dueAt, actionId, onDone) }, Modifier.fillMaxWidth(), enabled = !saving) {
-                Text(rating.name.lowercase().replaceFirstChar { it.uppercase() } + (next?.let { " · ${if (rating == Rating.AGAIN) "10 minutes" else "${it.intervalDays} day(s)"}" } ?: " · practice"))
+                Text(rating.name.lowercase().replaceFirstChar { it.uppercase() } + (next?.let {
+                    if (policy.recurrence.mode != RecallMode.ADAPTIVE && rating != Rating.AGAIN) " · " + date(context.due(target, it.dueAt, it.lastReviewedAt, appState.preferences, ZoneId.systemDefault()))
+                    else " · ${if (rating == Rating.AGAIN) "10 minutes" else "${it.intervalDays} day(s)"}"
+                } ?: " · practice"))
             }
         }
     }

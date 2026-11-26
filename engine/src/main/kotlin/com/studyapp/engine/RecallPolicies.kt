@@ -84,6 +84,8 @@ object RecallPolicies {
         .filter { it.policy.included && !it.policy.paused && it.dueAt <= now && (scope == null || scope in it.target.chain) }
         .distinctBy { it.target.type to it.target.itemId }.sortedWith(compareBy<RecallDue> { it.dueAt }.thenBy { it.target.itemId }).toList()
     /** One digest can contain all returned candidates. Claims are persisted before posting. */
+    fun notificationMinute(minute: Int, preferences: Preferences): Int =
+        if (ReminderPolicy.quiet(minute / 60, preferences.quietStart, preferences.quietEnd)) preferences.quietEnd * 60 else minute
     fun alerts(due: List<RecallDue>, preferences: Preferences, now: Long, zone: ZoneId, claimed: Set<String>): List<RecallAlert> {
         if (!preferences.reminders || !preferences.revisionEnabled) return emptyList()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -91,11 +93,9 @@ object RecallPolicies {
         return eligible(due, null, now).mapNotNull { entry ->
             val policy = entry.policy
             if (!policy.notifications || (policy.snoozedUntil ?: 0) > now) return@mapNotNull null
-            var time = today.atStartOfDay(zone).withHour(policy.reminderMinute / 60).withMinute(policy.reminderMinute % 60)
-            if (ReminderPolicy.quiet(time.hour, preferences.quietStart, preferences.quietEnd)) {
-                if (preferences.quietStart > preferences.quietEnd && time.hour >= preferences.quietStart) time = time.plusDays(1)
-                time = time.withHour(preferences.quietEnd).withMinute(0)
-            }
+            val minute = notificationMinute(policy.reminderMinute, preferences)
+            val time = today.atTime(minute / 60, minute % 60).atZone(zone)
+            if (entry.dueAt > time.toInstant().toEpochMilli()) return@mapNotNull null
             val at = maxOf(time.toInstant().toEpochMilli(), policy.snoozedUntil ?: 0)
             val key = "${entry.target.type}:${entry.target.itemId}:${entry.dueAt}:$today"
             if (at > now || key in claimed) null else RecallAlert(key, entry.target.itemId, entry.dueAt, at)

@@ -60,6 +60,30 @@ internal object PayloadStorage {
         }
         return out.toString().also { require(hash(it) == digest) { "Stored content checksum mismatch" } }
     }
+    /** Migration-only bounded reader; table names are fixed by callers, identifiers stay bound. */
+    fun readMigration(db: SupportSQLiteDatabase, table: String, id: String): String {
+        require(table in setOf("anki_archives", "decks"))
+        val root = StringBuilder()
+        val length = db.query("SELECT length(payload) FROM `$table` WHERE id=?", arrayOf<Any>(id)).use { cursor -> require(cursor.moveToFirst()); cursor.getInt(0) }
+        require(length in 1..MAX_CHARS)
+        var position = 1
+        while (position <= length) {
+            val part = db.query("SELECT substr(payload,?,?) FROM `$table` WHERE id=?", arrayOf<Any>(position, CHUNK_CHARS / 2, id)).use { cursor -> require(cursor.moveToFirst()); cursor.getString(0) }
+            require(root.length.toLong() + part.length <= MAX_CHARS); root.append(part); position += CHUNK_CHARS / 2
+        }
+        if (!root.startsWith(PREFIX)) return root.toString()
+        val digest = root.removePrefix(PREFIX).toString(); require(com.studyapp.engine.validMediaId(digest))
+        val text = StringBuilder(); var ordinal = 0
+        db.query("SELECT ordinal,text FROM payload_parts WHERE digest=? ORDER BY ordinal LIMIT 515", arrayOf<Any>(digest)).use { cursor ->
+            while (cursor.moveToNext()) {
+                val part = cursor.getString(1)
+                require(cursor.getInt(0) == ordinal++ && part.length in 1..CHUNK_CHARS && text.length.toLong() + part.length <= MAX_CHARS)
+                text.append(part)
+            }
+        }
+        require(ordinal in 1..514 && hash(text.toString()) == digest) { "Stored migration payload failed verification" }
+        return text.toString()
+    }
     fun hash(text: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
         var start = 0

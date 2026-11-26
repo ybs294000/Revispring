@@ -54,4 +54,11 @@ class AnkiExportTest {
         assertEquals(5, reviewed.cards.single().repetitions); assertEquals(2400, reviewed.cards.single().factor)
         try { AnkiExport.plan(pack, setOf(deck.id), emptyMap(), false, now, checkActive = { throw java.util.concurrent.CancellationException() }); fail() } catch (_: java.util.concurrent.CancellationException) { }
     }
+    @Test fun progressExportCarriesAnExplicitPauseWhileFreshExportStartsUnsuspended() {
+        val deck = Deck("deck", subject.id, title = "Cells", cards = listOf(Flashcard("card", "Front", "Back")))
+        val policy = RecallPolicy(RecallScope(RecallScopeKind.CARD, "card"), paused = true)
+        val pack = StudyPack(subjects = listOf(subject), decks = listOf(deck), recallPolicies = listOf(policy))
+        assertEquals(-1, AnkiExport.plan(pack, setOf(deck.id), emptyMap(), true, now).cards.single().queue)
+        assertEquals(0, AnkiExport.plan(pack, setOf(deck.id), emptyMap(), false, now).cards.single().queue)
+    }
 }

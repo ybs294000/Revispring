@@ -49,7 +49,13 @@ class AnkiImportTest {
         assertEquals(Instant.ofEpochSecond(data.createdSeconds).atZone(zone).plusDays(7).toInstant().toEpochMilli(), kept.pack.learningStates.single().dueAt)
         assertEquals(7, kept.pack.learningStates.single().intervalDays); assertEquals(4, kept.pack.learningStates.single().repetitions)
         val suspended = plan(data.copy(cards = listOf(card.copy(queue = -1))), keep = true)
-        assertTrue(suspended.pack.learningStates.isEmpty()); assertEquals(1, suspended.pack.decks.single().cards.size)
+        assertEquals(1, suspended.pack.learningStates.size); assertEquals(1, suspended.pack.decks.single().cards.size)
+        assertTrue(suspended.pack.recallPolicies.single().paused)
+        val item = LearningCatalog.items(suspended.pack.decks, emptyList(), emptyList()).single()
+        assertFalse(RecallContext.from(suspended.pack).resolve(RecallContext.from(suspended.pack).target(item), Preferences()).included)
+        val old = suspended.pack.copy(version = 4, recallPolicies = emptyList(), learningStates = emptyList())
+        val upgraded = Portability.decode(Portability.json.encodeToString(StudyPack.serializer(), old))
+        assertTrue(upgraded.recallPolicies.single().paused)
         assertTrue(suspended.warnings.any { it.contains("suspended") })
         reject { plan(data.copy(cards = listOf(card.copy(due = Long.MAX_VALUE))), keep = true) }
     }

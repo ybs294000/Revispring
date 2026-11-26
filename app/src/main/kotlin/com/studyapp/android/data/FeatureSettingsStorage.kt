@@ -24,6 +24,27 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("CREATE TABLE IF NOT EXISTS recall_policies (id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(id))")
         db.execSQL("CREATE TABLE IF NOT EXISTS exam_presets (id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(id))")
         db.execSQL("CREATE TABLE IF NOT EXISTS recall_claims (id TEXT NOT NULL, claimedAt INTEGER NOT NULL, PRIMARY KEY(id))")
+        // Older imports kept buried/suspended originals without an automatic native schedule.
+        // Materialize that existing intent as a persistent pause, preserving original bytes.
+        val scheduled = mutableSetOf<String>()
+        db.query("SELECT itemId FROM learning_states LIMIT 100001").use { cursor -> while (cursor.moveToNext()) scheduled += cursor.getString(0) }
+        require(scheduled.size <= 100000)
+        val deckIds = mutableListOf<String>()
+        db.query("SELECT id FROM decks LIMIT 50001").use { cursor -> while (cursor.moveToNext()) deckIds += cursor.getString(0) }
+        require(deckIds.size <= 50000)
+        val cards = mutableMapOf<String, MutableSet<String>>()
+        deckIds.forEach { id ->
+            val deck = com.studyapp.engine.Portability.json.decodeFromString<com.studyapp.engine.Deck>(PayloadStorage.readMigration(db, "decks", id))
+            deck.ankiArchiveId?.let { source -> cards.getOrPut(source) { mutableSetOf() }.addAll(deck.cards.map { it.id }.filterNot { it in scheduled }) }
+        }
+        cards.forEach { (source, ids) ->
+            val archive = com.studyapp.engine.Portability.json.decodeFromString<com.studyapp.engine.AnkiArchive>(PayloadStorage.readMigration(db, "anki_archives", source))
+            ids.filter { (archive.cards[it]?.queue ?: 0) < 0 }.forEach { id ->
+                val policy = com.studyapp.engine.RecallPolicy(com.studyapp.engine.RecallScope(com.studyapp.engine.RecallScopeKind.CARD, id), paused = true)
+                db.execSQL("INSERT OR IGNORE INTO recall_policies(id,payload) VALUES(?,?)", arrayOf<Any>("CARD:$id", com.studyapp.engine.Portability.json.encodeToString(com.studyapp.engine.RecallPolicy.serializer(), policy)))
+            }
+        }
+
     }
 }
 

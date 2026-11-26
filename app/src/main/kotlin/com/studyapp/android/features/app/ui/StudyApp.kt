@@ -12,7 +12,9 @@ import com.studyapp.android.features.notes.ui.*
 import com.studyapp.android.features.study.ui.TodayScreen
 import com.studyapp.android.features.study.ui.SessionScreen
 import com.studyapp.android.features.planning.ui.PlanningScreen
-import com.studyapp.engine.LearningKind
+import com.studyapp.engine.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.BackHandler
 import androidx.navigation.NavType
@@ -39,6 +41,7 @@ import com.studyapp.android.core.StudyTheme
     val now by vm.now.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val pending by vm.pendingImport.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshReminders() }
     val latestState = rememberUpdatedState(state)
     val latestNow = rememberUpdatedState(now)
     val nav = rememberNavController()
@@ -103,6 +106,17 @@ import com.studyapp.android.core.StudyTheme
                 else if (state.error != null) EmptyState("Could not load your library", state.error!!, "Retry", vm::retryLoad)
                 else NavHost(navController = nav, startDestination = initial, modifier = Modifier.weight(1f)) {
                     composable("library") { LibraryScreen(latestState.value, vm) { nav.navigate(it) } }
+                    composable("recall-settings") { RecallSettingsScreen(latestState.value, vm, null) { nav.navigate(it) } }
+                    composable("recall-settings/{kind}/{id}") { e ->
+                        val scope = runCatching { RecallScope(RecallScopeKind.valueOf(e.arguments?.getString("kind").orEmpty()), e.arguments?.getString("id").orEmpty()).also { it.validate() } }.getOrNull()
+                        if (scope == null) EmptyState("Recall scope unavailable", "Return to Settings and choose saved content.")
+                        else RecallSettingsScreen(latestState.value, vm, scope) { nav.navigate(it) }
+                    }
+                    composable("scope-review/{kind}/{id}") { e ->
+                        val scope = runCatching { RecallScope(RecallScopeKind.valueOf(e.arguments?.getString("kind").orEmpty()), e.arguments?.getString("id").orEmpty()).also { it.validate() } }.getOrNull()
+                        if (scope == null) EmptyState("Recall scope unavailable", "Choose saved content from Recall schedules.")
+                        else RevisionScreen(latestState.value, vm, latestNow.value, scope)
+                    }
                     composable("revision") { RevisionScreen(latestState.value, vm, latestNow.value) }
                     composable("today") { TodayScreen(latestState.value, vm, latestNow.value) { nav.navigate(it) } }
                     composable("deck/{id}") { e -> CollectionScreen(LearningKind.FLASHCARD, e.arguments?.getString("id").orEmpty(), latestState.value, vm, latestNow.value, { nav.navigate(it) }, { nav.popBackStack() }) }
@@ -118,7 +132,7 @@ import com.studyapp.android.core.StudyTheme
                     composable("plan/{date}") { e -> PlanningScreen(e.arguments?.getString("date").orEmpty(), latestState.value, vm) { next -> nav.navigate(next) { popUpTo("plan/{date}") { inclusive = true }; launchSingleTop = true } } }
                     composable("review-event/{id}") { e -> ReviewEventScreen(e.arguments?.getString("id").orEmpty(), latestState.value) }
                     composable("history") { HistoryScreen(latestState.value) { nav.navigate(it) } }
-                    composable("settings") { SettingsScreen(latestState.value, vm) { nav.navigate("permissions") } }
+                    composable("settings") { SettingsScreen(latestState.value, vm, permissions = { nav.navigate("permissions") }, open = { nav.navigate(it) }) }
                     composable("permissions") { PermissionsScreen() }
                     composable("subject/{id}") { e -> SubjectScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, { nav.navigate(it) }, { nav.popBackStack() }) }
                     composable("quiz/{id}") { e -> QuizScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, { nav.navigate(it) }, { nav.popBackStack() }) }

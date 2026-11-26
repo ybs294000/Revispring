@@ -12,7 +12,9 @@ object Portability {
     }
     fun decode(text: String): StudyPack {
         require(text.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "File exceeds 20 MB" }
-        return json.decodeFromString<StudyPack>(text.removePrefix("\uFEFF")).also(::validate).copy(version = 5)
+        val pack = json.decodeFromString<StudyPack>(text.removePrefix("\uFEFF")).also(::validate)
+        val pauses = if (pack.version < 5) LegacyAnkiPauses.policies(pack.ankiArchives, pack.decks, pack.learningStates.map { it.itemId }.toSet()) else pack.recallPolicies
+        return pack.copy(version = 5, recallPolicies = pauses)
     }
     fun validate(p: StudyPack) {
         require(p.format == "studyapp" && p.version in 1..5) { "Unsupported StudyApp format/version" }

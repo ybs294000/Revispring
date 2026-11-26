@@ -13,21 +13,25 @@ import javax.inject.Inject
     @Inject lateinit var reminders: ReminderScheduler
     @Inject lateinit var timers: TimerScheduler
     @Inject lateinit var repository: StudyRepository
+    @Inject lateinit var features: com.studyapp.android.data.FeatureSettingsRepository
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         reminders.channel()
+        val library = repository.library.retryWhen { error, _ ->
+            if (error is CancellationException) false else { android.util.Log.e("StudyApp", "Could not read reminder/session data", error); delay(30_000); true }
+        }.shareIn(applicationScope, SharingStarted.Eagerly, 1)
         applicationScope.launch {
-            repository.library.map { it.study.sessions }.distinctUntilChanged().collect { sessions -> timers.reconcile(sessions) }
+            library.map { it.study.sessions }.distinctUntilChanged().collect { sessions -> timers.reconcile(sessions) }
         }
         applicationScope.launch {
-            var previous: com.studyapp.engine.Preferences? = null
-            settings.preferences.collect { prefs ->
-                val old = previous
-                val changed = old == null || old.reminders != prefs.reminders || old.reminderHour != prefs.reminderHour || old.reminderMinute != prefs.reminderMinute || old.quietStart != prefs.quietStart || old.quietEnd != prefs.quietEnd || old.dueOnlyReminder != prefs.dueOnlyReminder || old.revisionEnabled != prefs.revisionEnabled
-                if (changed) reminders.schedule(prefs, replace = old != null)
-                previous = prefs
-            }
+            combine(settings.preferences, library) { prefs, snapshot -> prefs to snapshot }
+                .debounce(300).collect { (prefs, _) ->
+                    try { reminders.reconcile(prefs, features) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (error: Exception) { android.util.Log.e("StudyApp", "Could not refresh reminder schedule", error); reminders.schedule(prefs) }
+                }
         }
     }
 }
