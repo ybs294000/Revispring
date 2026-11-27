@@ -6,7 +6,7 @@ Reader rendering and extraction run off the UI thread with bounded bitmap sizes.
 
 PDF source citations use validated internal document IDs and bounded page numbers. The rich reader resolves these through native navigation; arbitrary external links remain blocked. Original-file export is distinct from annotations and from printable study content. No claim of editing the source PDF or supporting every encrypted/unusual PDF is made.
 
-The PDF reader checkpoint passed 246 engine tests and 16 Android tests on each API26/API37 emulator, with debug assembly and lint (0 errors, 9 warnings). See PHASE_SIX.md and VERIFICATION.md for scope and limitations; printable export and the rest of Phase Six remain unfinished. Platform references: https://developer.android.com/reference/android/graphics/pdf/PdfRenderer.Page , https://developer.android.com/reference/android/graphics/pdf/content/PdfPageTextContent , https://developer.android.com/reference/android/webkit/WebView and https://developer.android.com/reference/android/print/PrintDocumentAdapter .
+The PDF reader checkpoint passed 246 engine tests and 16 Android tests on each API26/API37 emulator, with debug assembly and lint (0 errors, 10 warnings). See PHASE_SIX.md and VERIFICATION.md for scope and limitations; printable export and the rest of Phase Six remain unfinished. Platform references: https://developer.android.com/reference/android/graphics/pdf/PdfRenderer.Page , https://developer.android.com/reference/android/graphics/pdf/content/PdfPageTextContent , https://developer.android.com/reference/android/webkit/WebView and https://developer.android.com/reference/android/print/PrintDocumentAdapter .
 
 ## Platform findings under verification — 2026-11-27
 
