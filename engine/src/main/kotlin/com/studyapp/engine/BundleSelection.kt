@@ -21,7 +21,7 @@ object SelectedBundle {
             library.decks.map { Triple(it.id, it.subjectId, it.chapterId) } +
             library.notes.map { Triple(it.id, it.subjectId, it.chapterId) } +
             library.qaBanks.map { Triple(it.id, it.subjectId, it.chapterId) } +
-            library.workspace.audioNotes.map { Triple(it.id,it.subjectId,it.unitId) } + library.workspace.audioPlaylists.map { Triple(it.id,it.subjectId,it.unitId) } + library.workspace.examinations.map { Triple(it.id,it.subjectId,null) }
+            library.workspace.audioNotes.map { Triple(it.id,it.subjectId,it.unitId) } + library.workspace.audioPlaylists.map { Triple(it.id,it.subjectId,it.unitId) } + library.workspace.examinations.map { Triple(it.id,it.subjectId,null) }+library.workspace.documents.map {Triple(it.id,it.subjectId,it.unitId)}
         require(library.subjects.map { it.id }.toSet().containsAll(selection.subjectIds) &&
             library.chapters.map { it.id }.toSet().containsAll(selection.chapterIds) &&
             locations.map { it.first }.toSet().containsAll(selection.collectionIds)) { "Selected content is unavailable; choose it again" }
@@ -34,9 +34,10 @@ object SelectedBundle {
         val selectedDecks=library.decks.filter { it.id in sourceIds }
         val selectedEvents=if(includeHistory)library.learningEvents.filter { it.snapshot.sourceId in sourceIds } else emptyList()
         val cardAudio=AudioCards.cues(StudyPack(decks=selectedDecks,learningEvents=selectedEvents)).values.map { it.assetId }
-        val requiredAttachments=audio.map { it.assetId }.toSet()+cardAudio
+        val documents=library.workspace.documents.filter {it.id in sourceIds}.map {if(includeHistory)it else it.copy(lastPage=0)}
+        val requiredAttachments=audio.map { it.assetId }.toSet()+cardAudio+documents.map {it.assetId}
         val exams=library.workspace.examinations.filter { it.id in sourceIds }.map { if(includeHistory)it else it.copy(topics=it.topics.map { t -> t.copy(completedPercent=0) },milestones=it.milestones.map { m -> m.copy(completed=false) }) }
-        val workspace=StudyWorkspace(exams,library.workspace.attachments.filter { it.id in requiredAttachments },audio,playlists)
+        val workspace=StudyWorkspace(exams,library.workspace.attachments.filter { it.id in requiredAttachments },audio,playlists,documents=documents)
         val requiredChapters = locations.filter { it.first in sourceIds }.mapNotNull { it.third }.toSet()
         val chapters = library.chapters.filter { c ->
             c.id in selection.chapterIds || c.subjectId in selection.subjectIds || c.id in requiredChapters

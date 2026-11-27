@@ -31,6 +31,7 @@ internal class RichWebView(context: Context, private val ready: (String, Int, In
     private var closed = false
     var onContentTap: (() -> Unit)? = null
     var onOpenNote: ((String) -> Unit)? = null
+    var onOpenDocument: ((com.studyapp.engine.DocumentTarget) -> Unit)? = null
     var onImageScale: ((Float) -> Unit)? = null
     var onImageLoaded: (() -> Unit)? = null
     var onImageLoading: (() -> Unit)? = null
@@ -80,6 +81,8 @@ internal class RichWebView(context: Context, private val ready: (String, Int, In
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val id = if (request.isForMainFrame) NoteLinks.target(request.url.toString()) else null
                 if (id != null) post { if (!closed) onOpenNote?.invoke(id) }
+                val document=if(request.isForMainFrame)com.studyapp.engine.DocumentLinks.target(request.url.toString()) else null
+                if(document!=null)post {if(!closed)onOpenDocument?.invoke(document)}
                 return true
             }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse = resource(request.url)
@@ -160,6 +163,7 @@ internal class RichWebView(context: Context, private val ready: (String, Int, In
     fun dispose() {
         if (closed) return
         closed = true
+        onOpenNote=null;onOpenDocument=null
         (parent as? ViewGroup)?.removeView(this)
         stopLoading(); removeJavascriptInterface("RevispringBridge"); destroy()
     }

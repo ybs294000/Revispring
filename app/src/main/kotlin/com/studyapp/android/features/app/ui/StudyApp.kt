@@ -50,6 +50,12 @@ import com.studyapp.android.core.StudyTheme
         if (latestState.value.library.study.notes.any { it.id == id }) nav.navigate("note/${android.net.Uri.encode(id)}") { launchSingleTop = true }
         else vm.message.value = "Linked note is unavailable. Import it with this note."
     } }
+    val openDocument: (DocumentTarget)->Unit = remember(nav,vm) {{target->
+        val work=latestState.value.library.workspace
+        val doc=work.documents.find {it.id==target.id};val pages=work.attachments.find {it.id==doc?.assetId}?.pages ?: 0
+        if(doc!=null && target.page in 0 until pages)nav.navigate("document/${android.net.Uri.encode(doc.id)}?page=${target.page}"){launchSingleTop=true}
+        else vm.message.value="Linked PDF page is unavailable. Import its document bundle."
+    }}
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: initial
@@ -70,7 +76,7 @@ import com.studyapp.android.core.StudyTheme
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.message.value = null } }
     StudyTheme(state.preferences.theme, state.preferences.palette) {
-        CompositionLocalProvider(LocalOpenNote provides openNote) {
+        CompositionLocalProvider(LocalOpenNote provides openNote,LocalOpenDocument provides openDocument) {
         Scaffold(
             topBar = {
                 if (!root && !route.startsWith("question/") && !route.contains("-edit/")) {
@@ -106,6 +112,9 @@ import com.studyapp.android.core.StudyTheme
                 if (!state.loaded) Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
                 else if (state.error != null) EmptyState("Could not load your library", state.error!!, "Retry", vm::retryLoad)
                 else NavHost(navController = nav, startDestination = initial, modifier = Modifier.weight(1f)) {
+                    composable("documents") { com.studyapp.android.features.documents.ui.DocumentsScreen(null,latestState.value,vm){nav.navigate(it)} }
+                    composable("documents/{subjectId}") { e->com.studyapp.android.features.documents.ui.DocumentsScreen(e.arguments?.getString("subjectId"),latestState.value,vm){nav.navigate(it)} }
+                    composable("document/{id}?page={page}",arguments=listOf(navArgument("page"){type=NavType.IntType;defaultValue=-1})) {e->com.studyapp.android.features.documents.ui.DocumentScreen(e.arguments?.getString("id").orEmpty(),e.arguments?.getInt("page") ?: -1,latestState.value,vm){nav.navigate(it)} }
                     composable("audio") { com.studyapp.android.features.audio.ui.AudioScreen(null,latestState.value,vm) }
                     composable("audio/{subjectId}") { e -> com.studyapp.android.features.audio.ui.AudioScreen(e.arguments?.getString("subjectId"),latestState.value,vm) }
                     composable("examinations") { com.studyapp.android.features.exams.ui.ExaminationScreen(latestState.value,vm,latestNow.value) }

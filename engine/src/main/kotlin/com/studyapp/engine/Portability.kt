@@ -68,7 +68,7 @@ object Portability {
         p.qaBanks.forEach { it.validate(); location(it.subjectId, it.chapterId) }
         val content = LearningCatalog.items(p.decks, p.notes, p.qaBanks)
         require((p.decks.flatMap { it.cards }.map { it.id } + p.notes.map { it.id } + p.qaBanks.flatMap { it.questions }.map { it.id } + allQuestions.map { it.id }).let { it.distinct().size == it.size }) { "Duplicate learning item identifiers" }
-        require((p.quizzes.map { it.id } + p.decks.map { it.id } + p.notes.map { it.id } + p.qaBanks.map { it.id } + p.workspace.examinations.map { it.id } + p.workspace.audioNotes.map { it.id } + p.workspace.audioPlaylists.map { it.id }).let { it.distinct().size == it.size }) { "Duplicate content collection identifiers" }
+        require((p.quizzes.map { it.id } + p.decks.map { it.id } + p.notes.map { it.id } + p.qaBanks.map { it.id } + p.workspace.examinations.map { it.id } + p.workspace.audioNotes.map { it.id } + p.workspace.audioPlaylists.map { it.id } + p.workspace.documents.map { it.id }).let { it.distinct().size == it.size }) { "Duplicate content collection identifiers" }
         val itemMap = content.associateBy { it.itemId }
         p.learningStates.forEach { state ->
             state.validate()

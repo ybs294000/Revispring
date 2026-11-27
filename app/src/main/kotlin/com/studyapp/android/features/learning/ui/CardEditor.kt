@@ -40,7 +40,9 @@ private fun NativeCardMode.label() = when(this) {
     var caseSensitive by rememberSaveable(deckId, cardId) { mutableStateOf(source.typed?.caseSensitive ?: false) }
     fun proposed() = source.copy(typed = if(typedEnabled) TypedRecall(alternatives.lines().map { it.trim() }.filter { it.isNotBlank() }, caseSensitive) else null)
     var modeMenu by remember { mutableStateOf(false) }
+    var previewOpen by rememberSaveable(deckId,cardId) {mutableStateOf(false)}
     var preview by remember { mutableStateOf<List<Pair<String,String>>?>(null) }
+    var previewError by remember {mutableStateOf<String?>(null)}
     var error by remember { mutableStateOf<String?>(null) }
     val busy by vm.busy.collectAsStateWithLifecycle()
     val owner = rememberSaveable(deckId, cardId) { newId() }
@@ -78,6 +80,7 @@ private fun NativeCardMode.label() = when(this) {
         if(source.mode != NativeCardMode.REVERSED) {
             SwitchRow("Typed recall", typedEnabled, "Compare typed text with accepted answers; you still choose your recall rating.") { typedEnabled = it }
             if(typedEnabled) {
+                if(source.mode in listOf(NativeCardMode.CLOZE,NativeCardMode.IMAGE_OCCLUSION))Text("These accepted answers apply to every generated variant. For different typed-answer lists, use separate Basic cards.",style=MaterialTheme.typography.bodySmall)
                 OutlinedTextField(alternatives, { alternatives = it.take(20_000) }, label = { Text("Accepted typed answers (one per line)") }, minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth())
                 SwitchRow("Case-sensitive typed answers", caseSensitive) { caseSensitive = it }
             }
@@ -89,12 +92,7 @@ private fun NativeCardMode.label() = when(this) {
         key("front-audio") { CardAudioField("Front audio", source.frontAudio, state.library.workspace, deck.subjectId) { update(source.copy(frontAudio = it)) } }
         key("back-audio") { CardAudioField("Back audio", source.backAudio, state.library.workspace, deck.subjectId) { update(source.copy(backAudio = it)) } }
         }
-        PreviewContentButton {
-            vm.previewCards(proposed(), owner) { cards ->
-                preview = cards.take(5).flatMapIndexed { index, card -> listOf("Card ${index+1} front" to card.front, "Card ${index+1} back" to card.back) } + if(cards.size > 5) listOf("More cards" to "${cards.size} variants will be saved. Preview shows the first five.") else emptyList()
-                error = null
-            }
-        }
+        PreviewContentButton {previewOpen=true}
         AttachImageButton(listOf(ImageField("front", "Front"), ImageField("back", "Back"), ImageField("hint", "Hint")), { uri -> vm.importImage(uri, owner) }) { field, asset, description ->
             val current = Portability.json.decodeFromString<NativeCardSource>(encoded)
             update(when(field) {
@@ -113,5 +111,17 @@ private fun NativeCardMode.label() = when(this) {
             }.onFailure { error = it.message }
         }, close)
     }
-    preview?.let { RichPreviewDialog("Card preview", it) { preview = null } }
+    LaunchedEffect(previewOpen,encoded,typedEnabled,alternatives,caseSensitive) {
+        preview=null;previewError=null
+        if(previewOpen)try {
+            val cards=vm.prepareCardPreview(proposed(),owner)
+            preview=if(cards.size==1)listOf("Front" to cards.single().front,"Back" to cards.single().back,"Hint" to cards.single().hint)
+            else cards.take(5).flatMapIndexed {index,card->listOf("Card ${index+1} front" to card.front,"Card ${index+1} back" to card.back)}+if(cards.size>5)listOf("More cards" to "${cards.size} variants will be saved. Preview shows the first five.") else emptyList()
+        }catch(cancelled: kotlinx.coroutines.CancellationException){throw cancelled}catch(failure: Exception){previewError=failure.message ?: "Could not prepare the preview"}
+    }
+    if(previewOpen) {
+        val faces=preview
+        if(faces!=null)RichPreviewDialog("Card preview",faces){previewOpen=false}
+        else AlertDialog(onDismissRequest={previewOpen=false},title={Text("Card preview")},text={if(previewError!=null)Text(previewError!!) else CircularProgressIndicator()},confirmButton={TextButton({previewOpen=false}){Text("Done")}})
+    }
 }

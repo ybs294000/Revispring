@@ -2,6 +2,7 @@
 
 ## 1.4.0 — unreleased, Phase Six in progress
 
+- Add subject/unit PDF reading, zoom, bookmarks, sidecar highlights/notes, bounded line extraction, cropped passage notes/cards and original/bundle exports. Restore card-preview recreation after asynchronous preparation.
 - Add the versioned workspace, additive Room 5→6 upgrade, local learning insights and exam/syllabus planning.
 - Add imported/recorded audio notes, bookmarks, playlists, Media3 background playback and recoverable finished recording drafts.
 - Add native image-occlusion authoring with drag/numeric bounds, immutable static masks, image/history reachability and portable metadata. Bound editor saved state and reuse parsed cloze data for large native groups.

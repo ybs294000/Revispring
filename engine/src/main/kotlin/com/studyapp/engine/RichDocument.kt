@@ -13,7 +13,7 @@ data class FormattedRichDocument(val html: String, val images: Map<String, Strin
 /** The only document entry point accepts source, not caller-supplied HTML. */
 object RichDocument {
     const val ORIGIN = "https://appassets.androidplatform.net"
-    fun needsWebRenderer(source: String): Boolean = source.contains('$') || source.contains("\\(") || source.contains("\\[") || source.contains("[latex]") || source.contains("![") || source.contains("(note:") || source.contains("<") || (source.contains('|') && source.contains('\n'))
+    fun needsWebRenderer(source: String): Boolean = source.contains('$') || source.contains("\\(") || source.contains("\\[") || source.contains("[latex]") || source.contains("![") || source.contains("(note:") || source.contains("(document:") || source.contains("<") || (source.contains('|') && source.contains('\n'))
 
     fun html(source: String, style: RichDocumentStyle = RichDocumentStyle(), token: String): String = format(source, style, token).html
     fun format(source: String, style: RichDocumentStyle = RichDocumentStyle(), token: String): FormattedRichDocument {

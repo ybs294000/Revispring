@@ -20,6 +20,8 @@ import javax.inject.Inject
 @HiltViewModel class AppViewModel @Inject constructor(
     val billing: PlayBilling,
     val workspace: WorkspaceRepository,
+    val documents: DocumentRepository,
+    private val documentRenderer: DocumentRenderer,
     val audio: com.studyapp.android.features.audio.AudioPlayback,
     val recorder: com.studyapp.android.features.audio.AudioRecorder,
     private val attachments: AttachmentStorage,
@@ -36,6 +38,8 @@ import javax.inject.Inject
     private val maintenance: StorageMaintenance,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
+    private val documentPositions=linkedMapOf<String,Int>()
+    private var documentPositionWriter: Job?=null
     private val attemptOperations=Mutex()
     private val answerEdits=AnswerEdits()
     private var answerSaveJob: Job?=null
@@ -118,6 +122,48 @@ import javax.inject.Inject
     }
     fun playCardAudio(cue: CardAudio) = task {audio.playCue(cue.mediaId)}
     fun resumeLibraryAudio() = task {audio.resumeLibrary()}
+    fun importPdf(uri: Uri, subjectId: String, unitId: String?, actionId: String) = task("PDF imported") {
+        val job=currentCoroutineContext()
+        val name=context.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use {if(it.moveToFirst())it.getString(0) else null}?.take(255)?.filter {it.code>=32}?.takeIf {it.isNotBlank()} ?: "Document.pdf"
+        val asset=context.contentResolver.openInputStream(uri)?.use {attachments.import(it,name,AttachmentKind.PDF){job.ensureActive()}} ?: error("Cannot open the selected PDF")
+        documents.add(asset,StudyDocument(actionId,subjectId,unitId,name.substringBeforeLast('.').takeIf {it.isNotBlank()} ?: name,asset.id))
+    }
+    private suspend fun documentAsset(document: StudyDocument): StudyAttachment {
+        val pack=repository.snapshot()
+        require(pack.workspace.documents.any {it.id==document.id && it.assetId==document.assetId}) {"Document is unavailable or changed"}
+        return requireNotNull(pack.workspace.attachments.find {it.id==document.assetId}) {"PDF file is missing"}
+    }
+    suspend fun renderDocument(document: StudyDocument,page: Int): DocumentPage = withContext(Dispatchers.IO) {
+        val job=currentCoroutineContext();documentRenderer.render(documentAsset(document),page){job.ensureActive()}
+    }
+    suspend fun selectedDocumentText(document: StudyDocument,page: Int,region: PdfRegion): String = withContext(Dispatchers.IO) {
+        val job=currentCoroutineContext();documentRenderer.selectedText(documentAsset(document),page,region){job.ensureActive()}
+    }
+    @androidx.annotation.MainThread fun documentPage(id: String,page: Int) {
+        documentPositions[id]=page
+        if(documentPositionWriter?.isActive==true)return
+        documentPositionWriter=viewModelScope.launch {
+            while(documentPositions.isNotEmpty()) {
+                val (target,position)=documentPositions.entries.first().let {it.key to it.value}
+                try {withContext(Dispatchers.IO){documents.page(target,position)}}
+                catch(cancelled: CancellationException){throw cancelled}
+                catch(error: Exception){message.value=error.message ?: "Could not save the PDF reading position"}
+                if(documentPositions[target]==position)documentPositions.remove(target)
+            }
+        }
+    }
+    fun documentMetadata(expected: StudyDocument,title: String,unit: String?,done: ()->Unit) = result({documents.metadata(expected,title,unit)},"document:${expected.id}"){done()}
+    fun documentAnnotation(id: String,next: PdfAnnotation?,expected: PdfAnnotation?,done: ()->Unit) = result({documents.annotation(id,next,expected)},"annotation:${next?.id ?: expected?.id}"){done()}
+    fun documentBookmark(id: String,page: Int,label: String="") = task {documents.bookmark(id,page,label)}
+    fun documentExcerpt(document: StudyDocument,page: Int,quote: String,region: PdfRegion?,actionId: String,title: String,deckId: String?,owner: String,done: ()->Unit) = result({
+        val job=currentCoroutineContext()
+        val image=region?.let {documentRenderer.crop(documentAsset(document),page,it,owner){job.ensureActive()}.id}
+        documents.excerpt(document,page,quote,image,actionId,title,deckId,System.currentTimeMillis())
+    },"excerpt:$actionId"){closeImageDraft(owner,done)}
+    fun exportPdf(uri: Uri,document: StudyDocument) = task("Original PDF exported without Revispring annotations") {
+        val job=currentCoroutineContext();val asset=documentAsset(document)
+        context.contentResolver.openOutputStream(uri,"wt")?.use {documentRenderer.exportOriginal(asset,it){job.ensureActive()}} ?: error("Cannot write this PDF destination")
+    }
     fun toggleAudio() = task {audio.toggle()}
     fun playAudio(ids: List<String>,index: Int=0,playlist: String?=null) = task { audio.play(ids,index,playlist) }
     fun saveAudio(next: AudioNote,expected: AudioNote,done: ()->Unit) = task("Audio note saved") {
@@ -258,11 +304,12 @@ import javax.inject.Inject
             exportWarnings.value = result.warnings
         } finally { result.file.delete() }
     }
+    private suspend fun flushDocumentPositions() = withContext(Dispatchers.Main.immediate){documentPositionWriter?.join();Unit}
     fun exportBundle(uri: Uri) = writeBundle(uri, null, false)
     fun exportSelection(uri: Uri, selection: BundleSelection, includeHistory: Boolean) = writeBundle(uri, selection, includeHistory)
     private fun writeBundle(uri: Uri, selection: BundleSelection?, includeHistory: Boolean) = task("Bundle exported") {
         val job = currentCoroutineContext()
-        audio.flushForExport()
+        audio.flushForExport();flushDocumentPositions()
         val snapshot = repository.snapshot(if (selection == null) state.value.preferences else null)
         val pack = if (selection == null) snapshot else SelectedBundle.select(snapshot, selection, includeHistory)
         val file = bundles.export(pack) { job.ensureActive() }
@@ -295,7 +342,7 @@ import javax.inject.Inject
         repository.save(quiz.copy(questions = quiz.questions + questions))
     }
     fun export(uri: Uri, quizId: String? = null, csv: Boolean = false) = task("Export saved") {
-        if(quizId==null)audio.flushForExport()
+        if(quizId==null){audio.flushForExport();flushDocumentPositions()}
         val pack = repository.snapshot(state.value.preferences)
         val quiz = quizId?.let { id -> pack.quizzes.find { it.id == id } ?: error("Quiz no longer exists") }
         val text = when {
@@ -324,7 +371,10 @@ import javax.inject.Inject
         val job=currentCoroutineContext()
         return source.occlusion?.let {source.copy(occlusion=occlusionRenderer.prepare(it,owner){job.ensureActive()})} ?: source
     }
-    fun previewCards(source: NativeCardSource, owner: String, done: (List<Flashcard>)->Unit) = result({NativeCards.generate(prepareCardSource(source,owner))},"preview-cards:${source.groupId}",done)
+    suspend fun prepareCardPreview(source: NativeCardSource,owner: String): List<Flashcard> = withContext(Dispatchers.IO) {
+        if(source.mode==NativeCardMode.BASIC)listOf(Flashcard(source.groupId,source.front,source.back,source.hint))
+        else NativeCards.generate(prepareCardSource(source,owner))
+    }
     fun saveCardsVersion(deckId: String, source: NativeCardSource, expectedVersion: String, preserveLegacy: Boolean, owner: String, done: () -> Unit) = result({ learning.saveCardsVersion(deckId, prepareCardSource(source,owner), expectedVersion, preserveLegacy) }, "save:$deckId") { done() }
     fun saveCards(deckId: String, source: NativeCardSource, expected: List<Flashcard>, done: () -> Unit) = result({ learning.saveCards(deckId, source, expected) }, "save:$deckId") { done() }
     fun saveCard(deckId: String, card: Flashcard, expected: Flashcard?, done: () -> Unit) = result({ learning.saveCard(deckId, card, expected) }, "save:$deckId") { done() }

@@ -21,7 +21,7 @@ val MIGRATION_5_6 = object : Migration(5,6) {
 }
 @Singleton class WorkspaceRepository @Inject constructor(private val db: StudyDatabase, private val repository: StudyRepository) {
     suspend fun update(transform: (StudyWorkspace)->StudyWorkspace) = db.withTransaction {
-        val pack=repository.snapshot();val next=transform(pack.workspace);Portability.validate(pack.copy(workspace=next));WorkspaceStorage.write(db,next)
+        val pack=repository.snapshot();val next=transform(pack.workspace);Portability.validate(pack.copy(workspace=next));if(next!=pack.workspace)WorkspaceStorage.write(db,next)
     }
     suspend fun saveExam(next: Examination, expected: Examination?) = update { old ->
         require(old.examinations.find { it.id==next.id }==expected) { "This exam changed. Open it again before saving." }

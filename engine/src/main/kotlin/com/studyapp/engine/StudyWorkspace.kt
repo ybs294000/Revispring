@@ -9,11 +9,12 @@ import kotlinx.serialization.Serializable
     val audioNotes: List<AudioNote> = emptyList(),
     val audioPlaylists: List<AudioPlaylist> = emptyList(),
     val assessments: List<AssessmentRevision> = emptyList(),
+    val documents: List<StudyDocument> = emptyList(),
 ) {
     fun validate(subjects: List<Subject>, units: List<Chapter>) {
         fun <T> ids(values: List<T>, id: (T)->String, limit: Int) { require(values.size<=limit && values.map(id).distinct().size==values.size && values.map(id).all(::validId)) { "Duplicate or invalid workspace identifiers" } }
-        ids(examinations,{it.id},1000);ids(audioNotes,{it.id},10000);ids(audioPlaylists,{it.id},2000)
-        val collectionIds=examinations.map { it.id }+audioNotes.map { it.id }+audioPlaylists.map { it.id }
+        ids(examinations,{it.id},1000);ids(audioNotes,{it.id},10000);ids(audioPlaylists,{it.id},2000);ids(documents,{it.id},10000)
+        val collectionIds=examinations.map { it.id }+audioNotes.map { it.id }+audioPlaylists.map { it.id }+documents.map {it.id}
         require(collectionIds.distinct().size==collectionIds.size) { "Duplicate workspace collection identifiers" }
         require(attachments.size<=10000 && attachments.map { it.id }.distinct().size==attachments.size)
         require(assessments.size<=50000 && assessments.map {it.id}.distinct().size==assessments.size);assessments.forEach {it.validate()}
@@ -23,6 +24,7 @@ import kotlinx.serialization.Serializable
         examinations.forEach { exam -> exam.validate();location(exam.subjectId,null);exam.topics.forEach { location(exam.subjectId,it.unitId) } }
         audioNotes.forEach { it.validate(assets);location(it.subjectId,it.unitId) }
         audioPlaylists.forEach { it.validate(tracks);location(it.subjectId,it.unitId) }
+        documents.forEach {it.validate(assets);location(it.subjectId,it.unitId)}
     }
     /** Conflicts reject rather than rewriting a restored record behind an active editor. */
     fun merge(other: StudyWorkspace): StudyWorkspace {
@@ -33,11 +35,11 @@ import kotlinx.serialization.Serializable
         }
         val known=attachments.associateBy {it.id}
         val incoming=other.attachments.map {asset->known[asset.id]?.also {require(it.hasSameContent(asset)) {"Attachment content descriptor conflict"}} ?: asset}
-        return StudyWorkspace(combine(examinations,other.examinations){it.id},combine(attachments,incoming){it.id},combine(audioNotes,other.audioNotes){it.id},combine(audioPlaylists,other.audioPlaylists){it.id},combine(assessments,other.assessments){it.id})
+        return StudyWorkspace(combine(examinations,other.examinations){it.id},combine(attachments,incoming){it.id},combine(audioNotes,other.audioNotes){it.id},combine(audioPlaylists,other.audioPlaylists){it.id},combine(assessments,other.assessments){it.id},combine(documents,other.documents){it.id})
     }
     fun withoutSubject(subject: String): StudyWorkspace {
         val tracks=audioNotes.filter { it.subjectId!=subject }
-        return copy(examinations=examinations.filter { it.subjectId!=subject },audioNotes=tracks,audioPlaylists=audioPlaylists.filter { it.subjectId!=subject }.map { it.copy(trackIds=it.trackIds.filter { id -> tracks.any { t -> t.id==id } }) })
+        return copy(documents=documents.filter {it.subjectId!=subject},examinations=examinations.filter { it.subjectId!=subject },audioNotes=tracks,audioPlaylists=audioPlaylists.filter { it.subjectId!=subject }.map { it.copy(trackIds=it.trackIds.filter { id -> tracks.any { t -> t.id==id } }) })
     }
-    fun detachUnit(unit: String) = copy(examinations=examinations.map { it.copy(topics=it.topics.map { t -> if(t.unitId==unit) t.copy(unitId=null) else t }) },audioNotes=audioNotes.map { if(it.unitId==unit) it.copy(unitId=null) else it },audioPlaylists=audioPlaylists.map { if(it.unitId==unit) it.copy(unitId=null) else it })
+    fun detachUnit(unit: String) = copy(documents=documents.map {if(it.unitId==unit)it.copy(unitId=null) else it},examinations=examinations.map { it.copy(topics=it.topics.map { t -> if(t.unitId==unit) t.copy(unitId=null) else t }) },audioNotes=audioNotes.map { if(it.unitId==unit) it.copy(unitId=null) else it },audioPlaylists=audioPlaylists.map { if(it.unitId==unit) it.copy(unitId=null) else it })
 }

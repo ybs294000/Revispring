@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.UUID
 
+val LocalOpenDocument = staticCompositionLocalOf<((com.studyapp.engine.DocumentTarget) -> Unit)?> { null }
 val LocalOpenNote = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /** Plain fields stay native. Formatting runs off the UI thread; WebView renders only safe content. */
@@ -129,10 +130,11 @@ val LocalOpenNote = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 @Composable private fun RichFrame(html: String, fontScale: Float, modifier: Modifier, tap: (() -> Unit)?, onReady: (String, Int, Int) -> Unit, onFailed: () -> Unit) {
     val openNote = LocalOpenNote.current
+    val openDocument = LocalOpenDocument.current
     val ready = rememberUpdatedState(onReady)
     val failed = rememberUpdatedState(onFailed)
     AndroidView(factory = { context -> RichWebView(context, { token, height, errors -> ready.value(token, height, errors) }, { failed.value() }) },
-        modifier = modifier.clipToBounds(), onRelease = { it.dispose() }, update = { it.onContentTap = tap; it.onOpenNote = openNote; it.showDocument(html, fontScale) })
+        modifier = modifier.clipToBounds(), onRelease = { it.dispose() }, update = { it.onContentTap = tap; it.onOpenNote = openNote; it.onOpenDocument = openDocument; it.showDocument(html, fontScale) })
 }
 
 private fun Color.hex(): String = String.format(Locale.ROOT, "#%06x", toArgb() and 0xffffff)
