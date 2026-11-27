@@ -46,6 +46,25 @@ val MIGRATION_5_6 = object : Migration(5,6) {
         require(old.audioPlaylists.find { it.id==next.id }==expected) { "This playlist changed. Reopen it before editing." }
         old.copy(audioPlaylists=old.audioPlaylists.filterNot { it.id==next.id }+next)
     }
+    suspend fun assess(attempt: Attempt,questionId: String,score: Int,expectedSequence: Int,comment: String,preferences: Preferences,now: Long) = db.withTransaction {
+        val pack=repository.snapshot();require(pack.attempts.find {it.id==attempt.id}==attempt && attempt.finishedAt!=null) {"The attempt is unavailable or changed"}
+        val old=pack.workspace.assessments.filter {it.attemptId==attempt.id && it.questionId==questionId}
+        val last=old.maxByOrNull {it.sequence};require((last?.sequence ?: 0)==expectedSequence) {"This assessment changed. Reopen it before saving."}
+        val revision=AssessmentRevision(attemptId=attempt.id,questionId=questionId,sequence=expectedSequence+1,scorePermille=score,at=maxOf(now,attempt.finishedAt!!,last?.at ?: 0),comment=comment)
+        val next=pack.workspace.copy(assessments=pack.workspace.assessments+revision)
+        AssessmentHistory.validate(next.assessments,pack.attempts);WorkspaceStorage.write(db,next)
+        val question=attempt.questions.find {it.id==questionId} ?: error("Question unavailable")
+        val source=pack.quizzes.find {it.id==attempt.quizId}
+        if(preferences.revisionEnabled && preferences.quizRevision && source!=null && source.questions.any {ReviewContent.same(it,question)} && pack.subjects.any {it.id==source.subjectId && !it.archived} && RecallContext.from(pack).resolve(RecallContext.from(pack).target(source,questionId),preferences).included) {
+            val previous=pack.reviews.find {it.questionId==questionId}
+            if((previous?.lastReviewedAt ?: 0)<=revision.at) {
+                val reviewed=RevisionScheduler.fromQuiz(previous,source.id,question,score==1000,revision.at)
+                db.dao().put(ReviewRow(questionId,PayloadStorage.encode(db,reviewed)))
+                val log=ReviewLog(questionId=questionId,at=revision.at,rating=if(score==1000)Rating.GOOD else Rating.AGAIN,nextDueAt=reviewed.dueAt,source="QUIZ")
+                db.dao().put(ReviewLogRow(log.id,PayloadStorage.encode(db,log)))
+            }
+        }
+    }
     /** Playback checkpoints cannot overwrite concurrent edits to titles or bookmarks. */
     suspend fun recordPosition(id: String,position: Long) = recordPositions(mapOf(id to position))
     suspend fun recordPositions(positions: Map<String,Long>) = db.withTransaction {

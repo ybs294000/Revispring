@@ -62,6 +62,12 @@ fun Library.asPack(preferences: Preferences? = null) = StudyPack(subjects=subjec
         pack.reviews.filter { it.quizId == quiz.id }.forEach { dao.deleteReview(it.questionId) }
         reviews.filter { it.quizId == quiz.id }.forEach { dao.put(ReviewRow(it.questionId, PayloadStorage.encode(db, it))) }
     }
+    suspend fun saveQuestion(quizId: String,next: Question,expected: Question?) = db.withTransaction {
+        val quiz=dao.quiz(quizId)?.let {PayloadStorage.decode<Quiz>(db,it.payload)} ?: error("Quiz no longer exists")
+        require(quiz.questions.find {it.id==next.id}==expected) {"This question changed. Reopen it before saving."}
+        val questions=if(expected==null)quiz.questions+next else quiz.questions.map {if(it.id==next.id)next else it}
+        save(quiz.copy(questions=questions))
+    }
     suspend fun deleteSubject(id: String) = db.withTransaction {
         WorkspaceStorage.write(db,WorkspaceStorage.read(db).withoutSubject(id))
         ContentStorage.cleanupSubject(db, id)
@@ -89,7 +95,7 @@ fun Library.asPack(preferences: Preferences? = null) = StudyPack(subjects=subjec
     suspend fun retry(id: String, now: Long): Attempt = db.withTransaction {
         val old = loadAttempt(id)
         require(old.finishedAt != null) { "Finish the attempt first" }
-        val q = QuizEngine.retryQuiz(old)
+        val q = QuizEngine.retryQuiz(old,assessments=WorkspaceStorage.read(db).assessments)
         q.validate(false)
         val a = QuizEngine.start(q, now = now).copy(quizId = old.quizId)
         dao.put(AttemptRow(a.id, PayloadStorage.encode(db, a))); a
@@ -109,7 +115,9 @@ fun Library.asPack(preferences: Preferences? = null) = StudyPack(subjects=subjec
                 next.questions.filter { q -> source?.questions?.any { ReviewContent.same(it, q) } == true }.forEach { q ->
                     val state = dao.review(q.id)?.let { PayloadStorage.decode<ReviewState>(db, it.payload) }
                     if ((state?.lastReviewedAt ?: 0) > finished) return@forEach
-                    val correct = Grading.question(q, next.answers[q.id] ?: Answer(), next.config).correct
+                    val grade=Grading.question(q,next.answers[q.id] ?: Answer(),next.config)
+                    if(grade.pending)return@forEach
+                    val correct=grade.correct
                     val reviewed = RevisionScheduler.fromQuiz(state, next.quizId, q, correct, finished)
                     dao.put(ReviewRow(q.id, PayloadStorage.encode(db, reviewed)))
                     val log = ReviewLog(questionId = q.id, at = finished, rating = if (correct) Rating.GOOD else Rating.AGAIN, nextDueAt = reviewed.dueAt, source = "QUIZ")

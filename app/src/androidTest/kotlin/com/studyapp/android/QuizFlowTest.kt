@@ -102,7 +102,7 @@ import org.junit.runner.RunWith
         rule.onNode(hasSetTextAction() and hasText("Question")).performTextInput("What stores genetic information?")
         rule.onNodeWithText("Option 1").performScrollTo().performTextInput("DNA")
         rule.onNodeWithText("Option 2").performScrollTo().performTextInput("Water")
-        rule.onAllNodes(isToggleable())[0].performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Mark option 1 correct").performScrollTo().performClick()
         rule.onNodeWithText("Save question").performScrollTo().performClick()
         waitFor("What stores genetic information?")
         rule.onNodeWithText("Start quiz").performScrollTo().performClick()

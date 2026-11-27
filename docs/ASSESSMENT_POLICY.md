@@ -1,6 +1,6 @@
 # Advanced assessment contract — Phase Six implementation plan
 
-This document specifies the next stage; the new types are not yet implemented in app sources. The published 1.3 choice engine and its version-one historical results remain the verified baseline.
+The new types are implemented on the private phase-six branch. Core and native acceptance results are recorded in PHASE_SIX.md and VERIFICATION.md. The published 1.3 APK remains unchanged; this document describes unreleased 1.4 behavior.
 
 ## Objective rules
 
@@ -21,3 +21,12 @@ Exclude pending/descriptive self scores from objective quiz-accuracy analytics. 
 Attach a bounded stable-ID passage/case context to relevant questions; equal shared IDs must have equal definitions within a quiz/attempt. Current edits cannot rewrite an already-snapshotted attempt. Authoring changes to one shared passage should create a new context for that question unless an explicit bulk operation is provided.
 
 Keep old CSV input and add an explicitly versioned CSV representation for structured fields; never silently drop a new answer specification on export. Cover exact grading boundaries, invalid references, partial credit, negative/hint marking, timed pending completion, immutable assessment revisions, old-format regressions, recreation, import/export and final UI flows.
+
+
+## Response persistence and authoring
+
+Typed responses update local UI immediately and enter a single-owner pending buffer with stable attempt/question IDs, input timestamps and sequence numbers. A 300 ms idle save coalesces typing. Navigation, checking, submission, lifecycle pause and timer processing flush pending responses first. An older persistence acknowledgement cannot remove newer input. Past-deadline input is not admitted to the buffer, and a failed save prevents a deliberate quiz action from silently grading stale text. Failed saves remain visible with retry; a process killed before the brief save interval cannot be promised every final keystroke.
+
+Question publication compares the expected definition inside a Room transaction and merges into the latest quiz, preserving unrelated question edits. Type changes warn before replacing an existing answer setup. Image picker results re-check current fields and can target passages, matching items and descriptive models. Context changes clone the embedded passage identity rather than silently rewriting other questions. Ordinary authoring fields and typed responses are exercised across activity recreation.
+
+Self-assessment percentages accept one decimal place without truncation and retain integer per-mille scores. Objective analytics exclude descriptive self scores; written/pending/assessed counts remain visible separately, and written activity still contributes to the study calendar/streak.

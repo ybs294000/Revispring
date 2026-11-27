@@ -45,11 +45,12 @@ import java.time.ZoneId
             }
             else -> {
                 Text(quizzes[review.quizId]?.title ?: "Quiz", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                question.context?.let {Text(it.title,style=MaterialTheme.typography.titleMedium);RichContent(it.text)}
                 RichContent(question.prompt, style = MaterialTheme.typography.headlineSmall)
                 question.options.forEach { option -> OutlinedCard(Modifier.fillMaxWidth()) { RichContent(option.text, Modifier.padding(16.dp)) } }
                 if (!revealed) Button({ revealed = true }, Modifier.fillMaxWidth()) { Text("Reveal answer") }
                 else {
-                    RichContent("Correct: " + question.options.filter { it.id in question.correctIds }.joinToString("; ") { it.text }, style = MaterialTheme.typography.titleMedium)
+                    RichContent((if(question.type==QuestionType.DESCRIPTIVE)"Model answer: " else "Correct: ") + QuestionText.correct(question), style = MaterialTheme.typography.titleMedium)
                     if (question.explanation.isNotBlank()) RichContent(question.explanation)
                     Text("How well did you remember?", style = MaterialTheme.typography.titleMedium)
                     Rating.entries.forEach { rating ->

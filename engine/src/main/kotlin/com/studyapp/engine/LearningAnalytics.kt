@@ -4,10 +4,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-data class ActivityDay(val date: LocalDate, val answered: Int, val correct: Int, val skipped: Int, val reviews: Int, val recalled: Int, val focusMillis: Long) {
-    val active: Boolean get() = answered + skipped + reviews > 0 || focusMillis > 0
+data class ActivityDay(val date: LocalDate, val answered: Int, val correct: Int, val skipped: Int, val reviews: Int, val recalled: Int, val focusMillis: Long,val written: Int=0,val pendingWritten: Int=0,val assessedWritten: Int=0) {
+    val active: Boolean get() = answered + skipped + reviews + written > 0 || focusMillis > 0
 }
-data class TopicPractice(val subjectId: String?, val unitId: String?, val title: String, val answered: Int, val correct: Int, val reviews: Int, val recalled: Int) {
+data class TopicPractice(val subjectId: String?, val unitId: String?, val title: String, val answered: Int, val correct: Int, val reviews: Int, val recalled: Int,val written: Int=0,val pendingWritten: Int=0,val assessedWritten: Int=0) {
     val evidence: Int get() = answered + reviews
     val quizAccuracy: Double? get() = if (answered == 0) null else correct.toDouble() / answered
     val selfReportedRecall: Double? get() = if (reviews == 0) null else recalled.toDouble() / reviews
@@ -19,7 +19,7 @@ data class LearningReport(val days: List<ActivityDay>, val topics: List<TopicPra
 
 /** Objective accuracy and self-rated recall remain separate; deleted content keeps historical evidence. */
 object LearningAnalytics {
-    private data class Evidence(val at: Long, val subject: String?, val unit: String?, val answered: Int = 0, val correct: Int = 0, val skipped: Int = 0, val reviews: Int = 0, val recalled: Int = 0)
+    private data class Evidence(val at: Long, val subject: String?, val unit: String?, val answered: Int = 0, val correct: Int = 0, val skipped: Int = 0, val reviews: Int = 0, val recalled: Int = 0,val written: Int=0,val pendingWritten: Int=0,val assessedWritten: Int=0)
     fun report(pack: StudyPack, preferences: Preferences, now: Long, zone: ZoneId, days: Int = 90): LearningReport {
         require(validTime(now) && days in 7..366)
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -33,9 +33,11 @@ object LearningAnalytics {
         val evidence = buildList {
             pack.attempts.filter { it.finishedAt?.let { at -> at in from..now } == true }.forEach { attempt ->
                 val quiz = quizzes[attempt.quizId]
+                val assessed=if(attempt.questions.any {it.type==QuestionType.DESCRIPTIVE})AssessmentHistory.grades(attempt,pack.workspace.assessments) else emptyMap()
                 attempt.questions.forEach { question ->
-                    val grade = attempt.gradeSnapshots[question.id] ?: Grading.question(question,attempt.answers[question.id] ?: Answer(),attempt.config)
-                    add(Evidence(attempt.finishedAt!!,quiz?.subjectId,quiz?.chapterId,if (grade.skipped) 0 else 1,if (grade.correct) 1 else 0,if (grade.skipped) 1 else 0))
+                    val grade = assessed[question.id] ?: attempt.gradeSnapshots[question.id] ?: Grading.question(question,attempt.answers[question.id] ?: Answer(),attempt.config)
+                    if(question.type==QuestionType.DESCRIPTIVE) add(Evidence(attempt.finishedAt!!,quiz?.subjectId,quiz?.chapterId,written=if(grade.skipped)0 else 1,pendingWritten=if(grade.pending)1 else 0,assessedWritten=if(grade.selfAssessed)1 else 0))
+                    else add(Evidence(attempt.finishedAt!!,quiz?.subjectId,quiz?.chapterId,if (grade.skipped) 0 else 1,if (grade.correct) 1 else 0,if (grade.skipped) 1 else 0))
                 }
             }
             pack.learningEvents.filter { it.at in from..now }.forEach { event -> add(Evidence(event.at,event.snapshot.subjectId,units[event.snapshot.sourceId],reviews=1,recalled=if (event.rating == Rating.AGAIN) 0 else 1)) }
@@ -49,9 +51,9 @@ object LearningAnalytics {
         val focus = focusDays(pack.sessions,first,today,zone,now)
         val activity = (0 until days).map { offset ->
             val date=first.plusDays(offset.toLong());val events=byDay[date].orEmpty()
-            ActivityDay(date,events.sumOf { it.answered },events.sumOf { it.correct },events.sumOf { it.skipped },events.sumOf { it.reviews },events.sumOf { it.recalled },focus[date] ?: 0)
+            ActivityDay(date,events.sumOf { it.answered },events.sumOf { it.correct },events.sumOf { it.skipped },events.sumOf { it.reviews },events.sumOf { it.recalled },focus[date] ?: 0,events.sumOf {it.written},events.sumOf {it.pendingWritten},events.sumOf {it.assessedWritten})
         }
-        fun topic(subject: String?, unit: String?, title: String, values: List<Evidence>) = TopicPractice(subject,unit,title,values.sumOf { it.answered },values.sumOf { it.correct },values.sumOf { it.reviews },values.sumOf { it.recalled })
+        fun topic(subject: String?, unit: String?, title: String, values: List<Evidence>) = TopicPractice(subject,unit,title,values.sumOf { it.answered },values.sumOf { it.correct },values.sumOf { it.reviews },values.sumOf { it.recalled },values.sumOf {it.written},values.sumOf {it.pendingWritten},values.sumOf {it.assessedWritten})
         val topics = evidence.groupBy { it.subject }.map { (id, values) -> topic(id,null,subjectNames[id] ?: "Deleted or unavailable subject",values) }.sortedBy { it.title.lowercase() }
         val topicUnits = evidence.filter { it.unit != null }.groupBy { it.subject to it.unit }.map { (key, values) -> topic(key.first,key.second,unitNames[key.second] ?: "Unavailable unit",values) }.sortedBy { it.title.lowercase() }
         val forecastCounts = RecallNotifications.entries(pack,preferences,zone).filter { it.policy.included }.groupingBy { entry -> maxOf(today,Instant.ofEpochMilli(entry.dueAt).atZone(zone).toLocalDate()) }.eachCount()
@@ -64,6 +66,7 @@ object LearningAnalytics {
         val recommendations=buildList {
             if (forecast.first().items>0) add("Review ${forecast.first().items} due item(s); the daily limit still applies.")
             topics.filter { it.evidence>=5 && (it.practiceIndicator ?: 1.0)<0.6 && pack.subjects.any { s -> s.id==it.subjectId && !s.archived } }.sortedBy { it.practiceIndicator }.take(3).forEach { add("Revisit ${it.title}: recent practice suggests it needs attention (${it.evidence} observations).") }
+            val pending=activity.sumOf {it.pendingWritten};if(pending>0)add("Self-assess $pending written response(s) against their models and rubrics.")
             if (evidence.isEmpty()) add("Complete a quiz or review to start building a practice history.")
             if (activity.takeLast(7).sumOf { it.focusMillis }==0L) add("Try a short focus session; reading time is not guessed from screen activity.")
         }

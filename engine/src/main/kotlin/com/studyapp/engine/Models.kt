@@ -11,7 +11,11 @@ private val idPattern = Regex("[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}")
 fun validId(value: String): Boolean = idPattern.matches(value)
 @Serializable data class Subject(val id: String = newId(), val name: String, val archived: Boolean = false)
 @Serializable data class Chapter(val id: String = newId(), val subjectId: String, val name: String)
-@Serializable enum class QuestionType { SINGLE, MULTIPLE, TRUE_FALSE }
+@Serializable enum class QuestionType(val label: String) {
+    SINGLE("Single choice"), MULTIPLE("Multiple choice"), TRUE_FALSE("True / false"),
+    NUMERICAL("Numerical"), FILL_BLANKS("Fill in blanks"), MATCHING("Matching"), ORDERING("Ordering"), DESCRIPTIVE("Descriptive");
+    val isChoice: Boolean get() = this==SINGLE || this==MULTIPLE || this==TRUE_FALSE
+}
 @Serializable data class Option(val id: String = newId(), val text: String)
 @Serializable data class Marking(val correct: Long = 1000, val wrong: Long = 0, val hintPenalty: Long = 0) {
     fun validate() {
@@ -22,17 +26,40 @@ fun validId(value: String): Boolean = idPattern.matches(value)
 }
 @Serializable data class Question(
     val id: String = newId(), val prompt: String, val type: QuestionType = QuestionType.SINGLE,
-    val options: List<Option>, val correctIds: Set<String>, val explanation: String = "",
+    val options: List<Option> = emptyList(), val correctIds: Set<String> = emptySet(), val explanation: String = "",
     val hint: String = "", val marking: Marking? = null,
+    val numerical: NumericalSpec? = null, val blanks: List<TextBlank> = emptyList(),
+    val matching: MatchingSpec? = null, val correctOrder: List<String> = emptyList(),
+    val descriptive: DescriptiveSpec? = null, val context: QuestionContext? = null,
 ) {
     fun validate() {
         require(validId(id) && prompt.isNotBlank()) { "Question needs an identifier and prompt" }
         require(prompt.length <= 100_000 && explanation.length <= 100_000 && hint.length <= 100_000) { "Question text too long" }
-        require(options.size in 2..12 && options.all { validId(it.id) && it.text.isNotBlank() && it.text.length <= 20_000 }) { "Provide 2–12 nonempty options" }
-        require(options.map { it.id }.toSet().size == options.size) { "Duplicate option identifiers" }
-        require(correctIds.isNotEmpty() && options.map { it.id }.containsAll(correctIds)) { "Select valid correct answers" }
-        require(type == QuestionType.MULTIPLE || correctIds.size == 1) { "Select exactly one correct answer" }
-        require(type != QuestionType.TRUE_FALSE || (options.size == 2 && options.map { it.text.lowercase() }.toSet() == setOf("true", "false"))) { "True/false requires True and False options" }
+        require(numerical==null || type==QuestionType.NUMERICAL)
+        require(blanks.isEmpty() || type==QuestionType.FILL_BLANKS)
+        require(matching==null || type==QuestionType.MATCHING)
+        require(correctOrder.isEmpty() || type==QuestionType.ORDERING)
+        require(descriptive==null || type==QuestionType.DESCRIPTIVE)
+        context?.validate()
+        if(type.isChoice || type==QuestionType.ORDERING) {
+            require(options.size in 2..12 && options.all {validId(it.id) && it.text.isNotBlank() && it.text.length<=20000}) {"Provide 2–12 nonempty options"}
+            require(options.map {it.id}.distinct().size==options.size) {"Duplicate option identifiers"}
+        } else require(options.isEmpty()) {"This question type does not use choice options"}
+        if(type.isChoice) {
+            require(correctIds.isNotEmpty() && options.map {it.id}.containsAll(correctIds)) {"Select valid correct answers"}
+            require(type==QuestionType.MULTIPLE || correctIds.size==1) {"Select exactly one correct answer"}
+            require(type!=QuestionType.TRUE_FALSE || (options.size==2 && options.map {it.text.lowercase(java.util.Locale.ROOT)}.toSet()==setOf("true","false"))) {"True/false requires True and False options"}
+        } else {
+            require(correctIds.isEmpty())
+            when(type) {
+                QuestionType.NUMERICAL -> requireNotNull(numerical) {"Provide a numerical answer"}.validate()
+                QuestionType.FILL_BLANKS -> {require(blanks.size in 1..12 && blanks.map {it.id}.distinct().size==blanks.size);blanks.forEach {it.validate()}}
+                QuestionType.MATCHING -> requireNotNull(matching) {"Provide matching pairs"}.validate()
+                QuestionType.ORDERING -> require(correctOrder.size==options.size && correctOrder.toSet()==options.map {it.id}.toSet()) {"Provide a complete correct order"}
+                QuestionType.DESCRIPTIVE -> requireNotNull(descriptive) {"Provide a model answer"}.validate()
+                else -> error("Unknown assessment type")
+            }
+        }
         marking?.validate()
     }
 }
@@ -59,10 +86,17 @@ fun validId(value: String): Boolean = idPattern.matches(value)
         require(title.length <= 300 && questions.size <= 2000) { "Quiz is too large" }
         require(allowEmpty || questions.isNotEmpty()) { "Add at least one question" }
         require(questions.map { it.id }.toSet().size == questions.size) { "Duplicate question identifiers" }
-        config.validate(); questions.forEach { it.validate() }
+        config.validate(); questions.forEach { it.validate() };validateQuestionContexts(questions)
     }
 }
-@Serializable data class Answer(val selected: Set<String> = emptySet(), val hinted: Boolean = false)
+@Serializable data class Answer(
+    val selected: Set<String> = emptySet(), val hinted: Boolean = false,
+    val text: String = "", val blanks: Map<String,String> = emptyMap(),
+    val matches: Map<String,String> = emptyMap(), val order: List<String> = emptyList(),
+    val selfMarkPermille: Int? = null,
+) {
+    val hasResponse: Boolean get()=selected.isNotEmpty() || text.isNotBlank() || blanks.values.any {it.isNotBlank()} || matches.isNotEmpty() || order.isNotEmpty()
+}
 @Serializable data class Attempt(
     val id: String = newId(), val quizId: String, val title: String,
     val questions: List<Question>, val config: QuizConfig, val startedAt: Long,
@@ -70,8 +104,8 @@ fun validId(value: String): Boolean = idPattern.matches(value)
     val gradingVersion: Int = 1, val gradeSnapshots: Map<String, Grade> = emptyMap(), val resultSnapshot: Result? = null,
     val index: Int = 0, val visitedAt: Map<String, Long> = emptyMap(), val finishedAt: Long? = null,
 )
-@Serializable data class Grade(val earned: Long, val maximum: Long, val correct: Boolean, val skipped: Boolean)
-@Serializable data class Result(val earned: Long, val maximum: Long, val percent: Double, val passed: Boolean, val correct: Int, val skipped: Int)
+@Serializable data class Grade(val earned: Long, val maximum: Long, val correct: Boolean, val skipped: Boolean, val pending: Boolean=false, val selfAssessed: Boolean=false)
+@Serializable data class Result(val earned: Long, val maximum: Long, val percent: Double, val passed: Boolean, val correct: Int, val skipped: Int, val pending: Int=0, val selfAssessed: Int=0)
 @Serializable enum class Rating { AGAIN, HARD, GOOD, EASY }
 @Serializable data class ReviewState(
     val questionId: String, val quizId: String, val dueAt: Long,

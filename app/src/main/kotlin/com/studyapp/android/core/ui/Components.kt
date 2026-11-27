@@ -70,7 +70,7 @@ fun seconds(value: Long): String { val s = (value.coerceAtLeast(0) + 999) / 1000
             NumberField("Exam timer seconds (0 = off)", total, { total = it })
             NumberField("Question timer seconds (0 = off)", perQuestion, { perQuestion = it })
             NumberField("Passing percentage", pass, { pass = it })
-            SwitchRow("Partial credit", config.partialCredit, "Multiple-choice only; incorrect selections reduce credit.") { config = config.copy(partialCredit = it) }
+            SwitchRow("Partial credit", config.partialCredit, "Partial credit for multiple-choice, blanks, matching and ordering. Incorrect multiple-choice selections reduce credit.") { config = config.copy(partialCredit = it) }
             SwitchRow("Allow negative final score", config.allowNegativeTotal) { config = config.copy(allowNegativeTotal = it) }
             SwitchRow("Allow hints", config.hints) { config = config.copy(hints = it) }
             SwitchRow("Shuffle questions", config.shuffleQuestions) { config = config.copy(shuffleQuestions = it) }

@@ -52,7 +52,7 @@ object SelectedBundle {
             reviewLogs = if (includeHistory) library.reviewLogs.filter { it.questionId in questionIds } else emptyList(),
             learningStates = if (includeHistory) library.learningStates.filter { it.sourceId in sourceIds } else emptyList(),
             learningEvents = if (includeHistory) library.learningEvents.filter { it.snapshot.sourceId in sourceIds } else emptyList(),
-            workspace=workspace,
+            workspace=workspace.copy(assessments=if(includeHistory)library.workspace.assessments.filter {it.attemptId in attempts.map {a->a.id}} else emptyList()),
         ).also(Portability::validate)
     }
 }

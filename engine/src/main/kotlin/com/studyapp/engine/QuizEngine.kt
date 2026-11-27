@@ -6,7 +6,8 @@ import kotlin.random.Random
 
 object Grading {
     fun question(q: Question, a: Answer, config: QuizConfig): Grade {
-        q.validate(); config.validate()
+        if(!q.type.isChoice)return AdvancedGrading.question(q,a,config)
+        q.validate(); config.validate();a.validateFor(q)
         require(q.options.map { it.id }.containsAll(a.selected)) { "Answer contains an unknown option" }
         require(q.type == QuestionType.MULTIPLE || a.selected.size <= 1) { "Only one answer is allowed" }
         val m = q.marking ?: config.marking
@@ -31,13 +32,13 @@ object Grading {
     }
     fun result(a: Attempt): Result = a.resultSnapshot ?: calculate(a)
     fun calculate(a: Attempt): Result {
-        require(a.gradingVersion == 1) { "Unsupported grading version" }
+        require(a.gradingVersion in 1..2 && (a.gradingVersion==2 || a.questions.all {it.type.isChoice})) { "Unsupported grading version" }
         val grades = a.questions.map { question(it, a.answers[it.id] ?: Answer(), a.config) }
         val sum = grades.sumOf { it.earned }
         val earned = if (a.config.allowNegativeTotal) sum else sum.coerceAtLeast(0)
         val max = grades.sumOf { it.maximum }
         val percent = if (max == 0L) 0.0 else (earned.toDouble() * 100 / max).coerceIn(0.0, 100.0)
-        return Result(earned, max, percent, percent >= a.config.passPercent, grades.count { it.correct }, grades.count { it.skipped })
+        return Result(earned, max, percent, grades.none {it.pending} && percent >= a.config.passPercent, grades.count { it.correct }, grades.count { it.skipped },grades.count {it.pending},grades.count {it.selfAssessed})
     }
 }
 
@@ -45,8 +46,8 @@ object QuizEngine {
     fun start(quiz: Quiz, config: QuizConfig = quiz.config, now: Long, random: Random = Random.Default): Attempt {
         quiz.validate(false); config.validate(); require(validTime(now))
         val ordered = if (config.shuffleQuestions) quiz.questions.shuffled(random) else quiz.questions
-        val qs = ordered.map { if (config.shuffleOptions) it.copy(options = it.options.shuffled(random)) else it }
-        return Attempt(quizId = quiz.id, title = quiz.title, questions = qs, config = config, startedAt = now, visitedAt = mapOf(qs.first().id to now))
+        val qs=ordered.map {q->q.copy(options=if(config.shuffleOptions || q.type==QuestionType.ORDERING)q.options.shuffled(random) else q.options,matching=q.matching?.let {if(config.shuffleOptions)it.copy(left=it.left.shuffled(random),right=it.right.shuffled(random)) else it})}
+        return Attempt(quizId = quiz.id, title = quiz.title, questions = qs, config = config, startedAt = now, visitedAt = mapOf(qs.first().id to now),gradingVersion=if(qs.any {!it.type.isChoice || it.context!=null})2 else 1)
     }
     fun totalDeadline(a: Attempt): Long? = a.config.totalSeconds.takeIf { it > 0 }?.let { minOf(MAX_EPOCH_MILLIS, a.startedAt + it * 1000L) }
     fun questionDeadline(a: Attempt, id: String): Long? = a.config.questionSeconds.takeIf { it > 0 }?.let { seconds -> a.visitedAt[id]?.let { minOf(MAX_EPOCH_MILLIS, it + seconds * 1000L) } }
@@ -60,12 +61,29 @@ object QuizEngine {
         val current = tick(a, now)
         val q = current.questions[current.index]
         if (current.finishedAt != null || q.id in current.locked) return current
+        require(q.type.isChoice) {"This question uses a structured answer"}
         require(q.options.any { it.id == optionId })
         val old = current.answers[q.id] ?: Answer()
         val ids = if (q.type == QuestionType.MULTIPLE) {
             if (optionId in old.selected) old.selected - optionId else old.selected + optionId
         } else setOf(optionId)
         return current.copy(answers = current.answers + (q.id to old.copy(selected = ids)))
+    }
+    fun answer(a: Attempt,response: Answer,now: Long): Attempt = answerQuestion(a,a.questions[a.index].id,response,now)
+    fun answerQuestion(a: Attempt,questionId: String,response: Answer,now: Long): Attempt {
+        val current=tick(a,now);val q=current.questions.find {it.id==questionId} ?: error("Question unavailable")
+        if(current.finishedAt!=null || q.id in current.locked)return current
+        require(q.id in current.visitedAt) {"Visit the question before answering"}
+        require(!q.type.isChoice && response.selfMarkPermille==null) {"Use the choice or self-assessment action"}
+        val value=response.copy(hinted=current.answers[q.id]?.hinted ?: false);Grading.question(q,value,current.config)
+        return current.copy(answers=current.answers+(q.id to value))
+    }
+    fun selfAssess(a: Attempt,scorePermille: Int,now: Long): Attempt {
+        val current=tick(a,now);val q=current.questions[current.index]
+        if(current.finishedAt!=null)return current
+        require(current.config.immediateFeedback && q.id in current.locked && q.type==QuestionType.DESCRIPTIVE && scorePermille in 0..1000)
+        val old=requireNotNull(current.answers[q.id]);require(old.text.isNotBlank())
+        return current.copy(answers=current.answers+(q.id to old.copy(selfMarkPermille=scorePermille)))
     }
     fun hint(a: Attempt, now: Long): Attempt {
         val current = tick(a, now); val q = current.questions[current.index]
@@ -93,11 +111,11 @@ object QuizEngine {
         val current = tick(a, now); val id = current.questions[current.index].id
         if (current.finishedAt != null || id in current.locked) return current
         val old = current.answers[id] ?: return current
-        return current.copy(answers = current.answers + (id to old.copy(selected = emptySet())))
+        return current.copy(answers = current.answers + (id to Answer(hinted=old.hinted)))
     }
-    fun retryQuiz(a: Attempt, id: String = newId()): Quiz = Quiz(
+    fun retryQuiz(a: Attempt, id: String = newId(), assessments: List<AssessmentRevision> = emptyList()): Quiz = Quiz(
         id = id, subjectId = "retry", title = "Retry · ${a.title}".take(300), config = a.config,
-        questions = a.questions.filter { !Grading.question(it, a.answers[it.id] ?: Answer(), a.config).correct },
+        questions = AssessmentHistory.grades(a,assessments).let {grades->a.questions.filter {grades[it.id]?.let {g->!g.correct && !g.pending}==true}},
     )
 }
 

@@ -43,6 +43,7 @@ import java.util.Locale
         item { PageTitle("Learning insights","Your local practice history. No tracking service or AI is involved.") }
         item { Text("Last 90 days",style=MaterialTheme.typography.titleLarge)
             Text("${value.days.sumOf { it.answered }} quiz answers · ${value.days.sumOf { it.reviews }} self-rated reviews")
+            if(value.days.sumOf {it.written}>0)Text("${value.days.sumOf {it.written}} written responses · ${value.days.sumOf {it.pendingWritten}} awaiting self-assessment")
             Text("${"%.1f".format(Locale.ROOT,value.days.sumOf { it.focusMillis }/3600000.0)} focus hours · ${value.currentStreak}-day current streak · ${value.longestStreak}-day best in this window")
         }
         item {
@@ -50,7 +51,7 @@ import java.util.Locale
             Text("Darker cells mean more recorded activity. Select a day below for exact counts.",style=MaterialTheme.typography.bodySmall)
             Canvas(Modifier.fillMaxWidth().height(170.dp).padding(vertical=8.dp).semantics { contentDescription="90-day study activity calendar. Exact daily values are available using the day selector below." }) {
                 val columns=13;val cellW=size.width/columns;val cellH=size.height/7
-                val strength=value.days.map { it.answered+it.skipped+it.reviews+(it.focusMillis/1500000).toInt() }
+                val strength=value.days.map { it.answered+it.skipped+it.reviews+it.written+(it.focusMillis/1500000).toInt() }
                 val max=strength.maxOrNull()?.coerceAtLeast(1) ?: 1
                 value.days.forEachIndexed { index,_ ->
                     drawRect(accent.copy(alpha=if (strength[index]==0) .08f else .25f+.75f*strength[index]/max),Offset(index/7*cellW,index%7*cellH),Size((cellW-3.dp.toPx()).coerceAtLeast(1f),(cellH-3.dp.toPx()).coerceAtLeast(1f)))
@@ -62,7 +63,7 @@ import java.util.Locale
                 OutlinedButton({ selected=(selected-1).coerceAtLeast(0) },enabled=selected>0) { Text("Previous day") }
                 OutlinedButton({ selected=(selected+1).coerceAtMost(value.days.lastIndex) },enabled=selected<value.days.lastIndex) { Text("Next day") }
             }
-            Text("${day.answered} answered · ${day.correct} fully correct · ${day.skipped} skipped · ${day.reviews} reviews · ${day.recalled} rated Hard/Good/Easy · ${day.focusMillis/60000} focus minutes")
+            Text("${day.answered} answered · ${day.correct} fully correct · ${day.skipped} skipped · ${day.reviews} reviews · ${day.recalled} rated Hard/Good/Easy · ${day.focusMillis/60000} focus minutes · ${day.written} written responses")
         }
         item { Text("Next steps",style=MaterialTheme.typography.titleLarge);value.recommendations.forEach { Text("• $it") } }
         item { Text("Subject practice",style=MaterialTheme.typography.titleLarge);Text("Accuracy is fully correct quiz answers out of answered questions. Recall is your own rating; neither proves mastery.",style=MaterialTheme.typography.bodySmall) }
@@ -80,6 +81,7 @@ import java.util.Locale
         Text(topic.title,style=MaterialTheme.typography.titleMedium)
         Text("Quiz accuracy: ${percent(topic.quizAccuracy)} (${topic.answered} answered)")
         Text("Self-rated recall: ${percent(topic.selfReportedRecall)} (${topic.reviews} reviews)")
+        if(topic.written>0)Text("Descriptive: ${topic.written} written · ${topic.pendingWritten} pending · ${topic.assessedWritten} self-assessed")
         val indicator=topic.practiceIndicator
         val label=when { indicator==null || topic.evidence<5 -> "Not enough evidence to suggest a level";indicator<.6 -> "Recent practice: needs attention";indicator<.85 -> "Recent practice: developing";else -> "Recent practice: consistent" }
         Text(label,style=MaterialTheme.typography.bodySmall)

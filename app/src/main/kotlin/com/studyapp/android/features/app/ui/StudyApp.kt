@@ -41,6 +41,7 @@ import com.studyapp.android.core.StudyTheme
     val now by vm.now.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val pending by vm.pendingImport.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {vm.flushAnswers()}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshReminders() }
     val latestState = rememberUpdatedState(state)
     val latestNow = rememberUpdatedState(now)

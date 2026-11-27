@@ -30,3 +30,37 @@ StudyDesk JSON and CSV are different formats and are not currently importable. N
 recallPolicies contains unique typed scopes: TYPE, SUBJECT, UNIT, QUIZ, QUESTION, DECK, CARD, NOTE, QA_BANK and QA_ITEM. The scope ID must resolve within the same pack; TYPE uses QUIZ/FLASHCARD/NOTE/SHEET/QA. Null inclusion/recurrence/notification/time fields inherit. Explicit exclusion can be overridden by a child inclusion, but an ancestor pause, global/type pause and archived subject suppress scheduled reviews and alerts. ADAPTIVE keeps native intervals, FIXED uses calendar-day intervals and WEEKDAYS uses chosen ISO weekday numbers. Native adaptive progress remains stored when an override is used; Again retains its short relearning retry. Snoozing and notification time do not change review eligibility. Deleted-content policies are pruned transactionally; historical snapshots remain independent.
 
 examPresets contains up to50 distinct, named, validated quiz configurations. A stale edit cannot overwrite a later saved preset. Presets and policies participate in full backups and transactional conflict checking. Selected sharing bundles omit these settings along with personal preferences. Purchase evidence, notification delivery claims and folder grants are never serialized into study packs. UI/worker/Pro conveniences still require their separate integration and acceptance tests.
+
+
+## Unreleased 1.4 / format6 extensions
+
+The public 1.3 APK accepts formats through5. The private phase-six branch writes StudyApp JSON format6 and accepts earlier published versions. This is a development format until the final 1.4 artifact is accepted. A workspace extension contains exams, audio descriptors/notes/playlists and immutable descriptive assessment revisions. Full history retains original attempt grade/result snapshots; later self scores are separate sequenced records. Binary ZIP version2 carries original audio/PDF files in addition to images; version1 remains readable. JSON has text, metadata and references, not the binary content. Use a portable ZIP for complete media backup; JSON import previews warn about absent files.
+
+Question types add NUMERICAL, FILL_BLANKS, MATCHING, ORDERING and DESCRIPTIVE. Their definitions use numerical tolerances, labeled blanks with accepted answers, stable-ID matching lists/maps, a correct ID order, or a descriptive model/rubric. An optional context embeds a passage/case ID, title, text and kind. Grading version1 remains valid for original choices; new-type attempts use version2. Written responses without an assessment are pending and cannot claim Passed. Self-assessed derived results are labeled and original completion results remain accessible.
+
+CSV continues to read the original nine-column version1 header. Export automatically uses version2 when structured types or a passage are present, adding one column:
+
+```text
+studyapp_csv_version,id,type,prompt,options_json,correct_ids_json,explanation,hint,marking_json,question_extras_json
+```
+
+Every row under that header has version2. question_extras_json is an object containing the optional numerical, blanks, matching, correctOrder, descriptive and context fields. It has the same definitions as the corresponding JSON question. Other choice columns remain present; structured questions use empty options/correct IDs except ordering, which uses its item options and an independent correctOrder list. Nested JSON must be RFC4180-quoted; multiline text and quotes round-trip. Use an app export as the exact template. Version1 cannot silently carry new types, and CSV does not carry quiz configuration or attempt/assessment history.
+
+Minimal numerical question in a format6 study pack:
+
+```json
+{
+  "format": "studyapp",
+  "version": 6,
+  "subjects": [{ "id": "science", "name": "Science" }],
+  "quizzes": [{
+    "id": "decimal-practice", "subjectId": "science", "title": "Decimals",
+    "questions": [{
+      "id": "three-tenths", "prompt": "Enter three tenths.", "type": "NUMERICAL",
+      "numerical": { "expected": "0.3", "absoluteTolerance": "0", "relativeTolerancePercent": "0" }
+    }]
+  }]
+}
+```
+
+Numerical input uses bounded finite decimal/scientific notation. Fill comparisons use NFC, collapsed whitespace and optional case sensitivity. Optional partial credit applies to matching, ordering and blanks as well as the existing multiple-choice policy. Word targets guide descriptive responses; they do not automatically assign correctness. See ASSESSMENT_POLICY.md for exact rules and preservation guarantees.

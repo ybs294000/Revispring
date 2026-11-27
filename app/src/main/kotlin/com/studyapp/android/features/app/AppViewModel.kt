@@ -11,6 +11,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
  data class AppState(val library: Library = Library(), val preferences: Preferences = Preferences(), val loaded: Boolean = false, val error: String? = null)
@@ -33,6 +35,11 @@ import javax.inject.Inject
     private val maintenance: StorageMaintenance,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
+    private val attemptOperations=Mutex()
+    private val answerEdits=AnswerEdits()
+    private var answerSaveJob: Job?=null
+    val savingAnswers=MutableStateFlow(false)
+    val answerSaveError=MutableStateFlow<String?>(null)
     private val reload = MutableStateFlow(0)
     val state = reload.flatMapLatest {
         combine(repository.library, settings.preferences) { l, p -> AppState(l, p, true) }
@@ -67,7 +74,7 @@ import javax.inject.Inject
             while (isActive) {
                 now.value = System.currentTimeMillis()
                 state.value.library.attempts.filter { it.finishedAt == null && (it.config.totalSeconds > 0 || it.config.questionSeconds > 0) }.forEach { a ->
-                    runCatching { repository.changeAttempt(a.id, (state.value.preferences.revisionEnabled && state.value.preferences.quizRevision), now.value) { it } }
+                    runCatching {attemptOperations.withLock {flushAnswersLocked(a.id);if(answerEdits.snapshot(a.id).isEmpty())repository.changeAttempt(a.id,(state.value.preferences.revisionEnabled && state.value.preferences.quizRevision),now.value){it}}}
                         .onFailure { if (it is CancellationException) throw it; message.value = it.message ?: "Could not save timer state" }
                 }
                 state.value.library.study.sessions.filter { it.finishedAt == null && SessionEngine.tick(it, now.value) != it }.forEach { session ->
@@ -124,14 +131,32 @@ import javax.inject.Inject
     }
     fun start(quiz: Quiz, config: QuizConfig, onStarted: (String) -> Unit) = result({ repository.start(quiz, config, System.currentTimeMillis()) }, "start-quiz:${quiz.id}") { onStarted(it.id) }
     fun saveQuiz(quiz: Quiz, onSaved: () -> Unit) = result({ repository.save(quiz) }, "save-quiz:${quiz.id}") { onSaved() }
+    fun saveQuestion(quizId: String,next: Question,expected: Question?,done: ()->Unit) = result({repository.saveQuestion(quizId,next,expected)},"save-question:$quizId:${next.id}"){done()}
+    fun assess(attempt: Attempt,questionId: String,score: Int,sequence: Int,comment: String,done: ()->Unit) = task("Assessment saved") {workspace.assess(attempt,questionId,score,sequence,comment,state.value.preferences,System.currentTimeMillis());withContext(Dispatchers.Main){done()}}
     fun retry(id: String, onStarted: (String) -> Unit) = result({ repository.retry(id, System.currentTimeMillis()) }, "retry:$id") { onStarted(it.id) }
-    fun change(id: String, action: (Attempt, Long) -> Attempt) {
+    fun answer(id: String,questionId: String,response: Answer): Boolean {
+        val time=System.currentTimeMillis();val attempt=state.value.library.attempts.find {it.id==id} ?: return false
+        if(attempt.finishedAt!=null || questionId in attempt.locked || QuizEngine.totalDeadline(attempt)?.let {time>=it}==true || QuizEngine.questionDeadline(attempt,questionId)?.let {time>=it}==true){flushAnswers();return false}
+        answerEdits.put(id,questionId,response,time);savingAnswers.value=true;answerSaveError.value=null
+        answerSaveJob?.cancel();answerSaveJob=viewModelScope.launch {delay(300);answerSaveJob=null;attemptOperations.withLock {flushAnswersLocked()}}
+        return true
+    }
+    private suspend fun flushAnswersLocked(id: String?=null) {
+        for(edit in answerEdits.snapshot(id)) {
+            try {repository.changeAttempt(edit.attemptId,state.value.preferences.revisionEnabled && state.value.preferences.quizRevision,edit.at){QuizEngine.answerQuestion(it,edit.questionId,edit.answer,edit.at)};answerEdits.acknowledge(edit)}
+            catch(cancelled: CancellationException){throw cancelled}
+            catch(error: Exception){answerSaveError.value=error.message ?: "Could not save your answer";message.value=answerSaveError.value}
+        }
+        savingAnswers.value=answerEdits.size>0;if(answerEdits.size==0)answerSaveError.value=null
+    }
+    fun pendingAnswer(id: String,question: String): Answer?=answerEdits.snapshot(id).find {it.questionId==question}?.answer
+    fun flushAnswers(){viewModelScope.launch {attemptOperations.withLock {flushAnswersLocked()}}}
+    fun change(id: String,action: (Attempt,Long)->Attempt) {
+        val time=System.currentTimeMillis()
         viewModelScope.launch {
-            try {
-                val time = System.currentTimeMillis()
-                repository.changeAttempt(id, (state.value.preferences.revisionEnabled && state.value.preferences.quizRevision), time) { action(it, time) }
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { message.value = e.message ?: "Could not save your answer" }
+            try {attemptOperations.withLock {flushAnswersLocked(id);check(answerEdits.snapshot(id).isEmpty()) {"Your answer has not saved. Retry saving before continuing."};repository.changeAttempt(id,state.value.preferences.revisionEnabled && state.value.preferences.quizRevision,time){action(it,time)}}}
+            catch(cancelled: CancellationException){throw cancelled}
+            catch(error: Exception){message.value=error.message ?: "Could not save your answer"}
         }
     }
     private val importRequest = java.util.concurrent.atomic.AtomicLong()
@@ -349,7 +374,7 @@ import javax.inject.Inject
         if (notes) pack.notes.filter { it.subjectId == subjectId && !it.sheet && (chapterId == null || it.chapterId == chapterId) }.forEach { sources += SheetSource(it.id, it.title, it.markdown) }
         if (cards) pack.decks.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { deck -> deck.cards.forEach { sources += SheetSource(it.id, it.front, it.back) } }
         if (qa) pack.qaBanks.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { bank -> bank.questions.forEach { sources += SheetSource(it.id, it.prompt, it.answer) } }
-        if (quizzes) pack.quizzes.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { quiz -> quiz.questions.forEach { q -> sources += SheetSource(q.id, q.prompt, q.options.filter { it.id in q.correctIds }.joinToString("; ") { it.text } + "\n\n" + q.explanation) } }
+        if (quizzes) pack.quizzes.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { quiz -> quiz.questions.forEach { q -> sources += SheetSource(q.id, q.prompt, QuestionText.correct(q) + "\n\n" + q.explanation) } }
         require(sources.any { it.body.isNotBlank() }) { "No text found in the selected content" }
         val sheet = RevisionSheets.build(title, sources)
         Note(subjectId = subjectId, chapterId = chapterId, title = title, markdown = sheet.markdown, sheet = true, sourceIds = sheet.sourceIds).also { it.validate() }

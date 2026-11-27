@@ -84,6 +84,8 @@ object Portability {
         require(p.recallPolicies.all { it.scope in scopes }) { "Recall policy refers to missing content" }
         require(p.version>=6 || p.workspace==StudyWorkspace()) { "Extended workspace requires format v6" }
         p.workspace.validate(p.subjects,p.chapters)
+        AssessmentHistory.validate(p.workspace.assessments,p.attempts)
+        if(p.version<6)require((p.quizzes.flatMap {it.questions}+p.attempts.flatMap {it.questions}).all {it.type.isChoice && it.context==null} && p.attempts.all {it.gradingVersion==1}) {"Advanced assessment requires format v6"}
         p.preferences?.validate()
     }
     fun validateAttempt(a: Attempt) {
@@ -94,7 +96,9 @@ object Portability {
         require(ids.size == a.questions.size && ids.containsAll(a.answers.keys) && ids.containsAll(a.locked) && ids.containsAll(a.visitedAt.keys)) { "Invalid attempt references" }
         require(validTime(a.startedAt) && (a.finishedAt == null || (validTime(a.finishedAt) && a.finishedAt >= a.startedAt))) { "Invalid attempt timestamps" }
         require(a.visitedAt.values.all { validTime(it) && it >= a.startedAt && (a.finishedAt == null || it <= a.finishedAt) }) { "Invalid visit timestamps" }
-        require(a.gradingVersion == 1) { "Unsupported grading version" }
+        require(a.gradingVersion in 1..2 && (a.gradingVersion==2 || a.questions.all {it.type.isChoice})) { "Unsupported grading version" }
+        validateQuestionContexts(a.questions)
+        require(a.config.immediateFeedback || a.answers.values.none {it.selfMarkPermille!=null}) {"Delayed self-assessment belongs in an immutable revision"}
         a.questions.forEach { Grading.question(it, a.answers[it.id] ?: Answer(), a.config) }
         if (a.finishedAt != null) {
             require(a.resultSnapshot == Grading.calculate(a)) { "Result snapshot does not match the grading policy" }
@@ -106,24 +110,27 @@ object Portability {
 /** RFC4180 quoting with CRLF output; columns use JSON for nested values. */
 object QuizCsv {
     val header = listOf("studyapp_csv_version", "id", "type", "prompt", "options_json", "correct_ids_json", "explanation", "hint", "marking_json")
+    val headerV2=header+"question_extras_json"
     fun encode(questions: List<Question>): String {
-        questions.forEach { it.validate() }
-        val rows = listOf(header) + questions.map { q -> listOf("1", q.id, q.type.name, q.prompt,
-            Portability.json.encodeToString(q.options), Portability.json.encodeToString(q.correctIds), q.explanation, q.hint,
-            q.marking?.let { Portability.json.encodeToString(it) } ?: "") }
-        return rows.joinToString("\r\n") { row -> row.joinToString(",") { "\"${it.replace("\"", "\"\"")}\"" } } + "\r\n"
+        questions.forEach {it.validate()}
+        val advanced=questions.any {!it.type.isChoice || it.context!=null};val version=if(advanced)"2" else "1"
+        val rows=listOf(if(advanced)headerV2 else header)+questions.map {q->
+            val cells=listOf(version,q.id,q.type.name,q.prompt,Portability.json.encodeToString(q.options),Portability.json.encodeToString(q.correctIds),q.explanation,q.hint,q.marking?.let {Portability.json.encodeToString(it)} ?: "")
+            if(advanced)cells+Portability.json.encodeToString(QuestionExtras.from(q)) else cells
+        }
+        return rows.joinToString("\r\n") {row->row.joinToString(",") {"\"${it.replace("\"","\"\"") }\""}}+"\r\n"
     }
     fun decode(text: String): List<Question> {
-        require(text.toByteArray().size <= Portability.MAX_BYTES) { "File exceeds 20 MB" }
-        val rows = parse(text.removePrefix("\uFEFF"))
-        require(rows.firstOrNull() == header) { "CSV header must match the StudyApp v1 template" }
-        require(rows.size <= 2001) { "Maximum 2000 questions per CSV" }
-        return rows.drop(1).mapIndexed { index, cells ->
-            require(cells.size == header.size && cells[0] == "1") { "Invalid CSV row ${index + 2}" }
-            Question(id = cells[1], type = QuestionType.valueOf(cells[2]), prompt = cells[3],
-                options = Portability.json.decodeFromString(cells[4]), correctIds = Portability.json.decodeFromString(cells[5]),
-                explanation = cells[6], hint = cells[7], marking = cells[8].takeIf { it.isNotBlank() }?.let { Portability.json.decodeFromString<Marking>(it) }).also { it.validate() }
-        }.also { require(it.map { q -> q.id }.toSet().size == it.size) { "Duplicate question identifiers" } }
+        require(text.toByteArray(Charsets.UTF_8).size<=Portability.MAX_BYTES) {"File exceeds 20 MB"}
+        val rows=parse(text.removePrefix("\uFEFF"));val selected=rows.firstOrNull()
+        require(selected==header || selected==headerV2) {"CSV header must match the StudyApp v1 or v2 template"}
+        val advanced=selected==headerV2;require(rows.size<=2001) {"Maximum 2000 questions per CSV"}
+        return rows.drop(1).mapIndexed {index,cells->
+            require(cells.size==selected.size && cells[0]==if(advanced)"2" else "1") {"Invalid CSV row ${index+2}"}
+            val type=QuestionType.valueOf(cells[2]);require(advanced || type.isChoice) {"Advanced questions need CSV v2"}
+            val q=Question(id=cells[1],type=type,prompt=cells[3],options=Portability.json.decodeFromString(cells[4]),correctIds=Portability.json.decodeFromString(cells[5]),explanation=cells[6],hint=cells[7],marking=cells[8].takeIf {it.isNotBlank()}?.let {Portability.json.decodeFromString<Marking>(it)})
+            (if(advanced)Portability.json.decodeFromString<QuestionExtras>(cells[9]).apply(q) else q).also {it.validate()}
+        }.also {require(it.map {q->q.id}.distinct().size==it.size) {"Duplicate question identifiers"};validateQuestionContexts(it)}
     }
     internal fun parse(text: String): List<List<String>> {
         val rows = mutableListOf<List<String>>(); var row = mutableListOf<String>(); val cell = StringBuilder()

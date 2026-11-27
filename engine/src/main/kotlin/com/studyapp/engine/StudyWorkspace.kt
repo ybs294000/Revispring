@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
     val attachments: List<StudyAttachment> = emptyList(),
     val audioNotes: List<AudioNote> = emptyList(),
     val audioPlaylists: List<AudioPlaylist> = emptyList(),
+    val assessments: List<AssessmentRevision> = emptyList(),
 ) {
     fun validate(subjects: List<Subject>, units: List<Chapter>) {
         fun <T> ids(values: List<T>, id: (T)->String, limit: Int) { require(values.size<=limit && values.map(id).distinct().size==values.size && values.map(id).all(::validId)) { "Duplicate or invalid workspace identifiers" } }
@@ -15,6 +16,7 @@ import kotlinx.serialization.Serializable
         val collectionIds=examinations.map { it.id }+audioNotes.map { it.id }+audioPlaylists.map { it.id }
         require(collectionIds.distinct().size==collectionIds.size) { "Duplicate workspace collection identifiers" }
         require(attachments.size<=10000 && attachments.map { it.id }.distinct().size==attachments.size)
+        require(assessments.size<=50000 && assessments.map {it.id}.distinct().size==assessments.size);assessments.forEach {it.validate()}
         attachments.forEach { it.validate() };val assets=attachments.associateBy { it.id };val tracks=audioNotes.associateBy { it.id }
         val subjectsById=subjects.associateBy { it.id };val unitsById=units.associateBy { it.id }
         fun location(subject: String, unit: String?) { require(subject in subjectsById && (unit==null || unitsById[unit]?.subjectId==subject)) { "Workspace content has a missing subject/unit" } }
@@ -31,7 +33,7 @@ import kotlinx.serialization.Serializable
         }
         val known=attachments.associateBy {it.id}
         val incoming=other.attachments.map {asset->known[asset.id]?.also {require(it.hasSameContent(asset)) {"Attachment content descriptor conflict"}} ?: asset}
-        return StudyWorkspace(combine(examinations,other.examinations){it.id},combine(attachments,incoming){it.id},combine(audioNotes,other.audioNotes){it.id},combine(audioPlaylists,other.audioPlaylists){it.id})
+        return StudyWorkspace(combine(examinations,other.examinations){it.id},combine(attachments,incoming){it.id},combine(audioNotes,other.audioNotes){it.id},combine(audioPlaylists,other.audioPlaylists){it.id},combine(assessments,other.assessments){it.id})
     }
     fun withoutSubject(subject: String): StudyWorkspace {
         val tracks=audioNotes.filter { it.subjectId!=subject }

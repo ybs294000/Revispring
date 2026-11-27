@@ -32,7 +32,7 @@ import java.time.ZoneId
                 if (attempts.isEmpty()) item { EmptyState("Your next step starts here", "Quiz attempts and answer reviews will appear here.") }
                 items(attempts, key = { it.id }) { a -> ElevatedCard(onClick = { open("attempt/${a.id}") }, modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(a.title, style = MaterialTheme.typography.titleLarge); Text(date(a.startedAt), style = MaterialTheme.typography.bodySmall)
-                    Text(if (a.finishedAt == null) "In progress · tap to resume" else Grading.result(a).let { "${points(it.earned)} / ${points(it.maximum)} points · ${"%.0f".format(it.percent)}%" })
+                    Text(if (a.finishedAt == null) "In progress · tap to resume" else AssessmentHistory.result(a,state.library.workspace.assessments).let { "${points(it.earned)} / ${points(it.maximum)} points · ${"%.0f".format(it.percent)}%"+(if(it.pending>0)" · ${it.pending} pending self-assessment" else if(it.selfAssessed>0)" · includes self-assessment" else "") })
                 } } }
             }
             "Reviews" -> {
