@@ -50,6 +50,7 @@ import kotlinx.serialization.encodeToString
         item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ edit(newId(), true) }) { Text(if (kind == LearningKind.FLASHCARD) "Add card" else "Add prompt") }
             ExportBundleButton(BundleSelection(collectionIds = setOf(id)), export = vm::exportSelection)
+            StudyPrintButton(id,content.size,vm::preparePrint)
             Box { TextButton({ menu = true }) { Text("Manage") }; DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text("Recall settings") }, { menu = false; open("recall-settings/${if (kind == LearningKind.FLASHCARD) "DECK" else "QA_BANK"}/$id") })
                 DropdownMenuItem({ Text("Rename") }, { menu = false; rename = true })

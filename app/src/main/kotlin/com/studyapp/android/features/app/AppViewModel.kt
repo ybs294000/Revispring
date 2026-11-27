@@ -61,6 +61,7 @@ import javax.inject.Inject
     fun deletePreset(expected: ExamPreset, done: () -> Unit) = task("Exam preset deleted") { features.deletePreset(expected); withContext(Dispatchers.Main) { done() } }
     fun bulk(expected: List<CollectionVersion>, destination: CollectionDestination?, delete: Boolean, done: () -> Unit) = task("Collections updated") { billing.requireTools(); features.bulk(expected, destination, delete); withContext(Dispatchers.Main) { done() } }
     val message = MutableStateFlow<String?>(null)
+    suspend fun preparePrint(request: StudyPrintRequest): StudyPrintContent = withContext(Dispatchers.IO) { StudyPrinting.prepare(repository.snapshot(),request) }
     val busy = MutableStateFlow(false)
     private var operations = 0
     private fun begin() { operations++; busy.value = true }

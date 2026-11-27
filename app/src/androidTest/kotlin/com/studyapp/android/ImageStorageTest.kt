@@ -111,4 +111,27 @@ import org.junit.runner.RunWith
         storage.import(data.inputStream(), "test.png")
         assertArrayEquals(data, storage.readVerified(image.id)!!.open().use { it.readBytes() })
     }
+    @Test fun printPinsPreventCleanupUntilTheWholeAdapterLifetimeEnds() {
+        val image=storage.importLeased(png().inputStream(),"Figure.png","draft")
+        storage.pinForPrint("print-session",setOf(image.id));storage.releaseLease("draft")
+        assertEquals(0,storage.reclaim(emptySet()).removed);assertNotNull(storage.readVerified(image.id))
+        storage.releaseLease("print-session");assertEquals(1,storage.reclaim(emptySet()).removed)
+    }
+    @Test fun missingOrExcessivePrintImagesCannotLeaveAPartialPin() {
+        val image=storage.importLeased(png().inputStream(),"Figure.png","draft")
+        reject {storage.pinForPrint("print-session",setOf(image.id,"f".repeat(64)))}
+        reject {storage.pinForPrint("print-session",(1..201).map {it.toString(16).padStart(64,'0')}.toSet())}
+        storage.releaseLease("draft");assertEquals(1,storage.reclaim(emptySet()).removed)
+    }
+    @Test fun interruptedProcessPrintPinsAreReleasedWithoutRemovingLivePrintsOrDrafts() {
+        val image=storage.importLeased(png().inputStream(),"Figure.png","draft")
+        val live="print-${UUID.randomUUID()}";val interrupted="print-${UUID.randomUUID()}"
+        val journal=com.studyapp.android.data.MediaLeases(root)
+        journal.acquire(interrupted,image.id) // Persisted fixture from an earlier process.
+        storage.pinForPrint(live,setOf(image.id));storage.recoverInterruptedPrintPins()
+        assertFalse(journal.read().owners.containsKey(interrupted));assertTrue(journal.read().owners.containsKey(live));assertTrue(journal.read().owners.containsKey("draft"))
+        storage.releaseLease("draft");assertEquals(0,storage.reclaim(emptySet()).removed)
+        storage.releaseLease(live);assertEquals(1,storage.reclaim(emptySet()).removed)
+    }
+
 }

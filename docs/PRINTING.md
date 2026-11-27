@@ -1,0 +1,18 @@
+# Printable study content — development
+
+The private printable-content checkpoint passed 252 JVM tests and 17 Android tests on each API26/API37 emulator, with debug assembly and lint (0 errors, 10 warnings). This is not a final/public 1.4 acceptance; see PHASE_SIX.md and VERIFICATION.md. Notes/sheets, bounded deck and Q&A ranges, and quiz worksheets need Android PrintManager / Save as PDF, with explicit answer/hint controls. Keep math and verified private images offline, use white paper colors independently of app theme, and remove interactive internal links from paper output.
+
+Build immutable bounded content on a worker dispatcher, pin referenced image bytes for the complete print-adapter lifetime, and wait for the bundled renderer, fonts, images and a visual-state callback. A new print request must not destroy a view still owned by the Android print framework. Preserve resources until adapter onFinish, including when the app activity recreates. Reject excessive ranges or text instead of silently omitting study content; show math-render errors before allowing source fallback.
+
+Native acceptance must have the Android print framework execute onLayout/onWrite into an actual PDF and reopen it with PdfRenderer, including an original image and complex formula. Print-result callback constructors are framework-private, so instrumentation must drive the system print/destination flow rather than instantiate those callbacks. Test cancellation and resource release separately. System Save as PDF and physical-printer acceptance are distinct; no physical printer is claimed tested.
+
+References: https://developer.android.com/training/printing/html-docs and https://developer.android.com/reference/android/print/PrintDocumentAdapter .
+
+
+## Interruption policy and platform findings
+
+Keep the loaded preview view alive while the print framework owns its adapter, and disable preview dismissal until onFinish. An early Android17 run failed after view detachment, but a later attached run also failed: detachment alone is not an established cause. The accepted tests wait for a rendered system page before saving, and separately exercise cancellation and preview-owner disposal. A merely retained Java object does not substitute for a valid print lifecycle. Activity-bound adapters can be abandoned without onFinish during destruction. When the preview owner is disposed, cancel its layout/write signals, finish its delegate idempotently and release the view/pins; late framework layout/write calls receive cancellation. Ordinary printing keeps the preview alive until framework finish. Do not claim printing continues through every activity recreation.
+
+Print images are verified and bounded to 200 unique files, 64 MiB and 50 million original pixels, pinned while the preview or adapter owns them, and released asynchronously after the preview closes. On process restart, release only recognized print-job pins that are absent from the live process registry; drafts/import pins remain protected. Recovery does not itself delete image bytes. Storage maintenance still checks library/history references.
+
+Native tests use Android's print destination and file picker, then reopen the actual generated PDF to inspect original image pixels, centred matrix glyphs and (where supported) text. Their early helpers exposed API26 class-reflection hazards from new PDF types, duplicate destination labels during popup animation, non-clickable accessibility actions and non-shell command invocation. Fix the test mechanics without weakening the output assertions. A failed test run is not an acceptance result.

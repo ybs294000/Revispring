@@ -42,6 +42,7 @@ import kotlinx.serialization.encodeToString
         if (state.library.study.examPresets.isNotEmpty()) item { OutlinedButton({ presetPicker = true }) { Text("Start with preset") } }
         item { TextButton({ open("recall-settings/QUIZ/$id") }) { Text("Recall settings") } }
         item { ExportBundleButton(BundleSelection(collectionIds = setOf(id)), export = vm::exportSelection) }
+        item { StudyPrintButton(id,q.questions.size,vm::preparePrint) }
         if (state.preferences.revisionEnabled) item { TextButton({ vm.task("Questions added to revision") { vm.repository.scheduleQuiz(id, System.currentTimeMillis()) } }, enabled = q.questions.isNotEmpty()) { Text("Add questions to revision queue") } }
         if (q.questions.isEmpty()) item { EmptyState("Start with one good question", "Write your first question, or export an empty CSV template to prepare questions elsewhere.") }
         items(q.questions, key = { it.id }) { question ->

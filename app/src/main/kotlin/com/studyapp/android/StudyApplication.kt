@@ -21,6 +21,10 @@ import javax.inject.Inject
     override fun onCreate() {
         super.onCreate()
         reminders.channel()
+        applicationScope.launch {
+            runCatching { com.studyapp.android.data.ImageStorage(this@StudyApplication).recoverInterruptedPrintPins() }
+                .onFailure { android.util.Log.w("StudyApp", "Could not release interrupted print pins; media remains protected") }
+        }
         val library = repository.library.retryWhen { error, _ ->
             if (error is CancellationException) false else { android.util.Log.e("StudyApp", "Could not read reminder/session data", error); delay(30_000); true }
         }.shareIn(applicationScope, SharingStarted.Eagerly, 1)

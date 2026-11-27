@@ -12,7 +12,7 @@ Export a bundle with images before changing devices or uninstalling. JSON and st
 
 ## Development branch
 
-The private phase-six branch is developing 1.4. It adds exam planning, local learning insights, audio notes/playlists and advanced assessments, with further accepted features still in progress. The public downloads above remain the verified 1.3 baseline. See [Phase Six](docs/PHASE_SIX.md) and [audio study](docs/AUDIO_STUDY.md) for current evidence and limitations.
+The private phase-six branch is developing 1.4. It adds exam planning, local learning insights, audio notes/playlists and audio cards, advanced assessments, native cloze/typed/reversed/occlusion cards, PDF reading/passage study and printable exports, with further accepted features still in progress. The public downloads above remain the verified 1.3 baseline. See [Phase Six](docs/PHASE_SIX.md) [PDF workspace](docs/DOCUMENT_WORKSPACE.md), [printing](docs/PRINTING.md) and [audio study](docs/AUDIO_STUDY.md) for current evidence and limitations.
 
 ## Included
 

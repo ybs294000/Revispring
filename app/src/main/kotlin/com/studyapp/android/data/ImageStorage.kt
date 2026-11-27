@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import com.studyapp.engine.MediaAsset
 import com.studyapp.engine.Portability
 import com.studyapp.engine.SafeSvg
+import com.studyapp.engine.validId
 import com.studyapp.engine.validMediaId
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -154,7 +155,25 @@ import kotlinx.serialization.encodeToString
         image.open().use { it.copyTo(output) }
     }
 
-    fun releaseLease(owner: String) = synchronized(lock) { leases.release(owner) }
+    /** Protect a bounded verified print snapshot from concurrent cleanup. Publish no partial pin. */
+    fun pinForPrint(owner: String, ids: Set<String>) = synchronized(lock) {
+        require(validId(owner) && ids.size <= 200) { "Print at most 200 images at once" }
+        var bytes=0L;var pixels=0L
+        ids.forEach {id ->
+            val image=requireNotNull(readVerified(id)) { "A worksheet image is missing or damaged. Restore its bundle before printing." }
+            bytes+=image.asset.bytes;pixels+=image.asset.width.toLong()*image.asset.height
+            require(bytes<=64L*1024*1024 && pixels<=50_000_000) { "This worksheet contains too many image bytes/pixels. Print fewer items." }
+        }
+        recoverInterruptedPrintPins()
+        try {ids.forEach {leases.acquire(owner,it)};activePrintOwners.add(owner)}catch(error: Exception){leases.release(owner);throw error}
+    }
+    /** Only print-job pins from a dead process are expendable; drafts/imports stay protected. */
+    fun recoverInterruptedPrintPins() = synchronized(lock) {
+        val before=leases.read()
+        val stale=before.owners.keys.filter {printOwner.matches(it) && it !in activePrintOwners}.toSet()
+        if(stale.isNotEmpty())leases.write(before.copy(owners=before.owners-stale))
+    }
+    fun releaseLease(owner: String) = synchronized(lock) { leases.release(owner);activePrintOwners.remove(owner);Unit }
     fun <T> withStableImages(block: () -> T): T = synchronized(lock, block)
     /** Delete only journalled, released objects; preserve unknown old files and all active pins. */
     fun reclaim(references: Set<String>): MediaCleanup = synchronized(lock) {
@@ -182,6 +201,8 @@ import kotlinx.serialization.encodeToString
     companion object {
         // Instances created by previews, workers and tests must coordinate with each other.
         private val storageLock = Any()
+        private val activePrintOwners=mutableSetOf<String>()
+        private val printOwner=Regex("print-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
         private const val MAX_BYTES = 20 * 1024 * 1024L
         private val RASTER_TYPES = setOf("image/png", "image/jpeg", "image/webp", "image/gif")
     }

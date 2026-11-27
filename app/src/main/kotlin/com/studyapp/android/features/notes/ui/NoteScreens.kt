@@ -68,6 +68,7 @@ import kotlinx.serialization.encodeToString
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ open("note-edit/${note.subjectId}/$id?create=false") }) { Text("Edit") }
             ExportBundleButton(BundleSelection(collectionIds = setOf(id)), export = vm::exportSelection)
+            StudyPrintButton(id,1,vm::preparePrint,assessmentControls=false)
             Box { TextButton({ menu = true }) { Text("Manage") }; DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text("Recall settings") }, { menu = false; open("recall-settings/NOTE/$id") })
                 DropdownMenuItem({ Text("Export Markdown") }, { menu = false; markdown.launch("note-$id.md") })
