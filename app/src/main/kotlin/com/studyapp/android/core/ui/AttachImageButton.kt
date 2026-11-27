@@ -24,6 +24,7 @@ data class ImageField(val id: String, val label: String)
  */
 @Composable fun AttachImageButton(
     fields: List<ImageField>, importImage: suspend (Uri) -> MediaAsset,
+    label: String = "Attach image",
     insert: (String, MediaAsset, String) -> Unit,
 ) {
     var show by rememberSaveable { mutableStateOf(false) }
@@ -52,8 +53,8 @@ data class ImageField(val id: String, val label: String)
         catch (failure: Exception) { error = failure.message ?: "Could not attach image"; finished = true }
         finally { if (finished && pendingUri == uri) pendingUri = null }
     }
-    TextButton({ error = null; show = true }, enabled = fields.isNotEmpty() && pendingUri == null) { Text("Attach image") }
-    if (show) AlertDialog(onDismissRequest = { pendingUri = null; show = false }, title = { Text("Attach image") }, text = {
+    TextButton({ error = null; show = true }, enabled = fields.isNotEmpty() && pendingUri == null) { Text(label) }
+    if (show) AlertDialog(onDismissRequest = { pendingUri = null; show = false }, title = { Text(label) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (fields.size > 1) Box {
                 TextButton({ menu = true }, enabled = pendingUri == null) { Text("Field: ${fields.find { it.id == field }?.label ?: "Choose field"}") }

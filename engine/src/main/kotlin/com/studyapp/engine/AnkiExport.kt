@@ -21,7 +21,7 @@ object AnkiExport {
         val selected = pack.decks.filter { it.id in deckIds }
         require(selected.size == deckIds.size && selected.any { it.cards.isNotEmpty() }) { "Select existing nonempty flashcard decks" }
         val warnings = linkedSetOf<String>()
-        if(pack.decks.filter { it.id in deckIds }.any { d -> d.cards.any { it.native != null || it.typed != null } }) warnings += "Native cloze, reversed and templated variants export as rendered Basic notes. Typed-recall guidance and native authoring metadata remain in StudyApp JSON/ZIP/CSV v2 backups, not Anki."
+        if(pack.decks.filter { it.id in deckIds }.any { d -> d.cards.any { it.native != null || it.typed != null } }) warnings += "Native cloze, reversed, templated and image-occlusion variants export as rendered Basic notes. Typed-recall guidance and native authoring metadata remain in StudyApp JSON/ZIP/CSV v2 backups, not Anki."
 
         if(selected.any { d -> d.cards.any { it.frontAudio != null || it.backAudio != null } }) warnings += "Audio-card excerpts are not included in Anki export. Use a StudyApp ZIP bundle to preserve playable originals and excerpt bounds."
         val media = linkedMapOf<String, MediaAsset>()

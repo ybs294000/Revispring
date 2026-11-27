@@ -32,6 +32,7 @@ import javax.inject.Inject
     private val backupControl: BackupControl,
     private val backupScheduler: com.studyapp.android.core.AutomaticBackupScheduler,
     private val images: ImageStorage,
+    private val occlusionRenderer: OcclusionRenderer,
     private val maintenance: StorageMaintenance,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -318,6 +319,13 @@ import javax.inject.Inject
     }
     fun deleteSubject(id: String, done: () -> Unit) = result({ repository.deleteSubject(id) }) { done() }
     fun deleteStudy(kind: LearningKind, id: String, done: () -> Unit) = result({ learning.delete(kind, id) }) { done() }
+    suspend fun diagramBitmap(id: String) = withContext(Dispatchers.IO) {occlusionRenderer.bitmap(id)}
+    private suspend fun prepareCardSource(source: NativeCardSource, owner: String): NativeCardSource {
+        val job=currentCoroutineContext()
+        return source.occlusion?.let {source.copy(occlusion=occlusionRenderer.prepare(it,owner){job.ensureActive()})} ?: source
+    }
+    fun previewCards(source: NativeCardSource, owner: String, done: (List<Flashcard>)->Unit) = result({NativeCards.generate(prepareCardSource(source,owner))},"preview-cards:${source.groupId}",done)
+    fun saveCardsVersion(deckId: String, source: NativeCardSource, expectedVersion: String, preserveLegacy: Boolean, owner: String, done: () -> Unit) = result({ learning.saveCardsVersion(deckId, prepareCardSource(source,owner), expectedVersion, preserveLegacy) }, "save:$deckId") { done() }
     fun saveCards(deckId: String, source: NativeCardSource, expected: List<Flashcard>, done: () -> Unit) = result({ learning.saveCards(deckId, source, expected) }, "save:$deckId") { done() }
     fun saveCard(deckId: String, card: Flashcard, expected: Flashcard?, done: () -> Unit) = result({ learning.saveCard(deckId, card, expected) }, "save:$deckId") { done() }
     fun save(deck: Deck, done: () -> Unit) = result({ learning.save(deck) }, "save:${deck.id}") { done() }

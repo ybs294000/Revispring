@@ -9,6 +9,10 @@ object AnkiTemplates {
     private const val MAX_OUTPUT = 200_000
     private data class Token(val start: Int, val end: Int, val value: String)
     private data class Cloze(val start: Int, val end: Int, val ordinal: Int, val text: String, val hint: String?)
+    private val clozeStart = Regex("\\{\\{c([0-9]+)::")
+    // At most 16 small source texts; plain child fields never compile or enter a regex cache.
+    private val clozeCache = java.util.LinkedHashMap<String,List<Cloze>>(16,.75f,true)
+
 
     fun clozeOrdinals(source: String): Set<Int> {
         require(source.length <= MAX_OUTPUT)
@@ -118,11 +122,20 @@ object AnkiTemplates {
 
     /** Parse balanced braces so nested deletions and TeX braces remain intact. */
     private fun clozes(source: String): List<Cloze> {
+        if(!source.contains("{{c"))return emptyList()
+        if(source.length<=20000)synchronized(clozeCache){clozeCache[source]?.let {return it}}
+        val parsed=parseClozes(source)
+        if(source.length<=20000)synchronized(clozeCache){
+            clozeCache[source]=parsed
+            if(clozeCache.size>16)clozeCache.remove(clozeCache.entries.first().key)
+        }
+        return parsed
+    }
+    private fun parseClozes(source: String): List<Cloze> {
         val result = mutableListOf<Cloze>()
-        val startPattern = Regex("\\{\\{c([0-9]+)::")
         var from = 0
         while (from < source.length) {
-            val match = startPattern.find(source, from) ?: break
+            val match = clozeStart.find(source, from) ?: break
             val ordinal = match.groupValues[1].toIntOrNull() ?: throw IllegalArgumentException("Invalid cloze ordinal")
             require(ordinal in 1..1000) { "Cloze ordinal must be between 1 and 1000" }
             val contentStart = match.range.last + 1

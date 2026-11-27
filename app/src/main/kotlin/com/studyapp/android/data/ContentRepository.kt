@@ -35,6 +35,11 @@ import javax.inject.Singleton
         val deck = old.decks.find { it.id == deckId } ?: error("Deck no longer exists")
         save(NativeCards.replace(deck, source, expected), now)
     }
+    suspend fun saveCardsVersion(deckId: String, source: NativeCardSource, expectedVersion: String, preserveLegacy: Boolean, now: Long = System.currentTimeMillis()) = db.withTransaction {
+        val old = repository.snapshot()
+        val deck = old.decks.find { it.id == deckId } ?: error("Deck no longer exists")
+        save(NativeCards.replace(deck, source, expectedVersion, preserveLegacy), now)
+    }
     suspend fun saveCard(deckId: String, card: Flashcard, expected: Flashcard?, now: Long = System.currentTimeMillis()) = db.withTransaction {
         val old = repository.snapshot()
         val deck = old.decks.find { it.id == deckId } ?: error("Deck no longer exists")

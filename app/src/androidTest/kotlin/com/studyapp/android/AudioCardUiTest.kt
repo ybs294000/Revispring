@@ -43,7 +43,7 @@ import org.junit.runner.RunWith
     @Test fun authorBoundedExcerptRestoreDialogAndStudyWithoutAutomaticPlayback() {
         waitText("Listening science"); click("Listening science"); click("Flashcards"); click("Listening cards"); click("Add card")
         input("Front", "Listen, then recall the idea"); input("Back", "Explanation after recall")
-        click("Choose Front audio"); click("Recall recording"); click("Edit Front audio bounds")
+        click("Add audio excerpts"); click("Choose Front audio"); click("Recall recording"); click("Edit Front audio bounds")
         input("Front audio start (seconds)", "2"); input("Front audio end (seconds)", "99"); click("Apply bounds", false)
         waitText("Audio excerpt exceeds the recording duration")
         input("Front audio end (seconds)", "4"); rule.activityRule.scenario.recreate(); waitText("Front audio end (seconds)")

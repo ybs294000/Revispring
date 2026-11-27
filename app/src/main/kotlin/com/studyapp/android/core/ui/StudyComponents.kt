@@ -40,6 +40,7 @@ import com.studyapp.engine.*
 }
 @Composable fun EditorActions(dirty: Boolean, saving: Boolean, onSave: () -> Unit, onBack: () -> Unit) {
     var discard by rememberSaveable { mutableStateOf(false) }
+    BackHandler(saving) { /* Complete the in-flight save before leaving the editor. */ }
     BackHandler(dirty && !saving) { discard = true }
     Button(onSave, Modifier.fillMaxWidth(), enabled = !saving) { Text(if (saving) "Saving…" else "Save") }
     TextButton({ if (dirty) discard = true else onBack() }, enabled = !saving) { Text("Cancel") }

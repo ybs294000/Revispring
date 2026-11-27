@@ -4,6 +4,7 @@
 
 - Add the versioned workspace, additive Room 5→6 upgrade, local learning insights and exam/syllabus planning.
 - Add imported/recorded audio notes, bookmarks, playlists, Media3 background playback and recoverable finished recording drafts.
+- Add native image-occlusion authoring with drag/numeric bounds, immutable static masks, image/history reachability and portable metadata. Bound editor saved state and reuse parsed cloze data for large native groups.
 - Add bounded front/back audio flashcard excerpts, explicit clip playback, independent playlist resume, immutable historical cues and selected original-audio bundle preservation.
 - Add native cloze/reverse/template flashcard authoring, typed-recall guidance, stale-safe group editing and portable CSV v2 metadata.
 - Add numerical, fill, matching, ordering and descriptive assessment authoring/review, passages/cases, CSV v2 and immutable appended self-assessment history.
