@@ -41,4 +41,10 @@ class StudyWorkspaceTest {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { StudyWorkspace(examinations=listOf(exam),audioPlaylists=listOf(playlist)).validate(listOf(subject),emptyList()) }
     }
 
+    @Test fun immutableAttachmentIdentityDoesNotDependOnDisplayName() {
+        val renamed=workspace.copy(attachments=listOf(asset.copy(name="Copied lecture.wav")))
+        assertEquals(workspace,workspace.merge(renamed));assertTrue(asset.hasSameContent(renamed.attachments.single()))
+        assertThrows(IllegalArgumentException::class.java){workspace.merge(renamed.copy(attachments=listOf(asset.copy(bytes=200))))}
+    }
+
 }

@@ -33,9 +33,9 @@ val MIGRATION_5_6 = object : Migration(5,6) {
         plans.filter { it.date in dates }.forEach { db.contentDao().put(DailyPlanRow(it.date,PayloadStorage.encode(db,it))) }
     }
     suspend fun addAudio(asset: StudyAttachment, note: AudioNote) = update { old ->
-        require(old.attachments.find { it.id==asset.id }?.let { it==asset } != false) { "Attachment metadata conflict" }
+        require(old.attachments.find { it.id==asset.id }?.let { it.hasSameContent(asset) } != false) { "Attachment metadata conflict" }
         require(old.audioNotes.none { it.id==note.id })
-        old.copy(attachments=old.attachments.filterNot { it.id==asset.id }+asset,audioNotes=old.audioNotes+note)
+        old.copy(attachments=if(old.attachments.any {it.id==asset.id})old.attachments else old.attachments+asset,audioNotes=old.audioNotes+note)
     }
     suspend fun saveAudio(next: AudioNote, expected: AudioNote) = update { old ->
         val current=old.audioNotes.find { it.id==expected.id }

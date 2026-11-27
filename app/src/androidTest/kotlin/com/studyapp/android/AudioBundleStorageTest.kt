@@ -29,9 +29,12 @@ import java.io.File
             workspace.addAudio(asset,track);workspace.savePlaylist(AudioPlaylist("playlist","subject","unit","Commute",listOf(track.id)),null)
             val original=repository.snapshot();val sourceBundles=BundleFiles(source,ImageStorage(source),storage)
             exported=sourceBundles.export(original);val targetStorage=AttachmentStorage(destination);val targetBundles=BundleFiles(destination,ImageStorage(destination),targetStorage)
+            assertEquals(1,targetBundles.referenceWarnings(original).size);assertTrue(sourceBundles.referenceWarnings(original).isEmpty())
             exported.inputStream().use {targetBundles.preview(it).use {candidate ->
                 assertEquals(original,candidate.pack);assertEquals(listOf(asset),candidate.attachments);assertArrayEquals(bytes,candidate.attachment(asset.id).readBytes())
-                targetBundles.publishImages(candidate);val restored=StudyRepository(targetDb);restored.import(candidate.pack);assertEquals(original,restored.snapshot())
+                targetBundles.publishImages(candidate);assertTrue(targetBundles.referenceWarnings(original).isEmpty())
+                val aliased=original.copy(workspace=original.workspace.copy(attachments=listOf(asset.copy(name="Copied file.wav"))));assertTrue(targetBundles.referenceWarnings(aliased).isEmpty())
+                val restored=StudyRepository(targetDb);restored.import(aliased);assertEquals(aliased,restored.snapshot())
                 val item=AudioMediaResolver(restored,targetStorage).resolve(listOf(MediaItem.Builder().setMediaId(track.id).build())).single()
                 assertEquals("file",item.localConfiguration!!.uri.scheme);assertArrayEquals(bytes,File(item.localConfiguration!!.uri.path!!).readBytes())
             }}

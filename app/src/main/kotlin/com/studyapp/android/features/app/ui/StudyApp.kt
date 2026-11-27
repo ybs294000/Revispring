@@ -159,6 +159,7 @@ import com.studyapp.android.core.StudyTheme
             }, confirmButton = { TextButton({ vm.exportWarnings.value = emptyList() }) { Text("Done") } })
         pending?.let { pack ->
             val mediaCount by vm.pendingMediaCount.collectAsStateWithLifecycle()
+            val attachmentCount by vm.pendingAttachmentCount.collectAsStateWithLifecycle()
             val warnings by vm.importWarnings.collectAsStateWithLifecycle()
             val locations by vm.importLocations.collectAsStateWithLifecycle()
             var restorePreferences by rememberSaveable(pack) { mutableStateOf(false) }
@@ -168,6 +169,8 @@ import com.studyapp.android.core.StudyTheme
                     Text("${pack.subjects.size} subjects · ${pack.quizzes.size} quizzes · ${pack.decks.size} decks · ${pack.notes.size} notes/sheets · ${pack.qaBanks.size} Q&A banks")
                     Text("${pack.attempts.size} quiz attempts · ${pack.learningEvents.size} study reviews · ${pack.sessions.size} sessions · ${pack.plans.size} daily plans")
                     if (mediaCount > 0) Text("$mediaCount verified images included")
+                    if(attachmentCount>0)Text("$attachmentCount verified audio/PDF files included")
+                    if(pack.workspace.audioNotes.isNotEmpty() || pack.workspace.examinations.isNotEmpty())Text("${pack.workspace.audioNotes.size} audio notes · ${pack.workspace.audioPlaylists.size} playlists · ${pack.workspace.examinations.size} exams")
                     if (locations.isNotEmpty()) {
                         Text("Content mapping", style = MaterialTheme.typography.titleSmall)
                         Text(if (pack.ankiArchives.isNotEmpty()) "Anki parent deck paths become unit labels. Importing inside an existing unit uses it for all imported decks." else "A shared enclosing folder is treated as the bundle wrapper. Subfolders become units; importing inside an existing unit uses that unit for every note.", style = MaterialTheme.typography.bodySmall)

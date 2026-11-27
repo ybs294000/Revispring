@@ -24,7 +24,7 @@ internal suspend fun <T> ListenableFuture<T>.awaitResult(context: Context): T=su
     continuation.invokeOnCancellation {cancel(false)}
 }
 data class AudioTransport(val connected: Boolean=false,val title: String="",val trackId: String?=null,val position: Long=0,val duration: Long=0,val playing: Boolean=false,val speed: Float=1f,val repeat: Int=Player.REPEAT_MODE_OFF,val canPrevious: Boolean=false,val canNext: Boolean=false,val error: String?=null)
-@androidx.annotation.OptIn(markerClass=[UnstableApi::class]) @Singleton class AudioPlayback @Inject constructor(@ApplicationContext private val context: Context,private val repository: StudyRepository,private val checkpoint: AudioPlaybackStore,private val resolver: AudioMediaResolver) {
+@androidx.annotation.OptIn(markerClass=[UnstableApi::class]) @Singleton class AudioPlayback @Inject constructor(@ApplicationContext private val context: Context,private val repository: StudyRepository,private val checkpoint: AudioPlaybackStore,private val resolver: AudioMediaResolver,private val workspace: WorkspaceRepository) {
     val state=MutableStateFlow(AudioTransport())
     private val mutex=Mutex();private var controller: MediaController?=null
     private var polling: Job?=null
@@ -61,5 +61,13 @@ data class AudioTransport(val connected: Boolean=false,val title: String="",val 
     fun skip(delta: Int) {controller?.let {if(delta<0)it.seekToPreviousMediaItem() else it.seekToNextMediaItem()}}
     fun speed(value: Float) {require(value in .5f..3f);controller?.setPlaybackSpeed(value)}
     fun repeat(mode: Int) {require(mode in 0..2);controller?.repeatMode=mode}
+    /** Capture current transport once at a backup boundary, without starting a service. */
+    suspend fun flushForExport() {
+        val current=withContext(Dispatchers.Main.immediate){controller?.takeIf {it.isConnected && it.mediaItemCount>0}?.let {it.currentMediaItem?.mediaId?.let {id->id to it.currentPosition.coerceAtLeast(0)}}}
+        withContext(Dispatchers.IO) {
+            val saved=if(current!=null)current else checkpoint.read().let {state->state.trackIds.getOrNull(state.index)?.let {it to state.positionMs}}
+            saved?.let {workspace.recordPosition(it.first,it.second)}
+        }
+    }
     fun disconnect() {polling?.cancel();polling=null;controller?.release();controller=null;state.value=state.value.copy(connected=false,playing=false)}
 }

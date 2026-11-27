@@ -17,7 +17,7 @@ import javax.inject.Singleton
             currentCoroutineContext().ensureActive()
             val track=requireNotNull(tracks[item.mediaId]) {"Audio note is no longer available"}
             val asset=requireNotNull(assets[track.assetId]);val stored=requireNotNull(storage.readVerified(asset.id)) {"Audio file is missing or damaged. Restore its bundle."}
-            require(stored.first==asset && asset.kind==AttachmentKind.AUDIO)
+            require(stored.first.hasSameContent(asset) && asset.kind==AttachmentKind.AUDIO)
             MediaItem.Builder().setMediaId(track.id).setUri(stored.second.toUri()).setMimeType(asset.mimeType)
                 .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist("Revispring · local audio").build()).build()
         }

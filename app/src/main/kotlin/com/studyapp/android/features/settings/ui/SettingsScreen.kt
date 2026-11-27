@@ -106,13 +106,13 @@ import com.studyapp.android.BuildConfig
         OutlinedButton({ open("storage") }) { Text("Storage cleanup") }
         Text("Export a backup before changing devices or uninstalling. Backups contain all study content, attempts, reviews, sessions, reflections, plans and preferences.")
         OutlinedButton({ export.launch("studyapp-backup.json") }, Modifier.fillMaxWidth()) { Text("Export JSON backup") }
-        OutlinedButton({ exportBundle.launch("revispring-backup.zip") }, Modifier.fillMaxWidth()) { Text("Export bundle with images") }
+        OutlinedButton({ exportBundle.launch("revispring-backup.zip") }, Modifier.fillMaxWidth()) { Text("Export portable bundle") }
         OutlinedButton({ importBundle.launch(arrayOf("application/zip", "application/octet-stream")) }, Modifier.fillMaxWidth()) { Text("Import Revispring bundle") }
         importProgress?.let { progress ->
             Text(progress)
             TextButton({ vm.cancelImport() }) { Text("Cancel file import") }
         }
-        Text("ZIP bundles include images. JSON and Markdown exports contain text and image references only.", style = MaterialTheme.typography.bodySmall)
+        Text("Use a portable ZIP for a complete backup including images, original audio and PDFs. JSON contains text, metadata and file references; it does not contain those binary files.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton({ import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.fillMaxWidth()) { Text("Import JSON backup / study pack") }
         Text("Imports merge identical IDs and reject conflicting IDs. Nothing is silently overwritten. No cloud backup or sync.", style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()

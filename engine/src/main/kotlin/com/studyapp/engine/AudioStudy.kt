@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable enum class AttachmentKind { AUDIO, PDF }
 @Serializable data class StudyAttachment(val id: String, val name: String, val mimeType: String, val bytes: Long, val kind: AttachmentKind, val durationMs: Long? = null, val pages: Int? = null) {
+    fun hasSameContent(other: StudyAttachment): Boolean = copy(name=other.name)==other
     fun validate() {
         require(validMediaId(id) && name.isNotBlank() && name.length<=255 && name.none { it.code<32 } && bytes in 1..128*1024*1024L)
         when (kind) {

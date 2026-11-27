@@ -96,7 +96,17 @@ import kotlinx.coroutines.*
         }
         candidate.attachments.forEach { asset ->
             checkActive();val actual=candidate.attachment(asset.id).inputStream().use { attachments.import(it,asset.name,asset.kind,checkActive) }
-            require(actual==asset) { "Attachment changed after preview" }
+            require(actual.hasSameContent(asset)) { "Attachment changed after preview" }
+        }
+    }
+
+    /** Text-only imports keep references, with explicit warnings when their bytes are absent. */
+    fun referenceWarnings(pack: StudyPack): List<String> {
+        val imageCount=images.withStableImages {StudyBundle.mediaIds(pack).count {images.readVerified(it)==null}}
+        val attachmentCount=attachments.stable {pack.workspace.attachments.count {attachments.readVerified(it.id)?.first?.hasSameContent(it)!=true}}
+        return buildList {
+            if(imageCount>0)add("$imageCount referenced images are missing locally. JSON does not contain their bytes; restore a portable ZIP bundle.")
+            if(attachmentCount>0)add("$attachmentCount referenced audio/PDF files are missing locally. JSON does not contain their bytes; restore a portable ZIP bundle.")
         }
     }
 

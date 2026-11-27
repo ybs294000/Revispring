@@ -14,7 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Stage, write, independently read back, then prune only journalled app-owned backups. */
-@Singleton class AutomaticBackups @Inject constructor(private val documents: BackupDocuments, private val control: BackupControl, private val repository: StudyRepository, private val settings: SettingsRepository, private val bundles: BundleFiles) {
+@Singleton class AutomaticBackups @Inject constructor(private val documents: BackupDocuments, private val control: BackupControl, private val repository: StudyRepository, private val settings: SettingsRepository, private val bundles: BundleFiles, private val checkpoint: com.studyapp.android.features.audio.AudioPlaybackStore?=null, private val workspace: WorkspaceRepository?=null) {
     private val mutex = Mutex()
     suspend fun run(automatic: Boolean): Boolean = mutex.withLock {
         val configuration = control.state.first()
@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.withLock
             job.ensureActive()
             if (runCatching { documents.delete(Uri.parse(pending.uri)) }.getOrDefault(false)) control.update { it.copy(pending = it.pending.filterNot { item -> item.uri == pending.uri }) }
         }
+        checkpoint?.read()?.let {state->state.trackIds.getOrNull(state.index)?.let {workspace?.recordPosition(it,state.positionMs)}}
         val pack = repository.snapshot(settings.preferences.first())
         val stage = bundles.export(pack) { job.ensureActive() }
         var document: Uri? = null; var verified = false

@@ -71,11 +71,11 @@ import javax.inject.Inject
                 val id=oldPosition.mediaItem?.mediaId ?: return
                 if(oldPosition.mediaItem?.mediaId!=newPosition.mediaItem?.mediaId || reason==Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                     pendingPositions[id]=if(reason==Player.DISCONTINUITY_REASON_AUTO_TRANSITION)0 else oldPosition.positionMs.coerceAtLeast(0)
-                    save()
+                    save(true)
                 }
             }
             override fun onEvents(player: Player,events: Player.Events) {
-                if(events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,Player.EVENT_REPEAT_MODE_CHANGED)) save()
+                if(events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,Player.EVENT_REPEAT_MODE_CHANGED)) save(events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_POSITION_DISCONTINUITY) || !player.isPlaying)
             }
         })
         scope.launch { while(isActive) {delay(5000);if(player.mediaItemCount>0)save()} }
@@ -87,11 +87,11 @@ import javax.inject.Inject
         return AudioPlaybackState(trackIds=(0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId },index=player.currentMediaItemIndex.coerceAtLeast(0),positionMs=player.currentPosition.coerceAtLeast(0),speed=player.playbackParameters.speed,
             repeat=when(player.repeatMode){Player.REPEAT_MODE_ONE->AudioRepeat.ONE;Player.REPEAT_MODE_ALL->AudioRepeat.ALL;else->AudioRepeat.OFF})
     }
-    private fun save() {capture()?.let {value ->
-        latest=value;value.trackIds.getOrNull(value.index)?.let {pendingPositions[it]=value.positionMs};saves.trySend(Unit)
+    private fun save(persistNotes: Boolean=false) {capture()?.let {value ->
+        latest=value;if(persistNotes)value.trackIds.getOrNull(value.index)?.let {pendingPositions[it]=value.positionMs};saves.trySend(Unit)
     }}
     override fun onTaskRemoved(rootIntent: Intent?) {
-        save();if(!isPlaybackOngoing)stopSelf()
+        save(true);if(!isPlaybackOngoing)stopSelf()
     }
     override fun onDestroy() {
         capture()?.let { runCatching { checkpoint.write(it) } }

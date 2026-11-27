@@ -23,6 +23,8 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class) class AutomaticBackupsTest {
     private val app = ApplicationProvider.getApplicationContext<Context>()
+    private lateinit var testContext: Context
+    private lateinit var testSettings: SettingsRepository
     private lateinit var root: File
     private lateinit var db: StudyDatabase
     private lateinit var repository: StudyRepository
@@ -55,12 +57,14 @@ import org.junit.runner.RunWith
             override fun getFilesDir() = File(root,"files").apply { mkdirs() }
             override fun getCacheDir() = File(root,"cache").apply { mkdirs() }
         }
+        testContext=context
         storeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val store = PreferenceDataStoreFactory.create(scope = storeScope) { File(root,"control.preferences_pb") }
         documents = FakeDocuments(); control = BackupControl(documents,store)
         db = Room.inMemoryDatabaseBuilder(app,StudyDatabase::class.java).build(); repository = StudyRepository(db)
         val images = ImageStorage(context); bundles = BundleFiles(context,images)
         val settings = EntryPointAccessors.fromApplication(app,ReminderDependencies::class.java).settings()
+        testSettings=settings
         backups = AutomaticBackups(documents,control,repository,settings,bundles)
         val bitmap = Bitmap.createBitmap(3,3,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
         val bytes = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }.toByteArray(); bitmap.recycle()
@@ -109,4 +113,19 @@ import org.junit.runner.RunWith
         try { backups.run(false); fail() } catch (_: IllegalArgumentException) { }
         assertTrue(documents.files.isEmpty()); assertTrue(documents.deleted.isEmpty())
     }
+    @Test fun activeTransportCheckpointAndOriginalAudioAreIncludedBeforeBackupReadBack(): Unit = runBlocking {
+        val files=AttachmentStorage(testContext);val bytes=AudioFixture.wav()
+        val asset=files.import(bytes.inputStream(),"Lecture.wav",AttachmentKind.AUDIO)
+        val workspace=WorkspaceRepository(db,repository);workspace.addAudio(asset,AudioNote("track","subject",title="Lecture",assetId=asset.id))
+        val checkpoint=com.studyapp.android.features.audio.AudioPlaybackStore(testContext)
+        checkpoint.write(AudioPlaybackState(trackIds=listOf("track"),positionMs=1500))
+        val actual=AutomaticBackups(documents,control,repository,testSettings,bundles,checkpoint,workspace)
+        assertTrue(actual.run(false))
+        val saved=control.state.first().verified.single()
+        bundles.preview(documents.read(Uri.parse(saved.uri))).use {candidate->
+            assertEquals(1500L,candidate.pack.workspace.audioNotes.single().resumeMs)
+            assertArrayEquals(bytes,candidate.attachment(asset.id).readBytes());assertEquals(1,candidate.media.size)
+        }
+    }
+
 }

@@ -56,6 +56,7 @@ import javax.inject.Inject
     val exportWarnings = MutableStateFlow<List<String>>(emptyList())
     val pendingImport = MutableStateFlow<StudyPack?>(null)
     val pendingMediaCount = MutableStateFlow(0)
+    val pendingAttachmentCount = MutableStateFlow(0)
     val importProgress = MutableStateFlow<String?>(null)
     private val pendingBundle = java.util.concurrent.atomic.AtomicReference<StudyImportCandidate?>()
     val importWarnings = MutableStateFlow<List<String>>(emptyList())
@@ -138,6 +139,7 @@ import javax.inject.Inject
         importRequest.incrementAndGet()
         pendingImport.value = null
         pendingMediaCount.value = 0
+        pendingAttachmentCount.value = 0
         importProgress.value = null
         importWarnings.value = emptyList()
         importLocations.value = emptyList()
@@ -158,6 +160,7 @@ import javax.inject.Inject
         viewModelScope.launch {
             begin()
             var candidate: StudyImportCandidate? = null
+            var referenceWarnings: List<String> = emptyList()
             try {
                 val job = currentCoroutineContext()
                 fun checkCurrent() {
@@ -179,7 +182,7 @@ import javax.inject.Inject
                         } ?: error("Unable to open bundle")
                         candidate = parsed
                         parsed.pack
-                    } else Portability.decode(read(uri))
+                    } else Portability.decode(read(uri)).also {referenceWarnings=bundles.referenceWarnings(it)}
                 }
                 checkCurrent()
                 importProgress.value = "Checking identifiers…"
@@ -187,7 +190,8 @@ import javax.inject.Inject
                 if (importRequest.get() == request) {
                     pendingBundle.set(candidate)
                     pendingMediaCount.value = candidate?.media?.size ?: 0
-                    importWarnings.value = candidate?.warnings.orEmpty()
+                    pendingAttachmentCount.value = candidate?.attachments?.size ?: 0
+                    importWarnings.value = candidate?.warnings.orEmpty()+referenceWarnings
                     importLocations.value = candidate?.locations.orEmpty()
                     pendingImport.value = pack
                     candidate = null // ownership moves to the pending preview
@@ -202,6 +206,7 @@ import javax.inject.Inject
         val candidate = pendingBundle.getAndSet(null)
         pendingImport.value = null
         pendingMediaCount.value = 0
+        pendingAttachmentCount.value = 0
         task("Import complete") {
             val mediaOwner = newId()
             try {
@@ -229,6 +234,7 @@ import javax.inject.Inject
     fun exportSelection(uri: Uri, selection: BundleSelection, includeHistory: Boolean) = writeBundle(uri, selection, includeHistory)
     private fun writeBundle(uri: Uri, selection: BundleSelection?, includeHistory: Boolean) = task("Bundle exported") {
         val job = currentCoroutineContext()
+        audio.flushForExport()
         val snapshot = repository.snapshot(if (selection == null) state.value.preferences else null)
         val pack = if (selection == null) snapshot else SelectedBundle.select(snapshot, selection, includeHistory)
         val file = bundles.export(pack) { job.ensureActive() }
@@ -261,6 +267,7 @@ import javax.inject.Inject
         repository.save(quiz.copy(questions = quiz.questions + questions))
     }
     fun export(uri: Uri, quizId: String? = null, csv: Boolean = false) = task("Export saved") {
+        if(quizId==null)audio.flushForExport()
         val pack = repository.snapshot(state.value.preferences)
         val quiz = quizId?.let { id -> pack.quizzes.find { it.id == id } ?: error("Quiz no longer exists") }
         val text = when {

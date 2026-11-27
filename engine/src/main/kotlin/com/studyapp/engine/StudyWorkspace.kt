@@ -29,7 +29,9 @@ import kotlinx.serialization.Serializable
             right.forEach { value -> require(result[id(value)]==null || result[id(value)]==value) { "Workspace identifier conflict. Existing content was not replaced." };result[id(value)]=value }
             return result.values.toList()
         }
-        return StudyWorkspace(combine(examinations,other.examinations){it.id},combine(attachments,other.attachments){it.id},combine(audioNotes,other.audioNotes){it.id},combine(audioPlaylists,other.audioPlaylists){it.id})
+        val known=attachments.associateBy {it.id}
+        val incoming=other.attachments.map {asset->known[asset.id]?.also {require(it.hasSameContent(asset)) {"Attachment content descriptor conflict"}} ?: asset}
+        return StudyWorkspace(combine(examinations,other.examinations){it.id},combine(attachments,incoming){it.id},combine(audioNotes,other.audioNotes){it.id},combine(audioPlaylists,other.audioPlaylists){it.id})
     }
     fun withoutSubject(subject: String): StudyWorkspace {
         val tracks=audioNotes.filter { it.subjectId!=subject }

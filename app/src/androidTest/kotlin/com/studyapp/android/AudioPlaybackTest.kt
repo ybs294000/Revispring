@@ -37,6 +37,7 @@ import org.junit.runner.RunWith
         waitFor {deps.audio().state.value.playing && deps.audio().state.value.position>500}
         activity!!.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         val old=deps.audio().state.value.position;waitFor {deps.audio().state.value.position>old+600}
+        deps.audio().flushForExport();assertTrue(withContext(Dispatchers.IO){deps.repository().snapshot().workspace.audioNotes.single {it.id=="audio-one"}.resumeMs}>500)
         withContext(Dispatchers.Main){deps.audio().seek(4000);deps.audio().speed(1.5f);deps.audio().repeat(2)}
         waitFor {deps.audio().state.value.position>=4000 && deps.audio().state.value.speed==1.5f && deps.audio().state.value.repeat==2}
         withContext(Dispatchers.Main){deps.audio().skip(1)};waitFor {deps.audio().state.value.trackId=="audio-two" && deps.audio().state.value.position>800}

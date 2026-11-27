@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 — unreleased, Phase Six in progress
+
+- Add the versioned workspace, additive Room 5→6 upgrade, local learning insights and exam/syllabus planning.
+- Add imported/recorded audio notes, bookmarks, playlists, Media3 background playback and recoverable finished recording drafts.
+- Add verified portable binary attachments and audio bundle restore. These intermediate changes do not complete the accepted Phase Six scope; see docs/PHASE_SIX.md for remaining work and precise test evidence.
+
 ## 1.3.0 — unlocked beta candidate, 2026-11-26
 
 - Add testable Markdown/math sanitization, Anki template/cloze and package metadata foundations; vendor offline KaTeX/mhchem assets. Add restricted offline mathematical rendering and editor previews across quizzes, flashcards, notes, Q&A and historical snapshots.

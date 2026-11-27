@@ -10,6 +10,10 @@ This is minified release code with a development signature. All conveniences are
 
 Export a bundle with images before changing devices or uninstalling. JSON and standalone Markdown retain image references without image bytes. A future Play-signed installation may require export/re-import rather than an in-place update from this development-signed APK.
 
+## Development branch
+
+The private phase-six branch is developing 1.4. It adds exam planning, local learning insights and audio notes/playlists, with further accepted features still in progress. The public downloads above remain the verified 1.3 baseline. See [Phase Six](docs/PHASE_SIX.md) and [audio study](docs/AUDIO_STUDY.md) for current evidence and limitations.
+
 ## Included
 
 - Subjects and optional chapters/units; single/multiple-choice and true/false quizzes, marking/hint overrides, timers, shuffling, feedback, persistent attempts, historical review and retry.
@@ -19,7 +23,7 @@ Export a bundle with images before changing devices or uninstalling. JSON and st
 - Named exam presets, stale-safe bulk collection tools, optional verified automatic backups, conservative history/draft-aware cleanup and 10,000-card decks/CSV within byte bounds.
 - Sky white/light blue and Forest palettes, light/dark/system appearance, large-font navigation and optional permission explanations.
 
-Import compatibility is bounded and warnings are shown. Arbitrary Anki scripts/add-ons/audio/video, full Notion databases/Obsidian plugins and unlimited archives are not supported. BYOK AI and audio playlists remain later ideas.
+Import compatibility is bounded and warnings are shown. Arbitrary Anki scripts/add-ons/audio/video, full Notion databases/Obsidian plugins and unlimited archives are not supported. The public 1.3 APK does not include BYOK AI or audio playlists. Audio playlists are implemented on phase-six; BYOK remains unfinished work for that branch.
 
 ## Build and verify
 
