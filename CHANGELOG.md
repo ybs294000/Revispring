@@ -4,6 +4,8 @@
 
 - Add the versioned workspace, additive Room 5→6 upgrade, local learning insights and exam/syllabus planning.
 - Add imported/recorded audio notes, bookmarks, playlists, Media3 background playback and recoverable finished recording drafts.
+- Add native cloze/reverse/template flashcard authoring, typed-recall guidance, stale-safe group editing and portable CSV v2 metadata.
+- Add numerical, fill, matching, ordering and descriptive assessment authoring/review, passages/cases, CSV v2 and immutable appended self-assessment history.
 - Add verified portable binary attachments and audio bundle restore. These intermediate changes do not complete the accepted Phase Six scope; see docs/PHASE_SIX.md for remaining work and precise test evidence.
 
 ## 1.3.0 — unlocked beta candidate, 2026-11-26

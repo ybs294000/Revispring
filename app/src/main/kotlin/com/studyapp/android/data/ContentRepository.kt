@@ -18,7 +18,7 @@ import javax.inject.Singleton
         val states = nextItems.map { item ->
             val state = oldStates[item.itemId]
             val before = previous[item.itemId]
-            val unchanged = before != null && before.kind == item.kind && before.answer == item.answer && before.hint == item.hint && before.keywords == item.keywords && (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET) || before.prompt == item.prompt)
+            val unchanged = before != null && before.kind == item.kind && before.answer == item.answer && before.hint == item.hint && before.keywords == item.keywords && before.typed == item.typed && (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET) || before.prompt == item.prompt)
             if (state != null && unchanged) state else LearningState(item.itemId, sourceId, item.kind, now)
         }
         Portability.validate(next.copy(learningStates = old.learningStates.filter { it.sourceId != sourceId } + states, recallPolicies = RecallPolicies.reachable(next)))
@@ -29,6 +29,17 @@ import javax.inject.Singleton
         deck.validate(); val old = repository.snapshot(); val next = old.copy(decks = replace(old.decks, deck) { it.id })
         val states = prepare(old, next, deck.id, now)
         dao.put(DeckRow(deck.id, deck.subjectId, PayloadStorage.encode(db, deck))); writeStates(deck.id, states); FeatureSettingsStorage.prune(db, next)
+    }
+    suspend fun saveCards(deckId: String, source: NativeCardSource, expected: List<Flashcard>, now: Long = System.currentTimeMillis()) = db.withTransaction {
+        val old = repository.snapshot()
+        val deck = old.decks.find { it.id == deckId } ?: error("Deck no longer exists")
+        save(NativeCards.replace(deck, source, expected), now)
+    }
+    suspend fun saveCard(deckId: String, card: Flashcard, expected: Flashcard?, now: Long = System.currentTimeMillis()) = db.withTransaction {
+        val old = repository.snapshot()
+        val deck = old.decks.find { it.id == deckId } ?: error("Deck no longer exists")
+        require(deck.cards.find { it.id == card.id } == expected) { "This card changed. Reopen the editor." }
+        save(deck.copy(cards = replace(deck.cards, card) { it.id }), now)
     }
     suspend fun save(note: Note, now: Long = System.currentTimeMillis()) = db.withTransaction {
         val updated = note.copy(updatedAt = now); updated.validate(); val old = repository.snapshot()

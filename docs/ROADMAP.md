@@ -16,9 +16,9 @@ Flashcards, notes, Q&A, revision sheets, study-session tracking, reflections and
 
 Release hardening and timer-completion notifications are implemented and verified in the 1.2 candidate. See PHASE_THREE.md and TIMER_NOTIFICATIONS.md. Optional user-granted precise timer alarms are included. No backend or new study module is added.
 
-## Later releases, only when requested
+## Scope update — 2026-11-26
 
-BYOK AI, audio-note playlists, sync, voice recall, gamification, cross-platform support and StudyDesk-format migration. No backend, auth, advertising, analytics or paid service is introduced by this roadmap.
+The user explicitly authorized Phase Six, superseding earlier deferrals of audio playlists, optional BYOK and the other features listed in PHASE_SIX.md. Exams, local analytics, audio and advanced assessments are progressing in private checkpoints; the full acceptance inventory remains required. Sync, cross-platform ports and StudyDesk migration remain separate requests. No backend, auth, advertising, tracking SDK or developer-funded AI service is introduced.
 
 ## Expanded beta: 1.3 candidate
 

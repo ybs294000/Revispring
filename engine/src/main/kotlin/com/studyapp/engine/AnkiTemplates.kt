@@ -94,6 +94,12 @@ object AnkiTemplates {
         return Token(start, end + 2, source.substring(start + 2, end).trim())
     }
 
+    /** Native authoring uses the same bounded, balanced parser as imported cloze cards. */
+    fun nativeCloze(source: String, ordinal: Int, answer: Boolean): String {
+        require(source.length <= 20_000 && ordinal in clozeOrdinals(source)) { "Choose an existing cloze ordinal" }
+        return renderCloze(source, ordinal, answer, 0)
+    }
+
     private fun renderCloze(source: String, ordinal: Int, answer: Boolean, depth: Int): String {
         require(depth <= 32) { "Cloze nesting exceeds 32 levels" }
         val out = StringBuilder()

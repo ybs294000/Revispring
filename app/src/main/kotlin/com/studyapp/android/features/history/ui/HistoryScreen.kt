@@ -64,6 +64,7 @@ import java.time.ZoneId
         RichContent(event.snapshot.prompt, style = MaterialTheme.typography.headlineSmall)
         MarkdownContent(event.snapshot.answer)
         if (event.response.isNotBlank()) { HorizontalDivider(); Text("Your recall", style = MaterialTheme.typography.titleMedium); RichContent(event.response) }
+        event.snapshot.typed?.let { typed -> Text(if(event.response.isBlank()) "No typed response entered" else if(typed.matches(event.response)) "Typed response matched an accepted answer at review time" else "Typed response did not match an accepted answer at review time") }
         Text("Self-rating: ${event.rating.name.lowercase()}", style = MaterialTheme.typography.titleMedium)
         Text(if (event.scheduled) "This review scheduled the next due date for ${date(event.nextDueAt!!)}." else "Free practice / reading; the revision schedule was not changed.")
         Text("This is the content saved at review time. Editing or deleting the source does not rewrite this record.", style = MaterialTheme.typography.bodySmall)

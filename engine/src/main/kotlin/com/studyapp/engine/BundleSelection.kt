@@ -42,6 +42,7 @@ object SelectedBundle {
         val quizzes = library.quizzes.filter { it.id in sourceIds }
         val quizIds = quizzes.map { it.id }.toSet()
         val attempts = if (includeHistory) library.attempts.filter { it.quizId in quizIds } else emptyList()
+        val attemptIds = attempts.map { it.id }.toSet()
         val questionIds = (quizzes.flatMap { it.questions } + attempts.flatMap { it.questions }).map { it.id }.toSet()
         return StudyPack(
             subjects = library.subjects.filter { it.id in subjects }, chapters = chapters,
@@ -52,7 +53,7 @@ object SelectedBundle {
             reviewLogs = if (includeHistory) library.reviewLogs.filter { it.questionId in questionIds } else emptyList(),
             learningStates = if (includeHistory) library.learningStates.filter { it.sourceId in sourceIds } else emptyList(),
             learningEvents = if (includeHistory) library.learningEvents.filter { it.snapshot.sourceId in sourceIds } else emptyList(),
-            workspace=workspace.copy(assessments=if(includeHistory)library.workspace.assessments.filter {it.attemptId in attempts.map {a->a.id}} else emptyList()),
+            workspace=workspace.copy(assessments=if(includeHistory)library.workspace.assessments.filter {it.attemptId in attemptIds} else emptyList()),
         ).also(Portability::validate)
     }
 }

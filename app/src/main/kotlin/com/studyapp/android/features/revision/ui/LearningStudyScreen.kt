@@ -56,7 +56,7 @@ import kotlinx.serialization.encodeToString
 
     Text(item.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     RichContent(item.prompt, style = MaterialTheme.typography.headlineSmall)
-    if (item.kind == LearningKind.QA && !revealed) OutlinedTextField(response, { response = it.take(20_000) }, label = { Text("Your recall (optional)") }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
+    if ((item.kind == LearningKind.QA || item.typed != null) && !revealed) OutlinedTextField(response, { response = it.take(20_000) }, label = { Text(if(item.typed != null) "Type your answer" else "Your recall (optional)") }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
     if (!revealed && item.hint.isNotBlank()) {
         if (hint) RichContent("Hint: ${item.hint}") else TextButton({ hint = true }) { Text("Show hint") }
     }
@@ -64,6 +64,14 @@ import kotlinx.serialization.encodeToString
     else {
         HorizontalDivider()
         MarkdownContent(item.answer)
+        item.typed?.let { typed ->
+            if(response.isBlank()) Text("No typed response entered. Rate your recall yourself.")
+            else {
+                Text("Your typed response: $response")
+                Text(if(typed.matches(response)) "Matches an accepted answer" else "Does not match an accepted answer")
+                Text("Text comparison checks spelling and spacing, not meaning. You choose the recall rating.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         if (item.kind == LearningKind.QA) {
             if (response.isNotBlank()) RichContent("Your recall: $response", style = MaterialTheme.typography.bodyMedium)
             val feedback = remember(response, item.keywords) { RecallGuidance.evaluate(response, item.keywords) }

@@ -316,6 +316,8 @@ import javax.inject.Inject
     }
     fun deleteSubject(id: String, done: () -> Unit) = result({ repository.deleteSubject(id) }) { done() }
     fun deleteStudy(kind: LearningKind, id: String, done: () -> Unit) = result({ learning.delete(kind, id) }) { done() }
+    fun saveCards(deckId: String, source: NativeCardSource, expected: List<Flashcard>, done: () -> Unit) = result({ learning.saveCards(deckId, source, expected) }, "save:$deckId") { done() }
+    fun saveCard(deckId: String, card: Flashcard, expected: Flashcard?, done: () -> Unit) = result({ learning.saveCard(deckId, card, expected) }, "save:$deckId") { done() }
     fun save(deck: Deck, done: () -> Unit) = result({ learning.save(deck) }, "save:${deck.id}") { done() }
     fun save(note: Note, done: () -> Unit) = result({ learning.save(note) }, "save:${note.id}") { done() }
     fun save(bank: QaBank, done: () -> Unit) = result({ learning.save(bank) }, "save:${bank.id}") { done() }

@@ -80,39 +80,6 @@ import kotlinx.serialization.encodeToString
         if (kind == LearningKind.FLASHCARD) vm.save(deck!!.copy(cards = deck.cards.filter { it.id != itemId })) {} else vm.save(bank!!.copy(questions = bank.questions.filter { it.id != itemId })) {}
     } }
 }
-@Composable fun CardEditor(deckId: String, cardId: String, create: Boolean, state: AppState, vm: AppViewModel, back: () -> Unit) {
-    val deck = state.library.study.decks.find { it.id == deckId } ?: return
-    val original = deck.cards.find { it.id == cardId }
-    if (!create && original == null) { EmptyState("Card unavailable", "It may have been deleted."); return }
-    val mediaOwner = rememberSaveable(deckId, cardId) { newId() }
-    val close = { vm.closeImageDraft(mediaOwner, back) }
-    var encoded by rememberSaveable(deckId, cardId) { mutableStateOf(Portability.json.encodeToString(original ?: Flashcard(cardId, "", ""))) }
-    val draft = Portability.json.decodeFromString<Flashcard>(encoded)
-    fun update(card: Flashcard) { encoded = Portability.json.encodeToString(card) }
-    var preview by rememberSaveable { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }; val saving by vm.busy.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageTitle(if (create) "New card" else "Edit card")
-        OutlinedTextField(draft.front, { update(draft.copy(front = it.take(20_000))) }, label = { Text("Front") }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(draft.back, { update(draft.copy(back = it.take(40_000))) }, label = { Text("Back") }, minLines = 4, maxLines = 10, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(draft.hint, { update(draft.copy(hint = it.take(10_000))) }, label = { Text("Hint (optional)") }, modifier = Modifier.fillMaxWidth())
-        PreviewContentButton { preview = true }
-        AttachImageButton(listOf(ImageField("front", "Front"), ImageField("back", "Back"), ImageField("hint", "Hint")), { uri -> vm.importImage(uri, mediaOwner) }) { field, asset, description ->
-            val current = Portability.json.decodeFromString<Flashcard>(encoded)
-            update(when (field) {
-                "front" -> current.copy(front = ImageMarkup.append(current.front, asset.id, description, 20_000))
-                "back" -> current.copy(back = ImageMarkup.append(current.back, asset.id, description, 40_000))
-                "hint" -> current.copy(hint = ImageMarkup.append(current.hint, asset.id, description, 10_000))
-                else -> kotlin.error("Card field is unavailable")
-            })
-        }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        EditorActions(original != draft, saving, {
-            runCatching { draft.validate() }.onSuccess { vm.save(deck.copy(cards = if (create) deck.cards + draft else deck.cards.map { if (it.id == cardId) draft else it }), { close() }) }.onFailure { error = it.message }
-        }, { close() })
-    }
-    if (preview) RichPreviewDialog("Card preview", listOf("Front" to draft.front, "Back" to draft.back, "Hint" to draft.hint)) { preview = false }
-}
 @Composable fun RecallEditor(bankId: String, questionId: String, create: Boolean, state: AppState, vm: AppViewModel, back: () -> Unit) {
     val bank = state.library.study.qaBanks.find { it.id == bankId } ?: return
     val original = bank.questions.find { it.id == questionId }
