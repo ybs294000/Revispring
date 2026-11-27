@@ -140,7 +140,7 @@ import com.studyapp.android.core.StudyTheme
                     composable("learn/{kind}/{source}?scheduled={scheduled}", arguments = listOf(navArgument("scheduled") { type = NavType.BoolType; defaultValue = false })) { e -> LearningStudyScreen(LearningKind.valueOf(e.arguments?.getString("kind") ?: "FLASHCARD"), e.arguments?.getString("source").orEmpty(), e.arguments?.getBoolean("scheduled") ?: false, latestState.value, vm, latestNow.value) { nav.popBackStack() } }
                     composable("session/{id}") { e -> SessionScreen(e.arguments?.getString("id").orEmpty(), latestState.value, vm, latestNow.value, { nav.navigate(it) }, { leave() }) }
                     composable("plan/{date}") { e -> PlanningScreen(e.arguments?.getString("date").orEmpty(), latestState.value, vm) { next -> nav.navigate(next) { popUpTo("plan/{date}") { inclusive = true }; launchSingleTop = true } } }
-                    composable("review-event/{id}") { e -> ReviewEventScreen(e.arguments?.getString("id").orEmpty(), latestState.value) }
+                    composable("review-event/{id}") { e -> ReviewEventScreen(e.arguments?.getString("id").orEmpty(), latestState.value, vm) }
                     composable("history") { HistoryScreen(latestState.value) { nav.navigate(it) } }
                     composable("settings") { SettingsScreen(latestState.value, vm, permissions = { nav.navigate("permissions") }, open = { nav.navigate(it) }) }
                     composable("permissions") { PermissionsScreen() }

@@ -33,7 +33,7 @@ import kotlinx.serialization.encodeToString
     TextButton({ show = true }, enabled = enabled && pendingScope == null) { Text(label) }
     if (show) AlertDialog(onDismissRequest = { show = false }, title = { Text(label) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Copy the selected content, its subject/chapter labels and referenced images into a portable ZIP. Links to other notes do not copy those notes.")
+            Text("Copy the selected content, its subject/chapter labels and referenced images/audio/PDF files into a portable ZIP. Audio excerpts include the entire original recording, not only the played segment. Links to other notes do not copy those notes.")
             SwitchRow("Include review history", history, "Adds matching attempts, answers, review snapshots and schedules. Leave off when sharing study material.") { history = it }
             Text("Personal settings, daily plans and focus-session reflections are excluded. Use a full-library backup for complete recovery.")
         }

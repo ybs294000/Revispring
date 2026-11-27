@@ -56,13 +56,15 @@ import java.time.ZoneId
         }
     }
 }
-@Composable fun ReviewEventScreen(id: String, state: AppState) {
+@Composable fun ReviewEventScreen(id: String, state: AppState, vm: AppViewModel) {
     val event = state.library.study.learningEvents.find { it.id == id } ?: run { EmptyState("Review unavailable", "Return to History."); return }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageTitle("Review snapshot", event.snapshot.title)
         Text(date(event.at), style = MaterialTheme.typography.bodySmall)
         RichContent(event.snapshot.prompt, style = MaterialTheme.typography.headlineSmall)
+        event.snapshot.frontAudio?.let { com.studyapp.android.features.revision.ui.CardAudioPlayer(it, vm, "Play original question audio") }
         MarkdownContent(event.snapshot.answer)
+        event.snapshot.backAudio?.let { com.studyapp.android.features.revision.ui.CardAudioPlayer(it, vm, "Play original answer audio") }
         if (event.response.isNotBlank()) { HorizontalDivider(); Text("Your recall", style = MaterialTheme.typography.titleMedium); RichContent(event.response) }
         event.snapshot.typed?.let { typed -> Text(if(event.response.isBlank()) "No typed response entered" else if(typed.matches(event.response)) "Typed response matched an accepted answer at review time" else "Typed response did not match an accepted answer at review time") }
         Text("Self-rating: ${event.rating.name.lowercase()}", style = MaterialTheme.typography.titleMedium)

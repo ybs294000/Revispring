@@ -18,7 +18,7 @@ import kotlinx.serialization.Serializable
 }
 @Serializable data class AudioNote(val id: String = newId(), val subjectId: String, val unitId: String? = null, val title: String, val assetId: String, val bookmarks: List<AudioBookmark> = emptyList(), val resumeMs: Long = 0, val note: String = "") {
     fun validate(assets: Map<String,StudyAttachment>) {
-        validateLocation(id,subjectId,unitId,title);val asset=requireNotNull(assets[assetId]) { "Audio file is missing" };require(asset.kind==AttachmentKind.AUDIO)
+        validateLocation(id,subjectId,unitId,title);require(!AudioCards.isCue(id)) { "Audio-note identity uses a reserved card-excerpt prefix" };val asset=requireNotNull(assets[assetId]) { "Audio file is missing" };require(asset.kind==AttachmentKind.AUDIO)
         require(bookmarks.size<=1000 && bookmarks.map { it.id }.distinct().size==bookmarks.size && resumeMs in 0..asset.durationMs!! && note.length<=20000)
         bookmarks.forEach { it.validate(asset.durationMs) }
     }

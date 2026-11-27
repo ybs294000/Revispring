@@ -14,6 +14,7 @@ internal object PhaseSixScreenshots {
         if(Build.VERSION.SDK_INT<37 || InstrumentationRegistry.getArguments().getString("capturePhaseSixScreenshots")!="true")return
         require(Regex("phase6-[a-z-]+\\.png").matches(name))
         val context=ApplicationProvider.getApplicationContext<Context>();val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.waitForIdle(150,3000)
         val image=automation.takeScreenshot() ?: error("Screenshot unavailable");val file=File(context.cacheDir,name)
         try {
             file.outputStream().use {check(image.compress(Bitmap.CompressFormat.PNG,100,it))}

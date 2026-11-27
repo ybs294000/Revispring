@@ -31,7 +31,10 @@ object SelectedBundle {
         val playlists=library.workspace.audioPlaylists.filter { it.id in sourceIds }
         sourceIds=sourceIds+playlists.flatMap { it.trackIds }
         val audio=library.workspace.audioNotes.filter { it.id in sourceIds }.map { if(includeHistory)it else it.copy(resumeMs=0) }
-        val requiredAttachments=audio.map { it.assetId }.toSet()
+        val selectedDecks=library.decks.filter { it.id in sourceIds }
+        val selectedEvents=if(includeHistory)library.learningEvents.filter { it.snapshot.sourceId in sourceIds } else emptyList()
+        val cardAudio=AudioCards.cues(StudyPack(decks=selectedDecks,learningEvents=selectedEvents)).values.map { it.assetId }
+        val requiredAttachments=audio.map { it.assetId }.toSet()+cardAudio
         val exams=library.workspace.examinations.filter { it.id in sourceIds }.map { if(includeHistory)it else it.copy(topics=it.topics.map { t -> t.copy(completedPercent=0) },milestones=it.milestones.map { m -> m.copy(completed=false) }) }
         val workspace=StudyWorkspace(exams,library.workspace.attachments.filter { it.id in requiredAttachments },audio,playlists)
         val requiredChapters = locations.filter { it.first in sourceIds }.mapNotNull { it.third }.toSet()

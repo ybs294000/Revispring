@@ -8,11 +8,11 @@ internal fun validateLocation(id: String, subjectId: String, chapterId: String?,
     require(validId(id) && validId(subjectId) && (chapterId == null || validId(chapterId))) { "Invalid content identifiers" }
     text(title, 300, "Title")
 }
-@Serializable data class Flashcard(val id: String = newId(), val front: String, val back: String, val hint: String = "", val ankiOrigin: AnkiCardOrigin? = null, val native: NativeCardSource? = null, val typed: TypedRecall? = null) {
-    fun validate() { require(validId(id)); text(front, 20_000, "Card front"); text(back, 40_000, "Card back"); require(hint.length <= 10_000); ankiOrigin?.validate(); typed?.validate()
+@Serializable data class Flashcard(val id: String = newId(), val front: String, val back: String, val hint: String = "", val ankiOrigin: AnkiCardOrigin? = null, val native: NativeCardSource? = null, val typed: TypedRecall? = null, val frontAudio: CardAudio? = null, val backAudio: CardAudio? = null) {
+    fun validate() { require(validId(id)); text(front, 20_000, "Card front"); text(back, 40_000, "Card back"); require(hint.length <= 10_000); ankiOrigin?.validate(); typed?.validate(); frontAudio?.validate(); backAudio?.validate()
         native?.let { spec ->
             val faces = spec.faces()
-            require(ankiOrigin == null && id == NativeCards.id(spec.groupId, spec.variant) && front == faces.first && back == faces.second && hint == spec.hint && typed == spec.typed) { "Native source and rendered card differ" }
+            require(ankiOrigin == null && id == NativeCards.id(spec.groupId, spec.variant) && front == faces.first && back == faces.second && hint == spec.hint && typed == spec.typed && frontAudio == (if(spec.mode == NativeCardMode.REVERSED && spec.variant == 2) spec.backAudio else spec.frontAudio) && backAudio == (if(spec.mode == NativeCardMode.REVERSED && spec.variant == 2) spec.frontAudio else spec.backAudio)) { "Native source and rendered card differ" }
         }
     }
 }
@@ -54,7 +54,7 @@ internal fun validateLocation(id: String, subjectId: String, chapterId: String?,
 ) {
     fun validate() { require(validId(itemId) && validId(sourceId) && validTime(dueAt) && intervalDays in 0..3650 && easePermille in 1300..3500 && repetitions >= 0 && lapses >= 0 && (lastReviewedAt == null || validTime(lastReviewedAt))) { "Invalid learning schedule" } }
 }
-@Serializable data class LearningSnapshot(val itemId: String, val sourceId: String, val subjectId: String, val kind: LearningKind, val title: String, val prompt: String, val answer: String, val hint: String = "", val keywords: KeywordPolicy = KeywordPolicy(), val typed: TypedRecall? = null)
+@Serializable data class LearningSnapshot(val itemId: String, val sourceId: String, val subjectId: String, val kind: LearningKind, val title: String, val prompt: String, val answer: String, val hint: String = "", val keywords: KeywordPolicy = KeywordPolicy(), val typed: TypedRecall? = null, val frontAudio: CardAudio? = null, val backAudio: CardAudio? = null)
 @Serializable data class LearningEvent(
     val id: String = newId(), val snapshot: LearningSnapshot, val response: String = "", val rating: Rating,
     val at: Long, val nextDueAt: Long?, val scheduled: Boolean,
@@ -62,7 +62,7 @@ internal fun validateLocation(id: String, subjectId: String, chapterId: String?,
     fun validate() {
         require(validId(id) && validId(snapshot.itemId) && validId(snapshot.sourceId) && validId(snapshot.subjectId) && snapshot.title.isNotBlank() && snapshot.title.length <= 300 && snapshot.prompt.isNotBlank() && snapshot.answer.isNotBlank() && snapshot.hint.length <= 10_000)
         require(validTime(at) && (nextDueAt == null || (validTime(nextDueAt) && nextDueAt >= at)) && response.length <= 20_000 && snapshot.prompt.length <= 80_000 && snapshot.answer.length <= 80_000)
-        require(scheduled == (nextDueAt != null)) { "Scheduled review needs a next due date" }; snapshot.keywords.validate(); snapshot.typed?.validate(); require(snapshot.typed == null || snapshot.kind == LearningKind.FLASHCARD)
+        require(scheduled == (nextDueAt != null)) { "Scheduled review needs a next due date" }; snapshot.frontAudio?.validate(); snapshot.backAudio?.validate(); require((snapshot.frontAudio == null && snapshot.backAudio == null) || snapshot.kind == LearningKind.FLASHCARD); snapshot.keywords.validate(); snapshot.typed?.validate(); require(snapshot.typed == null || snapshot.kind == LearningKind.FLASHCARD)
     }
 }
 object LearningScheduler {
@@ -74,7 +74,7 @@ object LearningScheduler {
 }
 object LearningCatalog {
     fun items(decks: List<Deck>, notes: List<Note>, banks: List<QaBank>): List<LearningSnapshot> =
-        decks.flatMap { d -> d.cards.map { c -> LearningSnapshot(c.id, d.id, d.subjectId, LearningKind.FLASHCARD, d.title, c.front, c.back, c.hint, typed = c.typed) } } +
+        decks.flatMap { d -> d.cards.map { c -> LearningSnapshot(c.id, d.id, d.subjectId, LearningKind.FLASHCARD, d.title, c.front, c.back, c.hint, typed = c.typed, frontAudio = c.frontAudio, backAudio = c.backAudio) } } +
         notes.filter { it.markdown.isNotBlank() }.map { n -> LearningSnapshot(n.id, n.id, n.subjectId, n.kind, n.title, n.title, n.markdown) } +
         banks.flatMap { b -> b.questions.map { q -> LearningSnapshot(q.id, b.id, b.subjectId, LearningKind.QA, b.title, q.prompt, q.answer, keywords = q.keywords) } }
 }

@@ -115,6 +115,8 @@ import javax.inject.Inject
         val asset=context.contentResolver.openInputStream(uri)?.use { attachments.import(it,name,AttachmentKind.AUDIO){job.ensureActive()} } ?: error("Cannot open the selected audio file")
         workspace.addAudio(asset,AudioNote(subjectId=subjectId,unitId=unitId,title=name.take(300),assetId=asset.id))
     }
+    fun playCardAudio(cue: CardAudio) = task {audio.playCue(cue.mediaId)}
+    fun resumeLibraryAudio() = task {audio.resumeLibrary()}
     fun toggleAudio() = task {audio.toggle()}
     fun playAudio(ids: List<String>,index: Int=0,playlist: String?=null) = task { audio.play(ids,index,playlist) }
     fun saveAudio(next: AudioNote,expected: AudioNote,done: ()->Unit) = task("Audio note saved") {

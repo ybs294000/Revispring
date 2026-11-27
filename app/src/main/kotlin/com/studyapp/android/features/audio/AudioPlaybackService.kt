@@ -42,7 +42,7 @@ import javax.inject.Inject
                 val commands=Player.Commands.Builder().addAllCommands().apply {
                     if(controller.uid!=Process.myUid()) remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
                 }.build()
-                return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailablePlayerCommands(commands).build()
+                return MediaSession.ConnectionResult.AcceptedResultBuilder(session,controller).setAvailablePlayerCommands(commands).build()
             }
             override fun onAddMediaItems(session: MediaSession,controller: MediaSession.ControllerInfo,mediaItems: List<MediaItem>): ListenableFuture<List<MediaItem>> {
                 val result=SettableFuture.create<List<MediaItem>>()
@@ -61,7 +61,7 @@ import javax.inject.Inject
                 val value=latest ?: continue
                 val positions=pendingPositions.toMap();pendingPositions.clear()
                 withContext(Dispatchers.IO) {
-                    runCatching {checkpoint.write(value);workspace.recordPositions(positions)}
+                    runCatching {checkpoint.writeTransport(value);workspace.recordPositions(positions)}
                         .onFailure {android.util.Log.e("StudyAudio","Could not save audio position",it)}
                 }
             }
@@ -83,7 +83,7 @@ import javax.inject.Inject
     private fun allowed(controller: MediaSession.ControllerInfo)=controller.uid==Process.myUid() || controller.isTrusted
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession?=if(allowed(controllerInfo))session else null
     private fun capture(): AudioPlaybackState? {
-        if(!::player.isInitialized || player.mediaItemCount==0)return null
+        if(!::player.isInitialized || player.mediaItemCount==0 || AudioCards.isCue(player.currentMediaItem?.mediaId))return null
         return AudioPlaybackState(trackIds=(0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId },index=player.currentMediaItemIndex.coerceAtLeast(0),positionMs=player.currentPosition.coerceAtLeast(0),speed=player.playbackParameters.speed,
             repeat=when(player.repeatMode){Player.REPEAT_MODE_ONE->AudioRepeat.ONE;Player.REPEAT_MODE_ALL->AudioRepeat.ALL;else->AudioRepeat.OFF})
     }
@@ -94,7 +94,7 @@ import javax.inject.Inject
         save(true);if(!isPlaybackOngoing)stopSelf()
     }
     override fun onDestroy() {
-        capture()?.let { runCatching { checkpoint.write(it) } }
+        capture()?.let { runCatching { checkpoint.writeTransport(it) } }
         session?.release();session=null
         if(::player.isInitialized)player.release()
         saves.close();scope.cancel();super.onDestroy()

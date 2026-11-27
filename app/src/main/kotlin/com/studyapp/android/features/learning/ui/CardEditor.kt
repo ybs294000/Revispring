@@ -31,7 +31,7 @@ private fun NativeCardMode.label() = when(this) {
         Portability.json.encodeToString(deck.cards.filter { (it.native?.groupId ?: it.id) == group })
     }
     val expected = remember(expectedJson) { Portability.json.decodeFromString<List<Flashcard>>(expectedJson) }
-    val initial = rememberSaveable(deckId, cardId) { Portability.json.encodeToString(original?.native ?: NativeCardSource(cardId, NativeCardMode.BASIC, original?.front.orEmpty(), original?.back.orEmpty(), original?.hint.orEmpty(), typed = original?.typed)) }
+    val initial = rememberSaveable(deckId, cardId) { Portability.json.encodeToString(original?.native ?: NativeCardSource(cardId, NativeCardMode.BASIC, original?.front.orEmpty(), original?.back.orEmpty(), original?.hint.orEmpty(), typed = original?.typed, frontAudio = original?.frontAudio, backAudio = original?.backAudio)) }
     var encoded by rememberSaveable(deckId, cardId) { mutableStateOf(initial) }
     val source = remember(encoded) { Portability.json.decodeFromString<NativeCardSource>(encoded) }
     fun update(next: NativeCardSource) { encoded = Portability.json.encodeToString(next) }
@@ -76,6 +76,10 @@ private fun NativeCardMode.label() = when(this) {
                 SwitchRow("Case-sensitive typed answers", caseSensitive) { caseSensitive = it }
             }
         }
+        Text("Audio excerpts (optional)", style = MaterialTheme.typography.titleMedium)
+        Text("Import or record audio in Audio notes first. Excerpts play only when you press Play. Sharing a card bundle includes the entire original recording; playback bounds do not trim or redact the file.")
+        key("front-audio") { CardAudioField("Front audio", source.frontAudio, state.library.workspace, deck.subjectId) { update(source.copy(frontAudio = it)) } }
+        key("back-audio") { CardAudioField("Back audio", source.backAudio, state.library.workspace, deck.subjectId) { update(source.copy(backAudio = it)) } }
         PreviewContentButton {
             runCatching { NativeCards.generate(proposed()) }.onSuccess { cards ->
                 preview = cards.take(5).flatMapIndexed { index, card -> listOf("Card ${index+1} front" to card.front, "Card ${index+1} back" to card.back) } + if(cards.size > 5) listOf("More cards" to "${cards.size} variants will be saved. Preview shows the first five.") else emptyList()
@@ -97,7 +101,7 @@ private fun NativeCardMode.label() = when(this) {
             runCatching { proposed().also { NativeCards.generate(it) } }.onSuccess { next ->
                 focus.clearFocus()
                 if(original?.native == null && next.mode == NativeCardMode.BASIC && !create) {
-                    vm.saveCard(deckId, original!!.copy(front = next.front, back = next.back, hint = next.hint, typed = next.typed), expected.singleOrNull(), close)
+                    vm.saveCard(deckId, original!!.copy(front = next.front, back = next.back, hint = next.hint, typed = next.typed, frontAudio = next.frontAudio, backAudio = next.backAudio), expected.singleOrNull(), close)
                 } else vm.saveCards(deckId, next, expected, close)
             }.onFailure { error = it.message }
         }, close)

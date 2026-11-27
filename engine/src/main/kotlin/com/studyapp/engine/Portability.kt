@@ -48,7 +48,7 @@ object Portability {
         p.decks.forEach { it.validate(); location(it.subjectId, it.chapterId) }
         unique(p.ankiArchives) { it.id }; p.ankiArchives.forEach { it.validate() }
         if (p.version < 4) require(p.ankiArchives.isEmpty() && p.decks.all { it.ankiArchiveId == null && it.cards.all { c -> c.ankiOrigin == null } }) { "Anki provenance requires format v4" }
-        if(p.version < 6) require(p.decks.all { d -> d.cards.all { it.native == null && it.typed == null } } && p.learningEvents.all { it.snapshot.typed == null }) { "Native advanced flashcards require format v6" }
+        if(p.version < 6) require(p.decks.all { d -> d.cards.all { it.native == null && it.typed == null && it.frontAudio == null && it.backAudio == null } } && p.learningEvents.all { it.snapshot.typed == null && it.snapshot.frontAudio == null && it.snapshot.backAudio == null }) { "Native advanced flashcards require format v6" }
         val archives = p.ankiArchives.associateBy { it.id }
         val archiveModels = p.ankiArchives.associate { a ->
             val types = a.models.associateBy { it.id }
@@ -85,6 +85,7 @@ object Portability {
         require(p.recallPolicies.all { it.scope in scopes }) { "Recall policy refers to missing content" }
         require(p.version>=6 || p.workspace==StudyWorkspace()) { "Extended workspace requires format v6" }
         p.workspace.validate(p.subjects,p.chapters)
+        AudioCards.validate(p)
         AssessmentHistory.validate(p.workspace.assessments,p.attempts)
         if(p.version<6)require((p.quizzes.flatMap {it.questions}+p.attempts.flatMap {it.questions}).all {it.type.isChoice && it.context==null} && p.attempts.all {it.gradingVersion==1}) {"Advanced assessment requires format v6"}
         p.preferences?.validate()

@@ -12,14 +12,18 @@ import javax.inject.Singleton
 @Singleton class AudioMediaResolver @Inject constructor(private val repository: StudyRepository,private val storage: AttachmentStorage) {
     suspend fun resolve(items: List<MediaItem>): List<MediaItem> {
         require(items.isNotEmpty() && items.size<=10000 && items.map {it.mediaId}.distinct().size==items.size)
-        val pack=repository.snapshot();val tracks=pack.workspace.audioNotes.associateBy {it.id};val assets=pack.workspace.attachments.associateBy {it.id}
+        val pack=repository.snapshot();val tracks=pack.workspace.audioNotes.associateBy {it.id};val assets=pack.workspace.attachments.associateBy {it.id};val cues=AudioCards.cues(pack)
         return items.map {item ->
             currentCoroutineContext().ensureActive()
-            val track=requireNotNull(tracks[item.mediaId]) {"Audio note is no longer available"}
-            val asset=requireNotNull(assets[track.assetId]);val stored=requireNotNull(storage.readVerified(asset.id)) {"Audio file is missing or damaged. Restore its bundle."}
+            val cue=cues[item.mediaId]
+            val track=tracks[item.mediaId]
+            require(cue!=null || track!=null) {"Audio note or card excerpt is no longer available"}
+            cue?.validateAsset(assets)
+            val asset=requireNotNull(assets[cue?.assetId ?: track!!.assetId]);val stored=requireNotNull(storage.readVerified(asset.id)) {"Audio file is missing or damaged. Restore its bundle."}
             require(stored.first.hasSameContent(asset) && asset.kind==AttachmentKind.AUDIO)
-            MediaItem.Builder().setMediaId(track.id).setUri(stored.second.toUri()).setMimeType(asset.mimeType)
-                .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist("Revispring · local audio").build()).build()
+            MediaItem.Builder().setMediaId(item.mediaId).setUri(stored.second.toUri()).setMimeType(asset.mimeType)
+                .apply {if(cue!=null)setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(cue.startMs).setEndPositionMs(cue.endMs).build())}
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(cue?.label ?: track!!.title).setArtist("Revispring · local audio").build()).build()
         }
     }
 }

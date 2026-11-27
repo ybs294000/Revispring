@@ -42,11 +42,13 @@ import kotlinx.serialization.Serializable
     val variant: Int = 1,
     val template: CardTemplate = CardTemplate(),
     val typed: TypedRecall? = null,
+    val frontAudio: CardAudio? = null,
+    val backAudio: CardAudio? = null,
 ) {
     fun validate() {
         require(validId(groupId) && front.isNotBlank() && front.length <= 20_000 && back.length <= 40_000 && hint.length <= 10_000)
         require(mode == NativeCardMode.CLOZE || back.isNotBlank()) { "Add an answer" }
-        template.validate(); typed?.validate()
+        template.validate(); typed?.validate(); frontAudio?.validate(); backAudio?.validate()
         require(mode == NativeCardMode.TEMPLATE || template == CardTemplate()) { "Custom templates require template mode" }
         require(mode != NativeCardMode.REVERSED || typed == null) { "Set typed recall on a single-direction card" }
         require(variant in variants()) { "Invalid native card variant" }
@@ -77,7 +79,7 @@ object NativeCards {
     fun generate(source: NativeCardSource): List<Flashcard> = source.variants().map { variant ->
         val spec = source.copy(variant = variant)
         val (front, back) = spec.faces()
-        Flashcard(id(spec.groupId, variant), front, back, spec.hint, native = spec, typed = spec.typed).also { it.validate() }
+        Flashcard(id(spec.groupId, variant), front, back, spec.hint, native = spec, typed = spec.typed, frontAudio = if(spec.mode == NativeCardMode.REVERSED && variant == 2) spec.backAudio else spec.frontAudio, backAudio = if(spec.mode == NativeCardMode.REVERSED && variant == 2) spec.frontAudio else spec.backAudio).also { it.validate() }
     }
 
     /** Replace only this group against its expected members; preserve concurrent unrelated edits. */

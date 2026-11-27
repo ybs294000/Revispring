@@ -113,6 +113,15 @@ internal fun audioTime(ms: Long): String {val seconds=ms.coerceAtLeast(0)/1000;r
     }
 }
 @Composable private fun AudioControls(player: AudioTransport,vm: AppViewModel) {
+    if(AudioCards.isCue(player.trackId)) {
+        OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(16.dp)) {
+            Text("Card excerpt: ${player.title}")
+            Text("Your audio-note queue is saved separately.")
+            if(player.playing)TextButton({vm.audio.pause()}){Text("Pause excerpt")}
+            Button({vm.resumeLibraryAudio()}){Text("Resume audio notes")}
+        }}
+        return
+    }
     var seek by remember(player.trackId) {mutableStateOf<Float?>(null)}
     OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text("Now playing",style=MaterialTheme.typography.labelLarge);Text(player.title,style=MaterialTheme.typography.titleMedium)

@@ -18,7 +18,7 @@ import javax.inject.Singleton
         val states = nextItems.map { item ->
             val state = oldStates[item.itemId]
             val before = previous[item.itemId]
-            val unchanged = before != null && before.kind == item.kind && before.answer == item.answer && before.hint == item.hint && before.keywords == item.keywords && before.typed == item.typed && (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET) || before.prompt == item.prompt)
+            val unchanged = before != null && before.kind == item.kind && before.answer == item.answer && before.hint == item.hint && before.keywords == item.keywords && before.typed == item.typed && before.frontAudio == item.frontAudio && before.backAudio == item.backAudio && (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET) || before.prompt == item.prompt)
             if (state != null && unchanged) state else LearningState(item.itemId, sourceId, item.kind, now)
         }
         Portability.validate(next.copy(learningStates = old.learningStates.filter { it.sourceId != sourceId } + states, recallPolicies = RecallPolicies.reachable(next)))
