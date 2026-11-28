@@ -84,15 +84,14 @@ import javax.inject.Singleton
         val after = BulkCollections.apply(before, expected, destination, delete)
         val keys = expected.map { it.key }.toSet()
         if (delete) {
-            expected.forEach { version -> when (version.key.kind) {
-                CollectionKind.QUIZ -> {
-                    before.quizzes.single { it.id == version.key.id }.questions.forEach { db.dao().deleteReview(it.id) }
-                    db.dao().deleteQuiz(version.key.id)
-                }
-                CollectionKind.DECK -> { db.contentDao().deleteSchedules(version.key.id); db.contentDao().deleteDeck(version.key.id) }
-                CollectionKind.NOTE -> { db.contentDao().deleteSchedules(version.key.id); db.contentDao().deleteNote(version.key.id) }
-                CollectionKind.QA -> { db.contentDao().deleteSchedules(version.key.id); db.contentDao().deleteQaBank(version.key.id) }
-            } }
+            var next=before
+            expected.forEach { version ->
+                val kind=when(version.key.kind){CollectionKind.QUIZ->ContentKind.QUIZ;CollectionKind.DECK->ContentKind.DECK;CollectionKind.NOTE->ContentKind.NOTE;CollectionKind.QA->ContentKind.QA_BANK}
+                val ref=ContentRef(kind,version.key.id);val now=System.currentTimeMillis();val id=newId()
+                val snapshot=RecoverySnapshots.capture(next,ref,now,id)
+                next=RecoveryEngine.delete(next,ref,snapshot.definitionVersion(),now,id).pack
+            }
+            RecoveryStorage.apply(db,before,next)
         } else {
             after.quizzes.filter { CollectionKey(CollectionKind.QUIZ, it.id) in keys }.forEach { db.dao().put(QuizRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }
             after.decks.filter { CollectionKey(CollectionKind.DECK, it.id) in keys }.forEach { db.contentDao().put(DeckRow(it.id, it.subjectId, PayloadStorage.encode(db, it))) }

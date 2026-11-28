@@ -68,25 +68,9 @@ fun Library.asPack(preferences: Preferences? = null) = StudyPack(subjects=subjec
         val questions=if(expected==null)quiz.questions+next else quiz.questions.map {if(it.id==next.id)next else it}
         save(quiz.copy(questions=questions))
     }
-    suspend fun deleteSubject(id: String) = db.withTransaction {
-        WorkspaceStorage.write(db,WorkspaceStorage.read(db).withoutSubject(id))
-        ContentStorage.cleanupSubject(db, id)
-        dao.allQuizzes().map { PayloadStorage.decode<Quiz>(db, it.payload) }.filter { it.subjectId == id }.flatMap { it.questions }.forEach { dao.deleteReview(it.id) }
-        dao.deleteSubject(id)
-        FeatureSettingsStorage.prune(db, snapshotInternal())
-    }
-    suspend fun deleteChapter(id: String) = db.withTransaction {
-        WorkspaceStorage.write(db,WorkspaceStorage.read(db).detachUnit(id))
-        ContentStorage.detachChapter(db, id)
-        dao.allQuizzes().map { PayloadStorage.decode<Quiz>(db, it.payload) }.filter { it.chapterId == id }.forEach { q -> dao.put(QuizRow(q.id, q.subjectId, PayloadStorage.encode(db, q.copy(chapterId = null)))) }
-        dao.deleteChapter(id)
-        FeatureSettingsStorage.prune(db, snapshotInternal())
-    }
-    suspend fun deleteQuiz(id: String) = db.withTransaction {
-        dao.quiz(id)?.let { PayloadStorage.decode<Quiz>(db, it.payload).questions.forEach { q -> dao.deleteReview(q.id) } }
-        dao.deleteQuiz(id)
-        FeatureSettingsStorage.prune(db, snapshotInternal())
-    }
+    suspend fun deleteSubject(id: String) = db.withTransaction { RecoveryStorage.deleteCurrent(db,this@StudyRepository,ContentRef(ContentKind.SUBJECT,id)) }
+    suspend fun deleteChapter(id: String) = db.withTransaction { RecoveryStorage.deleteCurrent(db,this@StudyRepository,ContentRef(ContentKind.UNIT,id)) }
+    suspend fun deleteQuiz(id: String) = db.withTransaction { RecoveryStorage.deleteCurrent(db,this@StudyRepository,ContentRef(ContentKind.QUIZ,id)) }
     suspend fun start(quiz: Quiz, config: QuizConfig, now: Long): Attempt = db.withTransaction {
         val current = dao.quiz(quiz.id)?.let { PayloadStorage.decode<Quiz>(db, it.payload) } ?: error("Quiz no longer exists")
         val a = QuizEngine.start(current, config, now)

@@ -76,9 +76,9 @@ import kotlinx.serialization.encodeToString
     if (chapter) AlertDialog(onDismissRequest = { chapter = false }, title = { Text("Choose chapter") }, text = { ChapterPicker(state.library.chapters.filter { it.subjectId == subjectId }, chapterId) { selected ->
         if (kind == LearningKind.FLASHCARD) vm.save(deck!!.copy(chapterId = selected)) {} else vm.save(bank!!.copy(chapterId = selected)) {}; chapter = false
     } }, confirmButton = { TextButton({ chapter = false }) { Text("Close") } })
-    if (delete) ConfirmDialog("Delete collection?", "Content and schedules will be removed. Completed review snapshots remain.", { delete = false }) { vm.deleteStudy(kind, id, back) }
-    remove?.let { itemId -> ConfirmDialog("Delete item?", "Its schedule will be removed. Historical reviews remain.", { remove = null }) {
-        if (kind == LearningKind.FLASHCARD) vm.save(deck!!.copy(cards = deck.cards.filter { it.id != itemId })) {} else vm.save(bank!!.copy(questions = bank.questions.filter { it.id != itemId })) {}
+    if (delete) ConfirmDialog("Delete collection?", "Content and schedules move to Trash and can be restored. Completed review snapshots remain.", { delete = false }) { vm.deleteStudy(kind, id, back) }
+    remove?.let { itemId -> ConfirmDialog("Delete item?", "The item and its schedule can be restored from Settings > Trash & recovery. Historical reviews remain.", { remove = null }) {
+        vm.trashCurrent(ContentRef(if(kind==LearningKind.FLASHCARD)ContentKind.CARD else ContentKind.QA_PROMPT,itemId)){remove=null}
     } }
 }
 @Composable fun RecallEditor(bankId: String, questionId: String, create: Boolean, state: AppState, vm: AppViewModel, back: () -> Unit) {

@@ -118,6 +118,7 @@ import com.studyapp.android.core.StudyTheme
                 if (!state.loaded) Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
                 else if (state.error != null) EmptyState("Could not load your library", state.error!!, "Retry", vm::retryLoad)
                 else NavHost(navController = nav, startDestination = initial, modifier = Modifier.weight(1f)) {
+                    composable("trash"){com.studyapp.android.features.recovery.ui.TrashScreen(latestState.value,vm)}
                     composable("knowledge"){com.studyapp.android.features.knowledge.ui.KnowledgeScreen(latestState.value,vm){nav.navigate(it)}}
                     composable("content/{kind}/{id}"){e->
                         val ref=com.studyapp.android.features.knowledge.contentRef("content/",e.arguments)

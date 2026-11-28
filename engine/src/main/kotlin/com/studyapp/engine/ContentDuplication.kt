@@ -30,6 +30,7 @@ object ContentDuplication {
         claimed+=(knowledge.tags.map {it.ref}+knowledge.favourites+knowledge.pins+knowledge.recent.map {it.ref}+knowledge.relations.flatMap {listOf(it.from,it.to)}).map {it.id}
         claimed+=knowledge.relations.map {it.id}
         claimed+=pack.workspace.copies.flatMap {listOf(it.id,it.source.id,it.created.id)}
+        claimed+=pack.workspace.trash.flatMap {snapshot->snapshot.content.refs().map {it.id}+snapshot.removed.map {it.id}+snapshot.id+snapshot.content.decks.flatMap {it.cards}.mapNotNull {it.native?.groupId}}
         fun allocate()=nextId().also {require(validId(it) && claimed.add(it)){"Generated identifier is already used. Retry duplication."}}
         val created=ContentRef(source.kind,allocate());val mapping=linkedMapOf(source to created)
         fun mapped(kind:ContentKind,id:String):String=allocate().also {mapping[ContentRef(kind,id)]=ContentRef(kind,it)}

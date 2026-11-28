@@ -40,7 +40,7 @@ object StudyBundle {
         // Original Anki HTML is source metadata, not native Markdown. Its assets are
         // enumerated by the validated filename map, never by interpreting hidden fields.
         visit(Portability.json.encodeToJsonElement(pack.copy(ankiArchives = emptyList())))
-        pack.decks.forEach { deck -> deck.cards.forEach { card -> card.native?.occlusion?.let { image -> ids += image.imageId; ids += image.maskedImages.values } } }
+        (pack.decks+pack.workspace.trash.flatMap {it.content.decks}).forEach { deck -> deck.cards.forEach { card -> card.native?.occlusion?.let { image -> ids += image.imageId; ids += image.maskedImages.values } } }
         pack.ankiArchives.forEach { ids += it.mediaNames.values }
         return ids
     }

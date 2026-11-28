@@ -2,6 +2,8 @@
 
 ## 1.4.0 — unreleased, Phase Six in progress
 
+- Add bounded Trash, guarded restore/permanent removal and atomic recovery receipts across subject/chapter/collection/item deletion, with preserved schedules/history and portable backups. Further interruption/audio/media acceptance remains in progress.
+
 - Add independent quiz/deck/note/Q&A copies with remapped identities, fresh progress, atomic metadata and durable interruption-safe completion receipts.
 
 - Add transparent seven-day comparisons with separate objective/self-rated evidence, sample sizes, local date ranges and partial-day disclosure.

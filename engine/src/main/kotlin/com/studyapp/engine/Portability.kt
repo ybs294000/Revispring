@@ -85,6 +85,7 @@ object Portability {
         require(p.recallPolicies.all { it.scope in scopes }) { "Recall policy refers to missing content" }
         require(p.version>=6 || p.workspace==StudyWorkspace()) { "Extended workspace requires format v6" }
         p.workspace.validate(p.subjects,p.chapters)
+        RecoveryState.validate(p)
         AudioCards.validate(p)
         AssessmentHistory.validate(p.workspace.assessments,p.attempts)
         if(p.version<6)require((p.quizzes.flatMap {it.questions}+p.attempts.flatMap {it.questions}).all {it.type.isChoice && it.context==null} && p.attempts.all {it.gradingVersion==1}) {"Advanced assessment requires format v6"}

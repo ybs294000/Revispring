@@ -46,6 +46,26 @@ import kotlin.time.Duration.Companion.minutes
     private fun click(text:String,scroll:Boolean=true){android.util.Log.i("KnowledgeSteps","Click: $text");healthyWindow();val matcher=hasText(text) and hasClickAction() and !hasSetTextAction();show(matcher);if(scroll)rule.onNode(matcher).performScrollTo();rule.onNode(matcher).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick){it()}}
     private fun input(label:String,text:String,scroll:Boolean=true){android.util.Log.i("KnowledgeSteps","Input: $label");val matcher=hasText(label) and hasSetTextAction();show(matcher);if(scroll)rule.onNode(matcher).performScrollTo();rule.onNode(matcher).performTextReplacement(text)}
     private fun openSearch(){waitText("Knowledge science");click("Search all content & shortcuts");waitText("Find study content")}
+    @Test fun trashRestoreSurvivesActivityRecreationAndReturnsTheSameNote(){
+        openSearch();input("Search titles and content","Transport note");waitText("View Transport note");click("View Transport note")
+        waitText("Move to Trash");click("Move to Trash");waitText("Move to Trash?");recreate();waitText("Move to Trash?")
+        rule.onAllNodes(hasText("Move to Trash") and hasClickAction()).onLast().performClick()
+        waitText("Trash & recovery");waitText("Restore Transport note");click("Restore Transport note")
+        waitText("Restore from Trash?");recreate();waitText("Restore snapshot");healthyWindow();PhaseSixScreenshots.capture("phase6-trash-restore.png");click("Restore snapshot",false)
+        waitText("Trash is empty")
+        val pack=runBlocking(Dispatchers.IO){deps.repository().snapshot()}
+        assertEquals(setOf("n","other"),pack.notes.map {it.id}.toSet());assertEquals("Transport note",pack.notes.single {it.id=="n"}.title)
+        assertEquals(RecoveryAction.RESTORE,pack.workspace.recoveryEvents.single().action)
+        healthyWindow();PhaseSixScreenshots.capture("phase6-trash-empty.png")
+    }
+    @Test fun permanentTrashRemovalDoesNotDeleteOtherContent(){
+        openSearch();input("Search titles and content","Transport note");waitText("View Transport note");click("View Transport note")
+        click("Move to Trash");waitText("Move to Trash?");rule.onAllNodes(hasText("Move to Trash") and hasClickAction()).onLast().performClick()
+        waitText("Trash & recovery");waitText("Permanently remove Transport note");click("Permanently remove Transport note")
+        waitText("Permanently remove snapshot?");click("Permanently remove snapshot",false);waitText("Trash is empty")
+        val pack=runBlocking(Dispatchers.IO){deps.repository().snapshot()};assertFalse(pack.notes.any {it.id=="n"});assertEquals(listOf("other"),pack.notes.map {it.id});assertEquals(1,pack.decks.size)
+        assertEquals(RecoveryAction.PURGE,pack.workspace.recoveryEvents.single().action)
+    }
     @Test fun contentSearchFindsAnswersAndRestoresQueryBeforeOpeningTheirSource(){
         openSearch();input("Search titles and content","gradient")
         waitText("View Cell deck · Card 1");recreate();waitText("Search titles and content")

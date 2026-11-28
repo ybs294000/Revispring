@@ -22,7 +22,7 @@ import kotlinx.coroutines.*
 internal data class IndexLoad(val index:ContentIndex?=null,val loading:Boolean=true,val error:String?=null)
 /** Personal shortcut writes and study history do not invalidate the content-text index. */
 @Composable internal fun rememberContentIndex(pack:StudyPack,subject:String?=null,unit:String?=null):IndexLoad {
-    val input=remember(pack){pack.copy(attempts=emptyList(),reviews=emptyList(),reviewLogs=emptyList(),learningStates=emptyList(),learningEvents=emptyList(),sessions=emptyList(),plans=emptyList(),preferences=null,ankiArchives=emptyList(),recallPolicies=emptyList(),examPresets=emptyList(),workspace=pack.workspace.copy(assessments=emptyList(),knowledge=KnowledgeState(tags=pack.workspace.knowledge.tags,relations=pack.workspace.knowledge.relations)))}
+    val input=remember(pack){pack.copy(attempts=emptyList(),reviews=emptyList(),reviewLogs=emptyList(),learningStates=emptyList(),learningEvents=emptyList(),sessions=emptyList(),plans=emptyList(),preferences=null,ankiArchives=emptyList(),recallPolicies=emptyList(),examPresets=emptyList(),workspace=pack.workspace.copy(assessments=emptyList(),trash=emptyList(),recoveryEvents=emptyList(),copies=emptyList(),knowledge=KnowledgeState(tags=pack.workspace.knowledge.tags,relations=pack.workspace.knowledge.relations)))}
     val loaded by produceState(IndexLoad(),input,subject,unit) {
         value=value.copy(loading=true,error=null)
         try {val index=withContext(Dispatchers.Default){val job=currentCoroutineContext();ContentIndex.build(input,subject,unit){job.ensureActive()}};value=IndexLoad(index,false)}

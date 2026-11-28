@@ -11,7 +11,7 @@ data class StorageCleanup(val chunks: Int, val media: MediaCleanup, val archives
     suspend fun clean(): StorageCleanup = db.withTransaction {
         val old = repository.snapshot()
         Portability.validate(old) // Fail before deleting anything if the graph is inconsistent.
-        val archives = old.decks.mapNotNull { it.ankiArchiveId }.toSet()
+        val archives = (old.decks + old.workspace.trash.flatMap { it.content.decks }).mapNotNull { it.ankiArchiveId }.toSet()
         val obsolete = old.ankiArchives.filter { it.id !in archives }
         obsolete.forEach { db.contentDao().deleteAnkiArchive(it.id) }
         val pack = old.copy(ankiArchives = old.ankiArchives.filter { it.id in archives })

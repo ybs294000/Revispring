@@ -22,6 +22,7 @@ import javax.inject.Inject
     val workspace: WorkspaceRepository,
     val documents: DocumentRepository,
     val knowledge: KnowledgeRepository,
+    val recovery: RecoveryRepository,
     private val documentRenderer: DocumentRenderer,
     val audio: com.studyapp.android.features.audio.AudioPlayback,
     val recorder: com.studyapp.android.features.audio.AudioRecorder,
@@ -373,6 +374,11 @@ import javax.inject.Inject
             finally { key?.let { pendingActions.remove(it) }; end() }
         }
     }
+    suspend fun recoveryPreview(ref:ContentRef)=withContext(Dispatchers.IO){recovery.preview(ref)}
+    fun trashContent(ref:ContentRef,version:String,operation:String)=result({recovery.delete(ref,version,operation)},"trash:$operation"){message.value="Moved to Trash. Restore it from Settings > Trash & recovery."}
+    fun restoreContent(snapshot:String,operation:String,parents:Boolean)=result({recovery.restore(snapshot,operation,parents)},"restore:$operation"){value->message.value=value.event?.let {"Restored. ${it.reattached} memberships restored; ${it.skipped} changed memberships kept; ${it.recreated} missing parents recreated."} ?: "Restored"}
+    fun purgeContent(snapshot:String,operation:String)=result({recovery.purge(snapshot,operation)},"purge:$operation"){message.value="Permanently removed from Trash. Existing study history remains."}
+    fun trashCurrent(ref:ContentRef,done:()->Unit)=result({val preview=recovery.preview(ref);recovery.delete(ref,preview.definitionVersion(),newId())}){message.value="Moved to Trash";done()}
     suspend fun duplicationPreview(ref:ContentRef)=withContext(Dispatchers.IO){learning.duplicationPreview(ref)}
     fun duplicateContent(ref:ContentRef,title:String,version:String,operationId:String)=result({learning.duplicate(ref,title,version,operationId=operationId)},"duplicate:$operationId"){/* The durable receipt drives navigation in the current UI owner. */}
     fun deleteSubject(id: String, done: () -> Unit) = result({ repository.deleteSubject(id) }) { done() }

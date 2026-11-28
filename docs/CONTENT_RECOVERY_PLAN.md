@@ -1,6 +1,6 @@
 # Content recovery — design and remaining work
 
-This is a preparation note. Payload trash, restore, editing undo and durable draft journals remain unimplemented. Independent content duplication is now verified separately; see CONTENT_DUPLICATION.md. Retaining missing tags/links/shortcuts is not content recovery.
+Payload trash and restoration now have a verified private phase-six checkpoint; see CONTENT_RECOVERY.md. Further interruption/media/audio integration and final release acceptance remain required. Editing undo and durable draft journals remain unimplemented. Independent content duplication is verified separately; see CONTENT_DUPLICATION.md. Do not treat the in-progress recovery build as a verified release.
 
 ## Invariants
 
@@ -31,3 +31,11 @@ Use a private versioned atomic journal addressed by a small saved-state ID, with
 Engine checks: bounded capture/restore, ID collisions, moved/renamed parents, changed native groups, schedule preservation, immutable history, full-backup round trips, sharing exclusions, size limits and idempotency.
 
 Native checks: transaction rollback on capture/restore failure, bulk deletion, real DB reopen, concurrent edits, storage cleanup and fresh image/audio/PDF/Anki bundle restoration. UI checks: delete-to-trash/restore/permanent-delete confirmation, recreation, accessible recovery summaries and draft/undo continuity. Test only disposable debug packages. Exact final minified release acceptance still applies.
+
+## Implementation checkpoint, 2026-11-28
+
+`RecoverySnapshots` captures all 13 catalog kinds as non-recursive typed definitions. `RecoveryEngine` deletes, restores and purges with bounded durable operation receipts. Trash is capped at 100 snapshots and operations at 1,000 receipts; deletion also checks the portable JSON byte budget. It never expires content automatically. Existing identities are not overwritten, missing parents in Trash must be restored first, and permanently missing parents require explicit permission. Unit reattachment guards authored definitions while preserving current playback/page/completion progress. Audio playlist restoration skips subsequently edited playlists. Historical records remain outside the deletion payload.
+
+The Room adapter applies validated definition/schedule/policy differences and workspace changes inside one transaction. Legacy subject/chapter/collection deletion and bulk deletion use this boundary; explicit child deletion and Organize controls are being integrated. Original Anki archives and image-occlusion masks referenced by Trash participate in cleanup/backup reachability. Full backups carry Trash; selected sharing uses an explicit fresh workspace and excludes it.
+
+Engine evidence: 298 JVM tests pass (`20261128-124102-136-recovery-engine-transitions-fixed.log`), including eight snapshot tests and eight transition tests. These cover all content kinds, stale requests, replay, conflicting IDs, parent dependencies, changed native groups, chapter guards, playlist edits and the snapshot-count limit. First Android debug/instrumentation assembly succeeds (`20261128-124300-243-recovery-room-build.log`); this is compilation evidence only. Native acceptance and UI checks are pending and will be recorded after execution.

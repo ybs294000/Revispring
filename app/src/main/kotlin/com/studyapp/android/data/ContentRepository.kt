@@ -79,9 +79,8 @@ import javax.inject.Singleton
         DuplicationOutcome(plan.created,false)
     }
     suspend fun delete(kind: LearningKind, id: String) = db.withTransaction {
-        when (kind) { LearningKind.FLASHCARD -> dao.deleteDeck(id); LearningKind.QA -> dao.deleteQaBank(id); LearningKind.NOTE, LearningKind.SHEET -> dao.deleteNote(id) }
-        dao.deleteSchedules(id)
-        FeatureSettingsStorage.prune(db, repository.snapshot())
+        val type=when(kind){LearningKind.FLASHCARD->ContentKind.DECK;LearningKind.QA->ContentKind.QA_BANK;LearningKind.NOTE,LearningKind.SHEET->ContentKind.NOTE}
+        RecoveryStorage.deleteCurrent(db,repository,ContentRef(type,id))
     }
     suspend fun scheduleSource(sourceId: String, now: Long = System.currentTimeMillis()) = db.withTransaction {
         val pack = repository.snapshot()

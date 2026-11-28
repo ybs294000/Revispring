@@ -79,6 +79,13 @@ import org.junit.runner.RunWith
             assertEquals(0,StorageMaintenance(db,repository,images).clean().media.removed)
         }
         content.delete(LearningKind.NOTE,"note")
+        assertEquals(0,StorageMaintenance(db,repository,images).clean().media.removed)
+        val deleted=repository.snapshot();assertEquals(1,deleted.workspace.trash.size)
+        val exported=BundleFiles(context,images).export(deleted)
+        try {exported.inputStream().use {input->BundleFiles(context,images).preview(input).use {candidate->
+            assertEquals(deleted,candidate.pack);assertArrayEquals(source.readBytes(),candidate.image(asset.id).readBytes())
+        }}} finally {exported.delete()}
+        RecoveryRepository(db,repository).purge(deleted.workspace.trash.single().id,"purge-note",3000)
         assertEquals(1,StorageMaintenance(db,repository,images).clean().media.removed)
         assertNull(images.readVerified(asset.id))
     }

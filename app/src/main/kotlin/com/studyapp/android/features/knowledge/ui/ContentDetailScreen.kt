@@ -29,6 +29,8 @@ import kotlinx.coroutines.withContext
     var removing by rememberSaveable(ref){mutableStateOf<String?>(null)};var graph by rememberSaveable(ref){mutableStateOf(false)}
     var reveal by rememberSaveable(ref){mutableStateOf(false)}
     var duplicating by rememberSaveable(ref){mutableStateOf(false)}
+    var deleting by rememberSaveable(ref){mutableStateOf(false)}
+    if(deleting)com.studyapp.android.features.recovery.ui.TrashContentDialog(ref,vm,{deleting=false}){deleting=false;open("trash")}
     val loaded=rememberContentIndex(pack);val index=loaded.index;val item=index?.byRef?.get(ref)
     val busy by vm.busy.collectAsStateWithLifecycle()
     if(item==null){Column(Modifier.padding(20.dp)){if(loaded.loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else EmptyState("Content unavailable",loaded.error ?: "It may have been removed. Restore its backup or return to the library.")};return}
@@ -49,6 +51,7 @@ import kotlinx.coroutines.withContext
             editDestination(item)?.let {destination->OutlinedButton({open(destination)}){Text("Edit source item")}}
         }}
         if(ref.kind in setOf(ContentKind.QUIZ,ContentKind.DECK,ContentKind.NOTE,ContentKind.QA_BANK))item {TextButton({duplicating=true},enabled=!busy){Text("Duplicate collection")}}
+        item {TextButton({deleting=true},enabled=!busy){Text("Move to Trash")}}
         if(item.tags.isNotEmpty())item {Text("Tags: "+item.tags.joinToString(" · "));if(item.tags.any {tag->own.none {KnowledgeTags.normalize(it)==KnowledgeTags.normalize(tag)}})Text("Includes inherited subject/chapter/collection tags. Edit tags changes this item's direct tags.",style=MaterialTheme.typography.bodySmall)}
         if(preview.isNotEmpty()) {
             item {Text("Study content",style=MaterialTheme.typography.titleLarge)}

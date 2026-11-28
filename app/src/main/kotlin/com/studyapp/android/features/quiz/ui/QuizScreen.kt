@@ -56,10 +56,10 @@ import kotlinx.serialization.encodeToString
         }
     }
     if (rename) NameDialog("Rename quiz", q.title, { rename = false }) { vm.saveQuiz(q.copy(title = it)) {} }
-    if (delete) ConfirmDialog("Delete quiz?", "Questions and revision schedules will be removed. Attempt history remains.", { delete = false }) { vm.task { vm.repository.deleteQuiz(id) }; back() }
+    if (delete) ConfirmDialog("Delete quiz?", "Questions and schedules move to Trash and can be restored. Attempt history remains.", { delete = false }) { vm.trashCurrent(ContentRef(ContentKind.QUIZ,id),back) }
     if (configuration) ConfigEditor(q.config, onDismiss = { configuration = false }) { vm.saveQuiz(q.copy(config = it)) {} }
     if (startConfig) ConfigEditor(q.config, "Custom session", { startConfig = false }) { config -> vm.start(q, config) { open("attempt/$it") } }
-    removeQuestion?.let { question -> ConfirmDialog("Delete question?", "Historical answers remain unchanged.", { removeQuestion = null }) { vm.saveQuiz(q.copy(questions = q.questions.filter { it.id != question.id })) {} } }
+    removeQuestion?.let { question -> ConfirmDialog("Delete question?", "The question and schedule can be restored from Trash. Historical answers remain unchanged.", { removeQuestion = null }) { vm.trashCurrent(ContentRef(ContentKind.QUESTION,question.id)){removeQuestion=null} } }
     if (chapterPicker) AlertDialog(onDismissRequest = { chapterPicker = false }, title = { Text("Choose chapter") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             TextButton({ vm.saveQuiz(q.copy(chapterId = null)) {}; chapterPicker = false }) { Text("No chapter") }

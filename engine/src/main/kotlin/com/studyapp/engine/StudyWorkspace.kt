@@ -12,6 +12,8 @@ import kotlinx.serialization.Serializable
     val documents: List<StudyDocument> = emptyList(),
     val knowledge: KnowledgeState = KnowledgeState(),
     val copies:List<DuplicationReceipt> = emptyList(),
+    val trash:List<RecoverySnapshot> = emptyList(),
+    val recoveryEvents:List<RecoveryEvent> = emptyList(),
 ) {
     fun validate(subjects: List<Subject>, units: List<Chapter>) {
         knowledge.validate()
@@ -39,7 +41,7 @@ import kotlinx.serialization.Serializable
         }
         val known=attachments.associateBy {it.id}
         val incoming=other.attachments.map {asset->known[asset.id]?.also {require(it.hasSameContent(asset)) {"Attachment content descriptor conflict"}} ?: asset}
-        return StudyWorkspace(combine(examinations,other.examinations){it.id},combine(attachments,incoming){it.id},combine(audioNotes,other.audioNotes){it.id},combine(audioPlaylists,other.audioPlaylists){it.id},combine(assessments,other.assessments){it.id},combine(documents,other.documents){it.id},knowledge.merge(other.knowledge),DuplicationReceipts.merge(copies,other.copies))
+        return StudyWorkspace(combine(examinations,other.examinations){it.id},combine(attachments,incoming){it.id},combine(audioNotes,other.audioNotes){it.id},combine(audioPlaylists,other.audioPlaylists){it.id},combine(assessments,other.assessments){it.id},combine(documents,other.documents){it.id},knowledge.merge(other.knowledge),DuplicationReceipts.merge(copies,other.copies),RecoveryState.merge(trash,other.trash),RecoveryState.mergeEvents(recoveryEvents,other.recoveryEvents))
     }
     fun withoutSubject(subject: String): StudyWorkspace {
         val tracks=audioNotes.filter { it.subjectId!=subject }

@@ -56,7 +56,7 @@ private data class ManageCollection(val key: CollectionKey, val title: String, v
         }
     }
     val expected = receipt?.let { Portability.json.decodeFromString<List<CollectionVersion>>(it) }
-    if (mode == "delete" && expected != null) ConfirmDialog("Delete ${expected.size} collections?", "Current content and its schedules are removed. Completed attempts, review snapshots and study history remain. This cannot be undone without a backup.", { mode = ""; receipt = null }) {
+    if (mode == "delete" && expected != null) ConfirmDialog("Delete ${expected.size} collections?", "Content and schedules move to Trash and can be restored. Completed attempts, review snapshots and study history remain. Trash holds up to 100 deletions; if the selection exceeds the remaining capacity, nothing is deleted.", { mode = ""; receipt = null }) {
         vm.bulk(expected,null,true) { mode = ""; receipt = null; selectedJson = "[]" }
     }
     if (mode == "move" && expected != null) AlertDialog(onDismissRequest = { mode = ""; receipt = null }, title = { Text("Move ${expected.size} collections") }, text = {
