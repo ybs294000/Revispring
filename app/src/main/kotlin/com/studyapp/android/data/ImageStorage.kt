@@ -155,6 +155,14 @@ import kotlinx.serialization.encodeToString
         image.open().use { it.copyTo(output) }
     }
 
+    /** Persistent draft/undo ownership; missing IDs stay pinned for a later exact-byte repair. */
+    fun pinForDraft(owner:String,ids:Set<String>) = synchronized(lock){
+        require(validId(owner) && ids.size<=10000 && ids.all(::validMediaId))
+        if(ids.isEmpty())return@synchronized
+        val before=leases.read();val managed=before.managed+ids;val owned=before.owners[owner].orEmpty()+ids
+        require(managed.size<=100000 && (owner in before.owners || before.owners.size<10000))
+        leases.write(before.copy(managed=managed,owners=before.owners+(owner to owned)))
+    }
     /** Protect a bounded verified print snapshot from concurrent cleanup. Publish no partial pin. */
     fun pinForPrint(owner: String, ids: Set<String>) = synchronized(lock) {
         require(validId(owner) && ids.size <= 200) { "Print at most 200 images at once" }

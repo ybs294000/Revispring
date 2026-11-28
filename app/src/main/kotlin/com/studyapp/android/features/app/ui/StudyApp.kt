@@ -41,7 +41,7 @@ import com.studyapp.android.core.StudyTheme
     val now by vm.now.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val pending by vm.pendingImport.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {vm.flushAnswers()}
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {vm.flushAnswers();vm.noteEditors.flushAll()}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshReminders() }
     val latestState = rememberUpdatedState(state)
     val latestNow = rememberUpdatedState(now)
@@ -118,6 +118,7 @@ import com.studyapp.android.core.StudyTheme
                 if (!state.loaded) Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
                 else if (state.error != null) EmptyState("Could not load your library", state.error!!, "Retry", vm::retryLoad)
                 else NavHost(navController = nav, startDestination = initial, modifier = Modifier.weight(1f)) {
+                    composable("drafts"){com.studyapp.android.features.notes.ui.SavedDraftsScreen(vm){nav.navigate(it)}}
                     composable("trash"){com.studyapp.android.features.recovery.ui.TrashScreen(latestState.value,vm)}
                     composable("knowledge"){com.studyapp.android.features.knowledge.ui.KnowledgeScreen(latestState.value,vm){nav.navigate(it)}}
                     composable("content/{kind}/{id}"){e->
@@ -153,8 +154,8 @@ import com.studyapp.android.core.StudyTheme
                     composable("deck/{id}") { e -> CollectionScreen(LearningKind.FLASHCARD, e.arguments?.getString("id").orEmpty(), latestState.value, vm, latestNow.value, { nav.navigate(it) }, { nav.popBackStack() }) }
                     composable("qa/{id}") { e -> CollectionScreen(LearningKind.QA, e.arguments?.getString("id").orEmpty(), latestState.value, vm, latestNow.value, { nav.navigate(it) }, { nav.popBackStack() }) }
                     composable("note/{id}") { e -> NoteScreen(e.arguments?.getString("id").orEmpty(), latestState.value, vm, { nav.navigate(it) }, { nav.popBackStack() }) }
-                    composable("note-edit/{subjectId}/{id}?create={create}&sheet={sheet}&chapter={chapter}", arguments = listOf(navArgument("create") { type = NavType.BoolType; defaultValue = false }, navArgument("sheet") { type = NavType.BoolType; defaultValue = false }, navArgument("chapter") { defaultValue = "" })) { e ->
-                        NoteEditor(e.arguments?.getString("subjectId").orEmpty(), e.arguments?.getString("id").orEmpty(), e.arguments?.getBoolean("create") ?: false, e.arguments?.getBoolean("sheet") ?: false, e.arguments?.getString("chapter")?.takeIf { it.isNotBlank() }, latestState.value, vm) { nav.popBackStack() }
+                    composable("note-edit/{subjectId}/{id}?create={create}&sheet={sheet}&chapter={chapter}&draft={draft}", arguments = listOf(navArgument("create") { type = NavType.BoolType; defaultValue = false }, navArgument("sheet") { type = NavType.BoolType; defaultValue = false }, navArgument("chapter") { defaultValue = "" },navArgument("draft") {defaultValue=""})) { e ->
+                        NoteEditor(e.arguments?.getString("subjectId").orEmpty(), e.arguments?.getString("id").orEmpty(), e.arguments?.getBoolean("create") ?: false, e.arguments?.getBoolean("sheet") ?: false, e.arguments?.getString("chapter")?.takeIf { it.isNotBlank() }, latestState.value, vm, e.arguments?.getString("draft")?.takeIf {it.isNotBlank()}, {id->nav.popBackStack();nav.navigate("note/${android.net.Uri.encode(id)}")}) { nav.popBackStack() }
                     }
                     composable("card-edit/{source}/{id}?create={create}", arguments = listOf(navArgument("create") { type = NavType.BoolType; defaultValue = false })) { e -> CardEditor(e.arguments?.getString("source").orEmpty(), e.arguments?.getString("id").orEmpty(), e.arguments?.getBoolean("create") ?: false, latestState.value, vm) { nav.popBackStack() } }
                     composable("recall-edit/{source}/{id}?create={create}", arguments = listOf(navArgument("create") { type = NavType.BoolType; defaultValue = false })) { e -> RecallEditor(e.arguments?.getString("source").orEmpty(), e.arguments?.getString("id").orEmpty(), e.arguments?.getBoolean("create") ?: false, latestState.value, vm) { nav.popBackStack() } }

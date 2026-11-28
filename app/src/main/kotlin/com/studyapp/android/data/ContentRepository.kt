@@ -15,11 +15,13 @@ import javax.inject.Singleton
         val previous = LearningCatalog.items(old.decks, old.notes, old.qaBanks).filter { it.sourceId == sourceId }.associateBy { it.itemId }
         val nextItems = LearningCatalog.items(next.decks, next.notes, next.qaBanks).filter { it.sourceId == sourceId }
         val oldStates = old.learningStates.associateBy { it.itemId }
+        val readingKinds=setOf(LearningKind.NOTE,LearningKind.SHEET)
         val states = nextItems.map { item ->
             val state = oldStates[item.itemId]
             val before = previous[item.itemId]
-            val unchanged = before != null && before.kind == item.kind && before.answer == item.answer && before.hint == item.hint && before.keywords == item.keywords && before.typed == item.typed && before.frontAudio == item.frontAudio && before.backAudio == item.backAudio && (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET) || before.prompt == item.prompt)
-            if (state != null && unchanged) state else LearningState(item.itemId, sourceId, item.kind, now)
+            val sameKind=before!=null && (before.kind==item.kind || before.kind in readingKinds && item.kind in readingKinds)
+            val unchanged = before != null && sameKind && before.answer == item.answer && before.hint == item.hint && before.keywords == item.keywords && before.typed == item.typed && before.frontAudio == item.frontAudio && before.backAudio == item.backAudio && (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET) || before.prompt == item.prompt)
+            if (state != null && unchanged) state.copy(kind=item.kind) else LearningState(item.itemId, sourceId, item.kind, now)
         }
         Portability.validate(next.copy(learningStates = old.learningStates.filter { it.sourceId != sourceId } + states, recallPolicies = RecallPolicies.reachable(next)))
         return states
@@ -55,6 +57,23 @@ import javax.inject.Singleton
         bank.validate(); val old = repository.snapshot()
         val states = prepare(old, old.copy(qaBanks = replace(old.qaBanks, bank) { it.id }), bank.id, now)
         dao.put(QaBankRow(bank.id, bank.subjectId, PayloadStorage.encode(db, bank))); writeStates(bank.id, states); FeatureSettingsStorage.prune(db, old.copy(qaBanks = replace(old.qaBanks, bank) { it.id }))
+    }
+    suspend fun saveDraftNote(draft:EditorDraft,operationId:String,now:Long=System.currentTimeMillis()):EditorSaveReceipt=db.withTransaction {
+        require(validId(operationId));draft.validate();val before=repository.snapshot()
+        before.workspace.editorSaves.find {it.id==operationId}?.let {saved->require(saved.matches(draft) && saved.copyTitle==null){"This editor save request changed"};return@withTransaction saved}
+        val note=NoteDrafts.prepare(before,draft,now);save(note,now)
+        val current=repository.snapshot();val receipt=EditorSaveReceipt(operationId,draft.id,draft.kind,draft.target,draft.parent,draft.text.revision,draft.text.digest,draft.sourceVersion,NoteDrafts.version(note),now)
+        val workspace=current.workspace.copy(editorSaves=EditorSaves.merge(current.workspace.editorSaves,listOf(receipt)))
+        Portability.validate(current.copy(workspace=workspace));WorkspaceStorage.write(db,workspace);receipt
+    }
+    suspend fun saveDraftNoteCopy(draft:EditorDraft,title:String,subject:String,operationId:String,now:Long=System.currentTimeMillis()):EditorSaveReceipt=db.withTransaction {
+        require(validId(operationId));draft.validate();val before=repository.snapshot();val name=title.trim();TextEdits.checkText(name)
+        before.workspace.editorSaves.find {it.id==operationId}?.let {saved->require(saved.matches(draft) && saved.copyTitle==name && saved.copySubject==subject){"This copy save request changed"};return@withTransaction saved}
+        val authored=NoteDrafts.decode(draft);require(before.subjects.any {it.id==subject}){"Choose an available subject"}
+        val note=authored.copy(id=newId(),subjectId=subject,chapterId=authored.chapterId?.takeIf {id->before.chapters.any {it.id==id && it.subjectId==subject}},title=name,updatedAt=now)
+        note.validate();save(note,now)
+        val current=repository.snapshot();val receipt=EditorSaveReceipt(operationId,draft.id,draft.kind,draft.target,draft.parent,draft.text.revision,draft.text.digest,draft.sourceVersion,NoteDrafts.version(note),now,ContentRef(ContentKind.NOTE,note.id),name,subject)
+        val workspace=current.workspace.copy(editorSaves=EditorSaves.merge(current.workspace.editorSaves,listOf(receipt)));Portability.validate(current.copy(workspace=workspace));WorkspaceStorage.write(db,workspace);receipt
     }
     suspend fun duplicationPreview(ref:ContentRef):DuplicationPreview=db.withTransaction {
         val pack=repository.snapshot();val version=ContentDuplication.version(pack,ref)

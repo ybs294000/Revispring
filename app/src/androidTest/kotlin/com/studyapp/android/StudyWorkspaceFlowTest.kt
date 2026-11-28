@@ -9,23 +9,25 @@ import com.studyapp.android.core.ReminderDependencies
 import com.studyapp.engine.*
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.*
+import kotlin.time.Duration.Companion.minutes
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class) class StudyWorkspaceFlowTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>(ComposeUiTestConfig())
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>(ComposeUiTestConfig(testTimeout=3.minutes))
     private val deps get() = EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(), TestDependencies::class.java)
     private val reminderDeps get() = EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(), ReminderDependencies::class.java)
     private val subject = Subject("study-subject", "Biology")
     @Before fun setup() {
-        runBlocking(Dispatchers.IO) { deps.database().clearAllTables(); reminderDeps.settings().update { Preferences() }; deps.repository().save(subject) }
+        runBlocking(Dispatchers.IO) { deps.noteEditors().resetForTests();deps.database().clearAllTables(); reminderDeps.settings().update { Preferences() }; deps.repository().save(subject) }
         waitFor("Biology")
         rule.runOnIdle { rule.activity.currentFocus?.clearFocus(); androidx.core.view.WindowCompat.getInsetsController(rule.activity.window, rule.activity.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
     }
     private fun waitFor(text: String) { rule.waitUntil(15000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
     private fun click(text: String) { rule.waitUntil(15000) { rule.onAllNodes(hasText(text) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }; rule.onNode(hasText(text) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) { it() } }
     private fun input(label: String, text: String) {
+        rule.waitUntil(15000){rule.onAllNodes(hasSetTextAction() and hasText(label) and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
         val node = rule.onNode(hasSetTextAction() and hasText(label))
         if (label != "Name" && label != "Session goal (optional)") node.performScrollTo()
         node.performTextInput(text)

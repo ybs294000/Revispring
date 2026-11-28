@@ -23,6 +23,7 @@ import javax.inject.Inject
     val documents: DocumentRepository,
     val knowledge: KnowledgeRepository,
     val recovery: RecoveryRepository,
+    val noteEditors: NoteDraftController,
     private val documentRenderer: DocumentRenderer,
     val audio: com.studyapp.android.features.audio.AudioPlayback,
     val recorder: com.studyapp.android.features.audio.AudioRecorder,
@@ -229,6 +230,7 @@ import javax.inject.Inject
         pendingBundle.getAndSet(null)?.let(bundles::discard)
     }
     override fun onCleared() {
+        noteEditors.flushAll()
         audio.disconnect()
         pendingBundle.getAndSet(null)?.let(bundles::discard)
     }
@@ -455,7 +457,7 @@ import javax.inject.Inject
         if (quizzes) pack.quizzes.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { quiz -> quiz.questions.forEach { q -> sources += SheetSource(q.id, q.prompt, QuestionText.correct(q) + "\n\n" + q.explanation) } }
         require(sources.any { it.body.isNotBlank() }) { "No text found in the selected content" }
         val sheet = RevisionSheets.build(title, sources)
-        Note(subjectId = subjectId, chapterId = chapterId, title = title, markdown = sheet.markdown, sheet = true, sourceIds = sheet.sourceIds).also { it.validate() }
+        Note(subjectId = subjectId, chapterId = chapterId, title = title, markdown = sheet.markdown, sheet = true, sourceIds = sheet.sourceIds).also { it.validate();noteEditors.prepareGenerated(it) }
     }) { note -> noteDrafts[note.id] = note; done(note.id) }
     fun importCards(uri: Uri, deckId: String) = task("Cards imported") {
         val cards = FlashcardCsv.decode(read(uri)); val deck = repository.snapshot().decks.find { it.id == deckId } ?: error("Deck no longer exists")
