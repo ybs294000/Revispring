@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
     var tagging by rememberSaveable(ref){mutableStateOf(false)};var linking by rememberSaveable(ref){mutableStateOf(false)}
     var removing by rememberSaveable(ref){mutableStateOf<String?>(null)};var graph by rememberSaveable(ref){mutableStateOf(false)}
     var reveal by rememberSaveable(ref){mutableStateOf(false)}
+    var duplicating by rememberSaveable(ref){mutableStateOf(false)}
     val loaded=rememberContentIndex(pack);val index=loaded.index;val item=index?.byRef?.get(ref)
     val busy by vm.busy.collectAsStateWithLifecycle()
     if(item==null){Column(Modifier.padding(20.dp)){if(loaded.loading)LinearProgressIndicator(Modifier.fillMaxWidth()) else EmptyState("Content unavailable",loaded.error ?: "It may have been removed. Restore its backup or return to the library.")};return}
@@ -47,6 +48,7 @@ import kotlinx.coroutines.withContext
             contentDestination(item)?.let {destination->Button({open(destination)}){Text(when(ref.kind){ContentKind.UNIT->"Open chapter";ContentKind.QUESTION->"Open quiz";ContentKind.CARD->"Open deck";ContentKind.QA_PROMPT->"Open Q&A bank";ContentKind.AUDIO,ContentKind.PLAYLIST->"Open audio library";ContentKind.EXAM->"Open examinations";else->"Open content"})}}
             editDestination(item)?.let {destination->OutlinedButton({open(destination)}){Text("Edit source item")}}
         }}
+        if(ref.kind in setOf(ContentKind.QUIZ,ContentKind.DECK,ContentKind.NOTE,ContentKind.QA_BANK))item {TextButton({duplicating=true},enabled=!busy){Text("Duplicate collection")}}
         if(item.tags.isNotEmpty())item {Text("Tags: "+item.tags.joinToString(" · "));if(item.tags.any {tag->own.none {KnowledgeTags.normalize(it)==KnowledgeTags.normalize(tag)}})Text("Includes inherited subject/chapter/collection tags. Edit tags changes this item's direct tags.",style=MaterialTheme.typography.bodySmall)}
         if(preview.isNotEmpty()) {
             item {Text("Study content",style=MaterialTheme.typography.titleLarge)}
@@ -77,6 +79,7 @@ import kotlinx.coroutines.withContext
         }}}
         if(related.size==50)item {Text("Showing 50 connected items. Use search to find other matching tags.")}
     }
+    if(duplicating)DuplicateContentDialog(ref,vm,{duplicating=false}){created->duplicating=false;open(contentRoute(created))}
     if(tagging)ContentTagsDialog(ref,own,vm){tagging=false}
     if(linking)ContentRelationDialog(ref,index,vm){linking=false}
     removing?.let {encoded->val expected=Portability.json.decodeFromString<ContentRelation>(encoded);ConfirmDialog("Remove relationship?","The study content and automatic note backlinks stay available.",{removing=null}){vm.contentRelation(expected,null){removing=null}}}

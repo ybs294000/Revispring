@@ -11,9 +11,11 @@ import kotlinx.serialization.Serializable
     val assessments: List<AssessmentRevision> = emptyList(),
     val documents: List<StudyDocument> = emptyList(),
     val knowledge: KnowledgeState = KnowledgeState(),
+    val copies:List<DuplicationReceipt> = emptyList(),
 ) {
     fun validate(subjects: List<Subject>, units: List<Chapter>) {
         knowledge.validate()
+        require(copies.size<=1000 && copies.map {it.id}.distinct().size==copies.size);copies.forEach {it.validate()}
         fun <T> ids(values: List<T>, id: (T)->String, limit: Int) { require(values.size<=limit && values.map(id).distinct().size==values.size && values.map(id).all(::validId)) { "Duplicate or invalid workspace identifiers" } }
         ids(examinations,{it.id},1000);ids(audioNotes,{it.id},10000);ids(audioPlaylists,{it.id},2000);ids(documents,{it.id},10000)
         val collectionIds=examinations.map { it.id }+audioNotes.map { it.id }+audioPlaylists.map { it.id }+documents.map {it.id}
@@ -37,7 +39,7 @@ import kotlinx.serialization.Serializable
         }
         val known=attachments.associateBy {it.id}
         val incoming=other.attachments.map {asset->known[asset.id]?.also {require(it.hasSameContent(asset)) {"Attachment content descriptor conflict"}} ?: asset}
-        return StudyWorkspace(combine(examinations,other.examinations){it.id},combine(attachments,incoming){it.id},combine(audioNotes,other.audioNotes){it.id},combine(audioPlaylists,other.audioPlaylists){it.id},combine(assessments,other.assessments){it.id},combine(documents,other.documents){it.id},knowledge.merge(other.knowledge))
+        return StudyWorkspace(combine(examinations,other.examinations){it.id},combine(attachments,incoming){it.id},combine(audioNotes,other.audioNotes){it.id},combine(audioPlaylists,other.audioPlaylists){it.id},combine(assessments,other.assessments){it.id},combine(documents,other.documents){it.id},knowledge.merge(other.knowledge),DuplicationReceipts.merge(copies,other.copies))
     }
     fun withoutSubject(subject: String): StudyWorkspace {
         val tracks=audioNotes.filter { it.subjectId!=subject }

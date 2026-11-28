@@ -56,6 +56,28 @@ import javax.inject.Singleton
         val states = prepare(old, old.copy(qaBanks = replace(old.qaBanks, bank) { it.id }), bank.id, now)
         dao.put(QaBankRow(bank.id, bank.subjectId, PayloadStorage.encode(db, bank))); writeStates(bank.id, states); FeatureSettingsStorage.prune(db, old.copy(qaBanks = replace(old.qaBanks, bank) { it.id }))
     }
+    suspend fun duplicationPreview(ref:ContentRef):DuplicationPreview=db.withTransaction {
+        val pack=repository.snapshot();val version=ContentDuplication.version(pack,ref)
+        val title=when(ref.kind){ContentKind.QUIZ->pack.quizzes.single {it.id==ref.id}.title;ContentKind.DECK->pack.decks.single {it.id==ref.id}.title;ContentKind.NOTE->pack.notes.single {it.id==ref.id}.title;ContentKind.QA_BANK->pack.qaBanks.single {it.id==ref.id}.title;else->error("Choose a study collection")}
+        DuplicationPreview(title,version,ref.kind==ContentKind.DECK && pack.decks.single {it.id==ref.id}.let {it.ankiArchiveId!=null || it.cards.any {card->card.ankiOrigin!=null}})
+    }
+    suspend fun duplicate(ref:ContentRef,title:String,expectedVersion:String,now:Long=System.currentTimeMillis(),operationId:String=newId()):DuplicationOutcome=db.withTransaction {
+        val before=repository.snapshot();require(validId(operationId))
+        before.workspace.copies.find {it.id==operationId}?.let {receipt->
+            require(receipt.matches(ref,title,expectedVersion)){"This copy request changed. Start a new copy."}
+            require(ContentDuplication.contains(before,receipt.created)){"This copy was already created and later removed. Start a new copy."}
+            return@withTransaction DuplicationOutcome(receipt.created,true)
+        }
+        var first=true
+        val plan=ContentDuplication.prepare(before,ref,title,expectedVersion,now){if(first){first=false;operationId}else newId()}
+        plan.content.quizzes.forEach {repository.save(it,now)}
+        plan.content.decks.forEach {save(it,now)};plan.content.notes.forEach {save(it,now)};plan.content.qaBanks.forEach {save(it,now)}
+        val current=repository.snapshot()
+        val receipt=DuplicationReceipt(operationId,ref,expectedVersion,title.trim(),plan.created,now)
+        val next=current.workspace.copy(knowledge=current.workspace.knowledge.merge(plan.content.workspace.knowledge),copies=DuplicationReceipts.record(current.workspace.copies,receipt))
+        Portability.validate(current.copy(workspace=next));WorkspaceStorage.write(db,next)
+        DuplicationOutcome(plan.created,false)
+    }
     suspend fun delete(kind: LearningKind, id: String) = db.withTransaction {
         when (kind) { LearningKind.FLASHCARD -> dao.deleteDeck(id); LearningKind.QA -> dao.deleteQaBank(id); LearningKind.NOTE, LearningKind.SHEET -> dao.deleteNote(id) }
         dao.deleteSchedules(id)
@@ -138,3 +160,7 @@ import javax.inject.Singleton
         val next = transform(old); require(next.date == date); next.validate(); dao.put(DailyPlanRow(date, PayloadStorage.encode(db, next)))
     }
 }
+
+data class DuplicationPreview(val title:String,val version:String,val flattenAnki:Boolean)
+
+data class DuplicationOutcome(val created:ContentRef,val reused:Boolean)

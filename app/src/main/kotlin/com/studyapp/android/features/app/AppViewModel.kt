@@ -373,6 +373,8 @@ import javax.inject.Inject
             finally { key?.let { pendingActions.remove(it) }; end() }
         }
     }
+    suspend fun duplicationPreview(ref:ContentRef)=withContext(Dispatchers.IO){learning.duplicationPreview(ref)}
+    fun duplicateContent(ref:ContentRef,title:String,version:String,operationId:String)=result({learning.duplicate(ref,title,version,operationId=operationId)},"duplicate:$operationId"){/* The durable receipt drives navigation in the current UI owner. */}
     fun deleteSubject(id: String, done: () -> Unit) = result({ repository.deleteSubject(id) }) { done() }
     fun deleteStudy(kind: LearningKind, id: String, done: () -> Unit) = result({ learning.delete(kind, id) }) { done() }
     suspend fun diagramBitmap(id: String) = withContext(Dispatchers.IO) {occlusionRenderer.bitmap(id)}

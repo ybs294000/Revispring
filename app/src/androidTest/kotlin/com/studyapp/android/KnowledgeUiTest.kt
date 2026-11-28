@@ -1,6 +1,7 @@
 package com.studyapp.android
 
 import android.content.Context
+import androidx.room.withTransaction
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -29,9 +30,9 @@ import kotlin.time.Duration.Companion.minutes
     }
     private fun waitText(text:String){try{rule.waitUntil(30000){if(rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(text))};rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}}catch(error:Throwable){val tree=runCatching {rule.onRoot(useUnmergedTree=true).printToString()}.getOrDefault("No readable app tree");throw AssertionError("Missing $text. App semantics: ${tree.take(12000)}",error)}}
     private fun recreate(){
-        val previous=rule.activity
+        lateinit var previous:MainActivity
         android.util.Log.i("KnowledgeSteps","Request activity recreation")
-        rule.runOnUiThread {previous.recreate()}
+        rule.runOnUiThread {previous=rule.activity;previous.recreate()}
         rule.waitUntil(30000){
             var resumed=false
             rule.runOnUiThread {resumed=androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).any {it is MainActivity && it!==previous}}
@@ -85,6 +86,39 @@ import kotlin.time.Duration.Companion.minutes
         recreate();waitText("Cell chapter");rule.onNodeWithText("Cell chapter").assertIsSelected()
         click("All");rule.onNodeWithText("All").assertIsSelected();click("Organize",false);waitText("Add favourite")
         rule.onNodeWithText("Knowledge science").assertExists();rule.onNodeWithText("Subject").assertExists()
+    }
+
+    @Test fun independentNoteCopyRetainsNameDraftAcrossRecreationAndOpensItsReader(){
+        val original=runBlocking(Dispatchers.IO){deps.repository().snapshot().notes.single {it.id=="n"}}
+        openSearch();input("Search titles and content","Transport note");waitText("View Transport note");click("View Transport note")
+        waitText("Duplicate collection");click("Duplicate collection");waitText("Copy title")
+        rule.waitUntil(30000){rule.onAllNodes((hasText("Copy title") and hasSetTextAction()) and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
+        input("Copy title","Transport copy");recreate();waitText("Copy title")
+        rule.onNode(hasText("Copy title") and hasSetTextAction()).assert(hasText("Transport copy"))
+        if(android.os.Build.VERSION.SDK_INT>=37 && androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("capturePhaseSixScreenshots")=="true") {
+            rule.runOnUiThread {rule.activity.window.insetsController?.hide(android.view.WindowInsets.Type.ime())}
+            rule.waitForIdle();healthyWindow();PhaseSixScreenshots.capture("phase6-duplicate-dialog.png")
+        }
+        click("Create independent copy",false)
+        waitText("Transport copy");click("Open content");waitText("Record reading")
+        val after=runBlocking(Dispatchers.IO){deps.repository().snapshot()};assertEquals(3,after.notes.size);assertEquals(original,after.notes.single {it.id=="n"})
+        val copied=after.notes.single {it.title=="Transport copy"};assertNotEquals(original.id,copied.id);assertEquals(original.markdown,copied.markdown);assertEquals(original.tags,copied.tags)
+    }
+
+    @Test fun recreationWhileCopyWaitsForStorageOpensOneCommittedCopy(){
+        openSearch();input("Search titles and content","Transport note");waitText("View Transport note");click("View Transport note");waitText("Duplicate collection");click("Duplicate collection")
+        rule.waitUntil(30000){rule.onAllNodes((hasText("Copy title") and hasSetTextAction()) and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
+        input("Copy title","Interrupted copy")
+        val acquired=CompletableDeferred<Unit>();val release=CompletableDeferred<Unit>();val scope=CoroutineScope(Dispatchers.IO+SupervisorJob())
+        val blocker=scope.launch {deps.database().withTransaction {acquired.complete(Unit);release.await()}}
+        runBlocking {withTimeout(10000){acquired.await()}}
+        try {
+            click("Create independent copy",false);recreate();waitText("Copy title")
+            rule.onNodeWithText("Create independent copy").assertIsNotEnabled()
+            release.complete(Unit);waitText("Interrupted copy");click("Open content");waitText("Record reading")
+            val after=runBlocking(Dispatchers.IO){deps.repository().snapshot()};val copies=after.notes.filter {it.title=="Interrupted copy"}
+            assertEquals(1,copies.size);assertEquals(1,after.workspace.copies.count {it.created==ContentRef(ContentKind.NOTE,copies.single().id)})
+        }finally{release.complete(Unit);runBlocking {blocker.join()};scope.cancel()}
     }
 
 }

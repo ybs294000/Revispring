@@ -1,6 +1,6 @@
 # Content recovery — design and remaining work
 
-This is a preparation note. Payload trash, restore, duplication, editing undo and durable draft journals are not implemented by the knowledge-metadata checkpoint. Retaining missing tags/links/shortcuts is not content recovery.
+This is a preparation note. Payload trash, restore, editing undo and durable draft journals remain unimplemented. Independent content duplication is now verified separately; see CONTENT_DUPLICATION.md. Retaining missing tags/links/shortcuts is not content recovery.
 
 ## Invariants
 

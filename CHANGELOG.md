@@ -2,6 +2,8 @@
 
 ## 1.4.0 — unreleased, Phase Six in progress
 
+- Add independent quiz/deck/note/Q&A copies with remapped identities, fresh progress, atomic metadata and durable interruption-safe completion receipts.
+
 - Add transparent seven-day comparisons with separate objective/self-rated evidence, sample sizes, local date ranges and partial-day disclosure.
 
 - Add bounded offline cross-content search, inherited/direct tags, favourites, pins, recent shortcuts, backlinks, authored relationships and an optional accessible concept map. Preserve native export metadata and disclose text/Anki omissions.

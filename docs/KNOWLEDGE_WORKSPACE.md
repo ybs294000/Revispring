@@ -10,7 +10,7 @@ Explicit note/document links are extracted from sanitized rendered anchors, excl
 
 Full backups retain metadata. Selected content bundles carry authored tags and relationships whose endpoints are included; personal favourites, pins and recent history stay out of sharing bundles. Existing strict workspace merge checks reject conflicting authored metadata rather than overwriting it. Recency order survives an empty-target restore even after device-clock rollback.
 
-Private source tags retained only in Anki provenance are not yet surfaced as unified editable tags. CSV/Anki portability of new workspace metadata needs an explicit boundary review before final release. Shared trash/recovery, duplication, draft journaling and editing undo remain separate required Phase Six work. See PHASE_SIX.md for the full scope; this document does not establish a finished 1.4 release.
+Private source tags retained only in Anki provenance are not yet surfaced as unified editable tags. CSV/Anki portability of new workspace metadata needs an explicit boundary review before final release. Independent duplication now has its own verified checkpoint (CONTENT_DUPLICATION.md). Shared trash/recovery, draft journaling and editing undo remain required Phase Six work. See PHASE_SIX.md for the full scope; this document does not establish a finished 1.4 release.
 
 ## Verification findings — 2026-11-28
 
