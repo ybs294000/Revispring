@@ -1,6 +1,8 @@
 package com.studyapp.android.features.recovery.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -8,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,9 +64,9 @@ import kotlinx.coroutines.CancellationException
     entries.find {it.id==selected}?.let {entry->val restoring=action==RecoveryAction.RESTORE.name
         AlertDialog(onDismissRequest={if(!busy)selected=null},title={Text(if(restoring)"Restore from Trash?" else "Permanently remove snapshot?")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Text(entry.title)
-            Text(if(restoring)"Existing identities are never overwritten. Restore missing parents from Trash first. Changed chapter memberships and edited playlists stay as they are and are reported after restoration." else "This deletion cannot be undone in this library. Older exported backups may still contain this content. Historical attempts and reviews remain available.")
-            if(restoring){Row {Checkbox(parents,{parents=it},enabled=!busy);Text("Allow recreating permanently missing parents and audio dependencies",Modifier.weight(1f).padding(top=10.dp))}
-                if(parents)Text("Recreated parents use the captured names. Recreated audio dependencies contain the original file reference, without bookmarks or listening notes. Available parents keep their current names and settings.")}
+            Text(if(restoring)"Existing content is never replaced. Restore missing folders or collections from Trash first. Changed chapter memberships and edited playlists stay as they are and are reported after restoration." else "This deletion cannot be undone in this library. Older exported backups may still contain this content. Historical attempts and reviews remain available.")
+            if(restoring){Row(Modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(value=parents,enabled=!busy,role=Role.Checkbox,onValueChange={parents=it}),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {Checkbox(parents,onCheckedChange=null);Text("Recreate missing folders, collections and playlist tracks",Modifier.weight(1f))}
+                if(parents)Text("Missing folders and collections use their saved names. Recreated playlist tracks use the original audio file, without bookmarks or listening notes. Existing folders and collections keep their current names and settings.")}
         }},confirmButton={TextButton({if(restoring)vm.restoreContent(entry.id,operation,parents) else vm.purgeContent(entry.id,operation)},enabled=!busy){Text(if(restoring)"Restore snapshot" else "Permanently remove snapshot")}},dismissButton={TextButton({selected=null},enabled=!busy){Text("Cancel")}})
     }
 }

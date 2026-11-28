@@ -75,4 +75,28 @@ import java.io.File
         val vector = images.importLeased(svg.byteInputStream(), "Diagram.svg", "draft")
         assertThrows(IllegalArgumentException::class.java) { renderer.prepare(plan(vector.id), "draft") }; assertNotNull(images.readVerified(vector.id))
     }
+    @Test fun trashedPartialOcclusionKeepsEvenUnusedVariantMasksUntilExplicitPurge():Unit=runBlocking {
+        val source=context("trash-source");val images=ImageStorage(source);val asset=images.importLeased(bytes().inputStream(),"Diagram.png","draft")
+        val masks=OcclusionRenderer(images,source).prepare(plan(asset.id),"draft")
+        val cards=NativeCards.generate(NativeCardSource("occluded",NativeCardMode.IMAGE_OCCLUSION,"Identify","",occlusion=masks)).take(1)
+        val deck=Deck("d","s",title="Diagrams",cards=cards)
+        val db=Room.inMemoryDatabaseBuilder(real,StudyDatabase::class.java).build();val targetDb=Room.inMemoryDatabaseBuilder(real,StudyDatabase::class.java).build()
+        try {
+            val repo=StudyRepository(db);repo.save(Subject("s","Science"));ContentRepository(db,repo).save(deck,100);images.releaseLease("draft")
+            val ids=setOf(asset.id)+masks.maskedImages.values;val originals=ids.associateWith {images.readVerified(it)!!.file.readBytes()}
+            ContentRepository(db,repo).delete(LearningKind.FLASHCARD,"d");assertEquals(0,StorageMaintenance(db,repo,images).clean().media.removed)
+            val deleted=repo.snapshot();assertTrue(deleted.decks.isEmpty());assertEquals(ids,StudyBundle.mediaIds(deleted))
+            ids.forEach {assertNotNull(images.readVerified(it))}
+            val exported=BundleFiles(source,images).export(deleted);val destination=context("trash-destination");val targetImages=ImageStorage(destination);val bundles=BundleFiles(destination,targetImages)
+            try {exported.inputStream().use {input->bundles.preview(input).use {candidate->
+                assertEquals(3,candidate.media.size);bundles.publishImages(candidate);val targetRepo=StudyRepository(targetDb);targetRepo.import(candidate.pack)
+                RecoveryRepository(targetDb,targetRepo).restore(deleted.workspace.trash.single().id,"restore-masks",now=300)
+                assertEquals(listOf(deck),targetRepo.snapshot().decks)
+                ids.forEach {assertArrayEquals(originals.getValue(it),targetImages.readVerified(it)!!.file.readBytes())}
+            }}} finally {exported.delete()}
+            RecoveryRepository(db,repo).purge(deleted.workspace.trash.single().id,"purge-masks",400)
+            assertEquals(3,StorageMaintenance(db,repo,images).clean().media.removed);ids.forEach {assertNull(images.readVerified(it))}
+        }finally{targetDb.close();db.close()}
+    }
+
 }

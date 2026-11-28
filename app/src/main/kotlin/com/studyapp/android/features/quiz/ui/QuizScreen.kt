@@ -21,12 +21,17 @@ import com.studyapp.engine.*
 import kotlinx.serialization.encodeToString
 
 @Composable fun QuizScreen(id: String, state: AppState, vm: AppViewModel, open: (String) -> Unit, back: () -> Unit) {
+    var delete by rememberSaveable(id) { mutableStateOf(false) }
+    var removeQuestion by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    if(delete)com.studyapp.android.features.recovery.ui.TrashContentDialog(ContentRef(ContentKind.QUIZ,id),vm,{delete=false}){delete=false;back()}
+    removeQuestion?.let {child->com.studyapp.android.features.recovery.ui.TrashContentDialog(ContentRef(ContentKind.QUESTION,child),vm,{removeQuestion=null}){removeQuestion=null}}
+
     val q = state.library.quizzes.find { it.id == id }
     if (q == null) { EmptyState("Quiz unavailable", "It may have been deleted."); return }
-    var rename by remember { mutableStateOf(false) }; var delete by remember { mutableStateOf(false) }
+    var rename by remember { mutableStateOf(false) }
     var presetPicker by rememberSaveable { mutableStateOf(false) }
     var configuration by remember { mutableStateOf(false) }; var startConfig by remember { mutableStateOf(false) }
-    var chapterPicker by remember { mutableStateOf(false) }; var removeQuestion by remember { mutableStateOf<Question?>(null) }
+    var chapterPicker by remember { mutableStateOf(false) }
     val importCsv = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> vm.importCsv(uri, id) } }
     val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let { uri -> vm.export(uri, id) } }
     val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let { uri -> vm.export(uri, id, true) } }
@@ -50,16 +55,14 @@ import kotlinx.serialization.encodeToString
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(question.type.name.replace('_', ' '), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     RichContent(question.prompt, style = MaterialTheme.typography.titleMedium, maxLines = 4, maxHeightDp = 240)
-                    Row { TextButton({ open("question/$id/${question.id}") }) { Text("Edit") }; TextButton({ removeQuestion = question }) { Text("Delete") } }
+                    Row { TextButton({ open("question/$id/${question.id}") }) { Text("Edit") }; TextButton({ removeQuestion = question.id }) { Text("Delete") } }
                 }
             }
         }
     }
     if (rename) NameDialog("Rename quiz", q.title, { rename = false }) { vm.saveQuiz(q.copy(title = it)) {} }
-    if (delete) ConfirmDialog("Delete quiz?", "Questions and schedules move to Trash and can be restored. Attempt history remains.", { delete = false }) { vm.trashCurrent(ContentRef(ContentKind.QUIZ,id),back) }
     if (configuration) ConfigEditor(q.config, onDismiss = { configuration = false }) { vm.saveQuiz(q.copy(config = it)) {} }
     if (startConfig) ConfigEditor(q.config, "Custom session", { startConfig = false }) { config -> vm.start(q, config) { open("attempt/$it") } }
-    removeQuestion?.let { question -> ConfirmDialog("Delete question?", "The question and schedule can be restored from Trash. Historical answers remain unchanged.", { removeQuestion = null }) { vm.trashCurrent(ContentRef(ContentKind.QUESTION,question.id)){removeQuestion=null} } }
     if (chapterPicker) AlertDialog(onDismissRequest = { chapterPicker = false }, title = { Text("Choose chapter") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             TextButton({ vm.saveQuiz(q.copy(chapterId = null)) {}; chapterPicker = false }) { Text("No chapter") }

@@ -7,8 +7,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.studyapp.android.core.ReminderDependencies
 import com.studyapp.engine.*
 import dagger.hilt.android.EntryPointAccessors
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.*
+import androidx.room.withTransaction
 import kotlin.time.Duration.Companion.minutes
 import org.junit.*
 import org.junit.Assert.*
@@ -26,6 +26,12 @@ import org.junit.runner.RunWith
         deps.content().save(Deck("deck","one",title = "Recall cards",cards = listOf(Flashcard("card","Cell?","Life"))),1000)
         deps.content().save(Note("note","one",title = "Notes",markdown = "Keep"),1000)
     }
+    private fun recreate(){
+        lateinit var previous:MainActivity
+        rule.runOnUiThread {previous=rule.activity;previous.recreate()}
+        rule.waitUntil(30000){var ready=false;rule.runOnUiThread {ready=androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).any {it is MainActivity && it!==previous}};ready}
+        rule.runOnUiThread {assertTrue(previous.isDestroyed)}
+    }
     private fun click(text: String) {
         val matcher = hasText(text) and hasClickAction() and isEnabled()
         rule.waitUntil(30000) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty() }
@@ -41,7 +47,7 @@ import org.junit.runner.RunWith
         click("Edit exam settings")
         rule.onNode(hasSetTextAction() and hasText("Exam timer seconds (0 = off)")).performScrollTo().performTextReplacement("900")
         click("Save")
-        rule.activityRule.scenario.recreate()
+        recreate()
         rule.onNode(hasSetTextAction() and hasText("Preset name")).assertTextContains("Timed practice")
         click("Save")
         rule.waitUntil(10000) { runBlocking(Dispatchers.IO) { deps.repository().snapshot().examPresets.size == 1 } }
@@ -55,7 +61,7 @@ import org.junit.runner.RunWith
         rule.waitUntil(30000) { rule.onAllNodesWithText("Biology").fetchSemanticsNodes().isNotEmpty() }
         click("Biology"); click("Manage collections"); click("Recall cards"); click("Notes"); click("Move selected")
         click("Chemistry"); click("Chapter: None"); click("Cells")
-        rule.activityRule.scenario.recreate()
+        recreate()
         click("Move")
         rule.waitUntil(20000) { runBlocking(Dispatchers.IO) { deps.repository().snapshot().decks.single().subjectId == "two" } }
         val pack = runBlocking(Dispatchers.IO) { deps.repository().snapshot() }
@@ -63,4 +69,18 @@ import org.junit.runner.RunWith
         assertEquals(setOf("card","note"),pack.learningStates.map { it.itemId }.toSet())
         assertTrue(pack.learningStates.all { it.dueAt == 1000L })
     }
+    @Test fun bulkDeletionClearsSelectionInTheCurrentOwnerAfterAnInterruptedWrite(){
+        rule.waitUntil(30000){rule.onAllNodesWithText("Biology").fetchSemanticsNodes().isNotEmpty()}
+        click("Biology");click("Manage collections");click("Recall cards");click("Notes");click("Delete selected")
+        val acquired=CompletableDeferred<Unit>();val release=CompletableDeferred<Unit>();val scope=CoroutineScope(Dispatchers.IO+SupervisorJob())
+        val blocker=scope.launch {deps.database().withTransaction {acquired.complete(Unit);release.await()}}
+        runBlocking {withTimeout(10000){acquired.await()}}
+        try {
+            click("Move selected to Trash");recreate();rule.onNodeWithText("Move selected to Trash").assertIsNotEnabled()
+            release.complete(Unit)
+            rule.waitUntil(30000){rule.onAllNodesWithText("0 selected · select up to 1000").fetchSemanticsNodes().isNotEmpty()}
+            val pack=runBlocking(Dispatchers.IO){deps.repository().snapshot()};assertTrue(pack.notes.isEmpty());assertTrue(pack.decks.isEmpty());assertEquals(1,pack.quizzes.size);assertEquals(2,pack.workspace.trash.size);assertTrue(pack.learningStates.isEmpty())
+        }finally{release.complete(Unit);runBlocking {blocker.join()};scope.cancel()}
+    }
+
 }

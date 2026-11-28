@@ -56,8 +56,10 @@ import kotlinx.serialization.encodeToString
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun NoteScreen(id: String, state: AppState, vm: AppViewModel, open: (String) -> Unit, back: () -> Unit) {
+    var delete by rememberSaveable(id) { mutableStateOf(false) }
+    if(delete)com.studyapp.android.features.recovery.ui.TrashContentDialog(ContentRef(ContentKind.NOTE,id),vm,{delete=false}){delete=false;back()}
     val note = state.library.study.notes.find { it.id == id } ?: run { EmptyState("Note unavailable", "It may have been deleted."); return }
-    var delete by remember { mutableStateOf(false) }; var menu by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     val json = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let { uri -> vm.exportStudy(uri, id, note.kind) } }
     val markdown = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { it?.let { uri -> vm.exportStudy(uri, id, note.kind, "md") } }
     val item = state.library.study.items.find { it.itemId == id }
@@ -83,5 +85,4 @@ import kotlinx.serialization.encodeToString
             if (LearningPlanner.enabled(note.kind, state.preferences)) OutlinedButton({ vm.openReview(id) { open("learn/${note.kind.name}/$id?scheduled=true") } }, Modifier.fillMaxWidth()) { Text("Spaced review") }
         }
     }
-    if (delete) ConfirmDialog("Delete ${if (note.sheet) "sheet" else "note"}?", "Its schedule will be removed. Historical review snapshots remain.", { delete = false }) { vm.deleteStudy(note.kind, id, back) }
 }

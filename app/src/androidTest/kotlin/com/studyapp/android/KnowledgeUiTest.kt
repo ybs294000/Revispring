@@ -141,4 +141,40 @@ import kotlin.time.Duration.Companion.minutes
         }finally{release.complete(Unit);runBlocking {blocker.join()};scope.cancel()}
     }
 
+    @Test fun readerDeletionFinishesInTheCurrentActivityAfterWaitingForStorage(){
+        openSearch();input("Search titles and content","Transport note");waitText("View Transport note");click("View Transport note");click("Open content");waitText("Record reading")
+        click("Manage");click("Delete",false);waitText("Move to Trash?")
+        rule.waitUntil(30000){rule.onAllNodes(hasText("Move to Trash") and hasClickAction() and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
+        val acquired=CompletableDeferred<Unit>();val release=CompletableDeferred<Unit>();val scope=CoroutineScope(Dispatchers.IO+SupervisorJob())
+        val blocker=scope.launch {deps.database().withTransaction {acquired.complete(Unit);release.await()}}
+        runBlocking {withTimeout(10000){acquired.await()}}
+        try {click("Move to Trash",false);recreate();waitText("Move to Trash?");rule.onNodeWithText("Move to Trash").assertIsNotEnabled()
+            release.complete(Unit);waitText("Content unavailable")
+            val pack=runBlocking(Dispatchers.IO){deps.repository().snapshot()};assertFalse(pack.notes.any {it.id=="n"});assertEquals(1,pack.workspace.trash.count {it.root==ContentRef(ContentKind.NOTE,"n")})
+        }finally{release.complete(Unit);runBlocking {blocker.join()};scope.cancel()}
+    }
+    @Test fun restorationCompletesOnceAfterRecreationWhileTheWriterIsBlocked(){
+        val recovery=com.studyapp.android.data.RecoveryRepository(deps.database(),deps.repository())
+        runBlocking(Dispatchers.IO){val ref=ContentRef(ContentKind.NOTE,"n");recovery.delete(ref,recovery.preview(ref).definitionVersion(),"note-delete",200)}
+        click("Settings",false);waitText("Trash & recovery");click("Trash & recovery");waitText("Restore Transport note");click("Restore Transport note");waitText("Restore snapshot")
+        val acquired=CompletableDeferred<Unit>();val release=CompletableDeferred<Unit>();val scope=CoroutineScope(Dispatchers.IO+SupervisorJob())
+        val blocker=scope.launch {deps.database().withTransaction {acquired.complete(Unit);release.await()}}
+        runBlocking {withTimeout(10000){acquired.await()}}
+        try {click("Restore snapshot",false);recreate();waitText("Restore snapshot");rule.onNodeWithText("Restore snapshot").assertIsNotEnabled()
+            release.complete(Unit);waitText("Trash is empty")
+            val pack=runBlocking(Dispatchers.IO){deps.repository().snapshot()};assertEquals(1,pack.notes.count {it.id=="n"});assertEquals(1,pack.workspace.recoveryEvents.count {it.action==RecoveryAction.RESTORE})
+        }finally{release.complete(Unit);runBlocking {blocker.join()};scope.cancel()}
+    }
+    @Test fun missingParentsRequireAnExplicitAccessibleChoiceBeforeRecreation(){
+        val recovery=com.studyapp.android.data.RecoveryRepository(deps.database(),deps.repository())
+        val original=runBlocking(Dispatchers.IO){val p=deps.repository().snapshot();val ref=ContentRef(ContentKind.NOTE,"n");recovery.delete(ref,recovery.preview(ref).definitionVersion(),"note-delete",200);deps.repository().deleteSubject("s");val parent=deps.repository().snapshot().workspace.trash.single {it.root.kind==ContentKind.SUBJECT};recovery.purge(parent.id,"purge-parent",300);p}
+        click("Settings",false);waitText("Trash & recovery");click("Trash & recovery");waitText("Restore Transport note");click("Restore Transport note");click("Restore snapshot",false)
+        rule.waitUntil(30000){rule.onAllNodes(hasText("A required subject is missing.",substring=true)).fetchSemanticsNodes().isNotEmpty()}
+        assertTrue(runBlocking(Dispatchers.IO){deps.repository().snapshot().notes.isEmpty()})
+        val choice=hasText("Recreate missing folders, collections and playlist tracks") and isToggleable()
+        rule.onNode(choice).performClick();rule.onNode(choice).assertIsOn();assertTrue(rule.onNode(choice).fetchSemanticsNode().boundsInRoot.height>=48f*context.resources.displayMetrics.density-0.5f);recreate();waitText("Restore snapshot");rule.onNode(choice).assertIsOn()
+        click("Restore snapshot",false);waitText("Trash is empty")
+        val after=runBlocking(Dispatchers.IO){deps.repository().snapshot()};assertEquals(original.subjects,after.subjects);assertEquals(original.chapters,after.chapters);assertEquals(listOf(original.notes.single {it.id=="n"}),after.notes);assertTrue(after.decks.isEmpty());assertEquals(2,after.workspace.recoveryEvents.single {it.action==RecoveryAction.RESTORE}.recreated)
+    }
+
 }

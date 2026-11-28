@@ -2,6 +2,8 @@ package com.studyapp.android
 
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.room.Room
+import kotlinx.coroutines.runBlocking
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.studyapp.android.data.*
@@ -80,4 +82,31 @@ import org.junit.runner.RunWith
         try { exporter.export(pack, pack.decks.map { it.id }.toSet(), false, false); fail() } catch (_: IllegalArgumentException) { }
         assertTrue(context.cacheDir.listFiles()!!.isEmpty())
     }
+    @Test fun trashedOriginalAnkiArchivesSurviveCleanupFreshBundleRestoreAndModernExport():Unit=runBlocking {
+        val pack=imported();val db=Room.inMemoryDatabaseBuilder(instrumentation.targetContext,StudyDatabase::class.java).build()
+        val targetRoot=File(root,"restore").apply {check(mkdir())}
+        val targetContext=object:ContextWrapper(instrumentation.targetContext){override fun getFilesDir()=File(targetRoot,"files").apply {mkdirs()};override fun getCacheDir()=File(targetRoot,"cache").apply {mkdirs()}}
+        val targetDb=Room.inMemoryDatabaseBuilder(instrumentation.targetContext,StudyDatabase::class.java).build()
+        try {
+            val repo=StudyRepository(db);repo.import(pack);repo.deleteSubject(pack.subjects.single().id)
+            assertEquals(0,StorageMaintenance(db,repo,images).clean().archives)
+            val deleted=repo.snapshot();assertEquals(pack.ankiArchives,deleted.ankiArchives);assertTrue(deleted.decks.isEmpty())
+            val targetImages=ImageStorage(targetContext);val bundles=BundleFiles(targetContext,targetImages);val backup=BundleFiles(context,images).export(deleted)
+            try {backup.inputStream().use {input->bundles.preview(input).use {candidate->
+                assertEquals(pack.ankiArchives,candidate.pack.ankiArchives)
+                bundles.publishImages(candidate);val restoredRepo=StudyRepository(targetDb);restoredRepo.import(candidate.pack)
+                assertEquals(0,StorageMaintenance(targetDb,restoredRepo,targetImages).clean().archives)
+                RecoveryRepository(targetDb,restoredRepo).restore(deleted.workspace.trash.single().id,"restore-anki",now=300)
+                val restored=restoredRepo.snapshot();assertEquals(pack.decks.associateBy {it.id},restored.decks.associateBy {it.id});assertEquals(pack.ankiArchives,restored.ankiArchives)
+                pack.ankiArchives.single().mediaNames.values.forEach {id->assertArrayEquals(images.readVerified(id)!!.file.readBytes(),targetImages.readVerified(id)!!.file.readBytes())}
+                val exported=AnkiExporter(targetContext,targetImages).export(restored,restored.decks.map {it.id}.toSet(),true,false)
+                try {exported.file.inputStream().use {source->AnkiFiles(targetContext,targetImages).preview(source,Subject("again","Again"),StudyPack(),null,false).use {result->
+                    assertEquals(13,result.pack.decks.sumOf {it.cards.size});assertEquals(pack.ankiArchives.single().notes.map {it.guid}.toSet(),result.pack.ankiArchives.single().notes.map {it.guid}.toSet())
+                }}} finally {exported.file.delete()}
+            }}} finally {backup.delete()}
+            RecoveryRepository(db,repo).purge(deleted.workspace.trash.single().id,"purge-anki",400)
+            assertEquals(1,StorageMaintenance(db,repo,images).clean().archives);assertTrue(repo.snapshot().ankiArchives.isEmpty())
+        }finally{targetDb.close();db.close()}
+    }
+
 }

@@ -61,7 +61,7 @@ import javax.inject.Inject
     fun runBackup() = task { billing.requireTools(); backupScheduler.now() }
     fun savePreset(next: ExamPreset, expected: ExamPreset?, done: () -> Unit) = task("Exam preset saved") { billing.requireTools(); features.savePreset(next, expected); withContext(Dispatchers.Main) { done() } }
     fun deletePreset(expected: ExamPreset, done: () -> Unit) = task("Exam preset deleted") { features.deletePreset(expected); withContext(Dispatchers.Main) { done() } }
-    fun bulk(expected: List<CollectionVersion>, destination: CollectionDestination?, delete: Boolean, done: () -> Unit) = task("Collections updated") { billing.requireTools(); features.bulk(expected, destination, delete); withContext(Dispatchers.Main) { done() } }
+    fun bulk(expected: List<CollectionVersion>, destination: CollectionDestination?, delete: Boolean) = result({ billing.requireTools(); features.bulk(expected, destination, delete) },"bulk"){message.value="Collections updated"}
     val message = MutableStateFlow<String?>(null)
     fun contentOpened(ref:ContentRef){viewModelScope.launch(Dispatchers.IO){try{knowledge.opened(ref,System.currentTimeMillis())}catch(cancelled:CancellationException){throw cancelled}catch(_:Exception){/* Opening content must not fail because optional recency cannot be written. */}}}
     fun removeUnavailableShortcuts(expected:Set<ContentRef>)=task("Unavailable shortcuts removed"){knowledge.removeUnavailableShortcuts(expected)}
@@ -378,11 +378,8 @@ import javax.inject.Inject
     fun trashContent(ref:ContentRef,version:String,operation:String)=result({recovery.delete(ref,version,operation)},"trash:$operation"){message.value="Moved to Trash. Restore it from Settings > Trash & recovery."}
     fun restoreContent(snapshot:String,operation:String,parents:Boolean)=result({recovery.restore(snapshot,operation,parents)},"restore:$operation"){value->message.value=value.event?.let {"Restored. ${it.reattached} memberships restored; ${it.skipped} changed memberships kept; ${it.recreated} missing parents recreated."} ?: "Restored"}
     fun purgeContent(snapshot:String,operation:String)=result({recovery.purge(snapshot,operation)},"purge:$operation"){message.value="Permanently removed from Trash. Existing study history remains."}
-    fun trashCurrent(ref:ContentRef,done:()->Unit)=result({val preview=recovery.preview(ref);recovery.delete(ref,preview.definitionVersion(),newId())}){message.value="Moved to Trash";done()}
     suspend fun duplicationPreview(ref:ContentRef)=withContext(Dispatchers.IO){learning.duplicationPreview(ref)}
     fun duplicateContent(ref:ContentRef,title:String,version:String,operationId:String)=result({learning.duplicate(ref,title,version,operationId=operationId)},"duplicate:$operationId"){/* The durable receipt drives navigation in the current UI owner. */}
-    fun deleteSubject(id: String, done: () -> Unit) = result({ repository.deleteSubject(id) }) { done() }
-    fun deleteStudy(kind: LearningKind, id: String, done: () -> Unit) = result({ learning.delete(kind, id) }) { done() }
     suspend fun diagramBitmap(id: String) = withContext(Dispatchers.IO) {occlusionRenderer.bitmap(id)}
     private suspend fun prepareCardSource(source: NativeCardSource, owner: String): NativeCardSource {
         val job=currentCoroutineContext()

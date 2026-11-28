@@ -20,6 +20,11 @@ import kotlinx.serialization.encodeToString
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun CollectionScreen(kind: LearningKind, id: String, state: AppState, vm: AppViewModel, now: Long, open: (String) -> Unit, back: () -> Unit) {
+    var delete by rememberSaveable(id) { mutableStateOf(false) }
+    var remove by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    if(delete)com.studyapp.android.features.recovery.ui.TrashContentDialog(ContentRef(if(kind==LearningKind.FLASHCARD)ContentKind.DECK else ContentKind.QA_BANK,id),vm,{delete=false}){delete=false;back()}
+    remove?.let {child->com.studyapp.android.features.recovery.ui.TrashContentDialog(ContentRef(if(kind==LearningKind.FLASHCARD)ContentKind.CARD else ContentKind.QA_PROMPT,child),vm,{remove=null}){remove=null}}
+
     val deck = state.library.study.decks.find { it.id == id }
     val bank = state.library.study.qaBanks.find { it.id == id }
     if ((kind == LearningKind.FLASHCARD && deck == null) || (kind == LearningKind.QA && bank == null)) { EmptyState("Collection unavailable", "It may have been deleted."); return }
@@ -34,9 +39,9 @@ import kotlinx.serialization.encodeToString
         val target = state.library.recallContext.target(item, archived)
         state.library.recallContext.resolve(target, state.preferences).included && state.library.recallContext.due(target, saved.dueAt, saved.lastReviewedAt, state.preferences, java.time.ZoneId.systemDefault(), saved.intervalDays == 0 && saved.lastReviewedAt != null) <= now
     } == true }
-    var rename by remember { mutableStateOf(false) }; var delete by remember { mutableStateOf(false) }; var chapter by remember { mutableStateOf(false) }
+    var rename by remember { mutableStateOf(false) }; var chapter by remember { mutableStateOf(false) }
     var ankiExport by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }; var remove by remember { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(false) }
     val jsonExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let { uri -> vm.exportStudy(uri, id, kind) } }
     val csvExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { it?.let { uri -> vm.exportStudy(uri, id, kind, "csv") } }
     val csvImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> vm.importCards(uri, id) } }
@@ -76,10 +81,7 @@ import kotlinx.serialization.encodeToString
     if (chapter) AlertDialog(onDismissRequest = { chapter = false }, title = { Text("Choose chapter") }, text = { ChapterPicker(state.library.chapters.filter { it.subjectId == subjectId }, chapterId) { selected ->
         if (kind == LearningKind.FLASHCARD) vm.save(deck!!.copy(chapterId = selected)) {} else vm.save(bank!!.copy(chapterId = selected)) {}; chapter = false
     } }, confirmButton = { TextButton({ chapter = false }) { Text("Close") } })
-    if (delete) ConfirmDialog("Delete collection?", "Content and schedules move to Trash and can be restored. Completed review snapshots remain.", { delete = false }) { vm.deleteStudy(kind, id, back) }
-    remove?.let { itemId -> ConfirmDialog("Delete item?", "The item and its schedule can be restored from Settings > Trash & recovery. Historical reviews remain.", { remove = null }) {
-        vm.trashCurrent(ContentRef(if(kind==LearningKind.FLASHCARD)ContentKind.CARD else ContentKind.QA_PROMPT,itemId)){remove=null}
-    } }
+
 }
 @Composable fun RecallEditor(bankId: String, questionId: String, create: Boolean, state: AppState, vm: AppViewModel, back: () -> Unit) {
     val bank = state.library.study.qaBanks.find { it.id == bankId } ?: return

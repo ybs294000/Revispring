@@ -60,15 +60,22 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun SubjectScreen(id: String, state: AppState, vm: AppViewModel, open: (String) -> Unit, back: () -> Unit, initialChapter:String?=null,onChapterSelected:((String?)->Unit)?=null) {
+
+    var delete by rememberSaveable(id) { mutableStateOf(false) }
+    var chapterDelete by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var selectedChapter by rememberSaveable(id,initialChapter) { mutableStateOf(initialChapter) }
+    if(delete)com.studyapp.android.features.recovery.ui.TrashContentDialog(ContentRef(ContentKind.SUBJECT,id),vm,{delete=false}){delete=false;back()}
+    chapterDelete?.let {child->com.studyapp.android.features.recovery.ui.TrashContentDialog(ContentRef(ContentKind.UNIT,child),vm,{chapterDelete=null}){
+        chapterDelete=null;if(selectedChapter==child){selectedChapter=null;onChapterSelected?.invoke(null)}
+    }}
     val subject = state.library.subjects.find { it.id == id }
     if (subject == null) { EmptyState("Subject unavailable", "It may have been deleted."); return }
     var category by rememberSaveable(id) { mutableStateOf(StudyCategory.QUIZZES.name) }
     val tab = StudyCategory.valueOf(category)
-    var edit by remember { mutableStateOf(false) }; var delete by remember { mutableStateOf(false) }
+    var edit by remember { mutableStateOf(false) }
     var chapterDialog by remember { mutableStateOf(false) }; var chapterEdit by remember { mutableStateOf<Chapter?>(null) }
-    var chapterDelete by remember { mutableStateOf<Chapter?>(null) }; var manageChapters by remember { mutableStateOf(false) }
+    var manageChapters by remember { mutableStateOf(false) }
     var create by remember { mutableStateOf(false) }; var generate by remember { mutableStateOf(false) }
-    var selectedChapter by rememberSaveable(id,initialChapter) { mutableStateOf(initialChapter) }
     var search by rememberSaveable(id, category) { mutableStateOf("") }
     val chapters = state.library.chapters.filter { it.subjectId == id }
     val study = state.library.study
@@ -130,12 +137,10 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
         }
     }
     if (edit) NameDialog("Rename subject", subject.name, { edit = false }) { vm.task { vm.repository.save(subject.copy(name = it)) } }
-    if (delete) ConfirmDialog("Delete subject?", "Its chapters, quizzes, decks, notes and Q&A will be deleted. Historical attempts, reviews, sessions and plans remain. Export a backup first if needed.", { delete = false }) { vm.deleteSubject(id, back) }
     if (chapterDialog) NameDialog("New chapter", onDismiss = { chapterDialog = false }) { vm.task { vm.repository.save(Chapter(subjectId = id, name = it)) } }
     chapterEdit?.let { c -> NameDialog("Rename chapter", c.name, { chapterEdit = null }) { vm.task { vm.repository.save(c.copy(name = it)) } } }
-    chapterDelete?.let { c -> ConfirmDialog("Delete chapter?", "All study content will remain in the subject without a chapter.", { chapterDelete = null }) { vm.task { vm.repository.deleteChapter(c.id) }; if (selectedChapter == c.id) selectedChapter = null } }
     if (manageChapters) AlertDialog(onDismissRequest = { manageChapters = false }, title = { Text("Manage chapters") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState())) { chapters.forEach { c -> Text(c.name); Row { TextButton({ manageChapters = false; chapterEdit = c }) { Text("Rename") }; TextButton({ manageChapters = false; chapterDelete = c }) { Text("Delete") } } } }
+        Column(Modifier.verticalScroll(rememberScrollState())) { chapters.forEach { c -> Text(c.name); Row { TextButton({ manageChapters = false; chapterEdit = c }) { Text("Rename") }; TextButton({ manageChapters = false; chapterDelete = c.id }) { Text("Delete") } } } }
     }, confirmButton = { TextButton({ manageChapters = false }) { Text("Close") } })
     if (create) NameDialog(when(tab) { StudyCategory.DECKS -> "New deck"; StudyCategory.QA -> "New Q&A bank"; else -> "New quiz" }, onDismiss = { create = false }) { name -> when(tab) {
         StudyCategory.DECKS -> { val d = Deck(subjectId = id, chapterId = selectedChapter, title = name); vm.save(d) { open("deck/${d.id}") } }

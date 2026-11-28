@@ -2,6 +2,8 @@
 
 ## 1.4.0 — unreleased, Phase Six in progress
 
+- Harden source deletion, restoration and bulk selection across activity recreation and blocked database writes. Verify original Anki archives and partial-group image masks through Trash, cleanup and fresh backups; improve the labelled recovery checkbox touch target.
+
 - Add bounded Trash, guarded restore/permanent removal and atomic recovery receipts across subject/chapter/collection/item deletion, with preserved schedules/history and portable backups. Further interruption/media acceptance remains in progress.
 - Reconcile deleted audio sources in the background player, pause an actively deleted track, preserve playback when removing queued tracks and prevent automatic playback after restoration.
 
