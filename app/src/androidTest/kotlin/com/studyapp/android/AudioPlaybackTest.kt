@@ -66,4 +66,29 @@ import org.junit.runner.RunWith
         assertEquals("Lecture two",deps.audio().state.value.title)
     }
 
+    @Test fun deletingCurrentAudioPausesTheNextTrackAndSubjectRestoreDoesNotAutoPlay():Unit=runBlocking {
+        activity=ActivityScenario.launch(MainActivity::class.java)
+        deps.audio().play(listOf("audio-one","audio-two"));waitFor {deps.audio().state.value.playing}
+        activity!!.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        val recovery=com.studyapp.android.data.RecoveryRepository(deps.database(),deps.repository())
+        withContext(Dispatchers.IO){val ref=ContentRef(ContentKind.AUDIO,"audio-one");recovery.delete(ref,recovery.preview(ref).definitionVersion(),"delete-current",200)}
+        waitFor {deps.audio().state.value.trackId=="audio-two" && !deps.audio().state.value.playing}
+        waitFor {deps.audioCheckpoint().read().trackIds==listOf("audio-two")}
+        withContext(Dispatchers.IO){deps.repository().deleteSubject("audio-subject")}
+        waitFor {deps.audio().state.value.trackId==null && !deps.audio().state.value.playing}
+        waitFor {deps.audioCheckpoint().read().trackIds.isEmpty()}
+        withContext(Dispatchers.IO){val subject=deps.repository().snapshot().workspace.trash.single {it.root.kind==ContentKind.SUBJECT};recovery.restore(subject.id,"restore-subject",now=300);recovery.restore("delete-current","restore-current",now=400)}
+        delay(600);assertFalse(deps.audio().state.value.playing);assertNull(deps.audio().state.value.trackId);assertTrue(deps.audioCheckpoint().read().trackIds.isEmpty())
+    }
+    @Test fun deletingQueuedAudioKeepsTheCurrentTrackPlayingAndRemovesItFromTheCheckpoint():Unit=runBlocking {
+        activity=ActivityScenario.launch(MainActivity::class.java)
+        deps.audio().play(listOf("audio-one","audio-two"));waitFor {deps.audio().state.value.playing}
+        val recovery=com.studyapp.android.data.RecoveryRepository(deps.database(),deps.repository())
+        withContext(Dispatchers.IO){val ref=ContentRef(ContentKind.AUDIO,"audio-two");recovery.delete(ref,recovery.preview(ref).definitionVersion(),"delete-queued",200)}
+        waitFor {deps.audioCheckpoint().read().trackIds==listOf("audio-one")}
+        assertEquals("audio-one",deps.audio().state.value.trackId);assertTrue(deps.audio().state.value.playing)
+        val player=withContext(Dispatchers.Main){deps.audio().connect()}
+        assertEquals(listOf("audio-one"),withContext(Dispatchers.Main){(0 until player.mediaItemCount).map {player.getMediaItemAt(it).mediaId}})
+    }
+
 }

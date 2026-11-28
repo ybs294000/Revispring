@@ -381,3 +381,12 @@ Room tests cover real file database reopen/replay, an injected late workspace-wr
 See CONTENT_RECOVERY.md and ADR043. Remaining: audio queue deletion integration, broader active-operation/media/provenance recovery checks, legacy callback hardening, authoring undo/private draft journals, BYOK, further accepted product work and final minified artifact acceptance. This is a private development checkpoint; public 1.3 is unchanged.
 
 Final recovery test-source lint: `logs/phase-six/20261128-130159-280-recovery-final-lint.log`, successful; 0 errors, 10 existing warnings. Protected 1.3 APK SHA256 rechecked unchanged: `7f588b517999bba6f4443e7d99f18489a91cf71783a4ff63560546030dd602c9`.
+
+
+### Audio deletion integration — 2026-11-28
+
+The background Media3 service now reconciles deleted library sources and cues from Room invalidation, rechecks current storage before acting on delayed snapshots, and avoids applying a stale reconciliation after a newer queue change. Deleting the active source pauses the remaining queue; deleting a queued source preserves current playback. Empty queues clear the durable transport checkpoint. Restoration does not initiate playback. Historical saved audio excerpts remain resolvable through their retained evidence.
+
+299 JVM tests remain passing; debug/test APK assembly and lint pass (0 errors, 10 warnings). 18 focused Android tests pass on each API26/API37 emulator, zero failures/errors/skips. The suite includes real local ExoPlayer background playback, current/queued deletion, subject deletion, checkpoint reconciliation, restoration without autoplay, historical clipped audio, and repeated recovery/storage regressions. It supplements the earlier 26-per-device recovery/UI checkpoint; these overlapping suites are not a full-device regression or physical audibility test. Build: 20261128-130422-029-recovery-audio-build.log. Native: 20261128-130713-851-phase6-recovery-audio-api26.log and 20261128-130924-817-phase6-recovery-audio-api37.log. Retained reports: artifacts/verification/phase6-recovery-audio.
+
+Further recovery interruption/media/provenance acceptance, legacy callback hardening, authoring undo/private draft journals, BYOK, remaining accepted product work and exact final minified release acceptance remain required. Public 1.3 remains unchanged.

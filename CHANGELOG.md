@@ -2,7 +2,8 @@
 
 ## 1.4.0 — unreleased, Phase Six in progress
 
-- Add bounded Trash, guarded restore/permanent removal and atomic recovery receipts across subject/chapter/collection/item deletion, with preserved schedules/history and portable backups. Further interruption/audio/media acceptance remains in progress.
+- Add bounded Trash, guarded restore/permanent removal and atomic recovery receipts across subject/chapter/collection/item deletion, with preserved schedules/history and portable backups. Further interruption/media acceptance remains in progress.
+- Reconcile deleted audio sources in the background player, pause an actively deleted track, preserve playback when removing queued tracks and prevent automatic playback after restoration.
 
 - Add independent quiz/deck/note/Q&A copies with remapped identities, fresh progress, atomic metadata and durable interruption-safe completion receipts.
 

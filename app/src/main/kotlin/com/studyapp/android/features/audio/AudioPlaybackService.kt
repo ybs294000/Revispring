@@ -15,6 +15,7 @@ import com.studyapp.android.data.*
 import com.studyapp.engine.*
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.channels.Channel
 import javax.inject.Inject
 
@@ -78,6 +79,25 @@ import javax.inject.Inject
                 if(events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,Player.EVENT_REPEAT_MODE_CHANGED)) save(events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_POSITION_DISCONTINUITY) || !player.isPlaying)
             }
         })
+        // Database invalidation also reaches a background service when no activity is open.
+        scope.launch {
+            repository.library.map {library->library.workspace.audioNotes.map {it.id}.toSet() to AudioCards.cues(library.asPack()).keys}
+                .distinctUntilChanged().flowOn(Dispatchers.Default).collect {hint->
+                    fun queue()=(0 until player.mediaItemCount).map {player.getMediaItemAt(it).mediaId}
+                    fun missing(id:String,tracks:Set<String>,cues:Set<String>)=if(AudioCards.isCue(id))id !in cues else id !in tracks
+                    val observed=queue()
+                    if(observed.none {missing(it,hint.first,hint.second)})return@collect
+                    // Recheck current storage, rather than act on a delayed Flow snapshot.
+                    val valid=withContext(Dispatchers.IO){val pack=repository.snapshot();pack.workspace.audioNotes.map {it.id}.toSet() to AudioCards.cues(pack).keys}
+                    if(queue()!=observed)return@collect // A newer explicit play request owns the queue.
+                    val removed=observed.indices.filter {missing(observed[it],valid.first,valid.second)}
+                    if(removed.isEmpty())return@collect
+                    val wasCue=AudioCards.isCue(player.currentMediaItem?.mediaId)
+                    if(player.currentMediaItemIndex in removed)player.pause()
+                    removed.asReversed().forEach(player::removeMediaItem)
+                    if(!wasCue){latest=capture() ?: AudioPlaybackState();saves.trySend(Unit)}
+                }
+        }
         scope.launch { while(isActive) {delay(5000);if(player.mediaItemCount>0)save()} }
     }
     private fun allowed(controller: MediaSession.ControllerInfo)=controller.uid==Process.myUid() || controller.isTrusted
