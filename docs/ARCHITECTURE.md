@@ -281,3 +281,12 @@ Room applies validated definition/schedule/policy differences and the workspace 
 
 
 ADR 043 addendum: source-screen delete dialogs must remain composed before source-unavailable early returns. Persist only target/operation IDs and preview hashes; use committed Trash records to finish in the current activity owner after recreation. Bulk actions retain their versioned confirmation, prevent duplicate submissions, freeze destinations while saving and clear current UI selection from committed collection state. No delete/bulk callback may navigate or clear state owned by a destroyed activity. Native writer-gate recreation tests and fresh Anki/occlusion bundle retention checks now cover these boundaries. General authoring journals/undo remain proposed in EDITOR_DRAFT_PLAN.md.
+
+
+### ADR 044 — Verifiable text journals and private atomic draft storage (2026-11-28)
+
+Use a separate versioned private envelope with typed editor/parent/target identities and frozen original source hashes. Exact UTF-16 patches carry before/after SHA256 guards; boundaries preserve complete code points, strict UTF-8 rejects incomplete surrogates, and full chains validate before file publication. Coalesce only within one field/time window; clear redo on new edits and discard only oldest undo steps when explicit budgets are reached, retaining current text and a dropped-history count.
+
+Keep unfinished state outside StudyPack/Room/backups under noBackupFilesDir. A global store lock and whole-file compare-and-set tokens prevent stale writers, identity changes and discarded-record resurrection. Identical retries are idempotent. Platform AtomicFile cancellation restores the last acknowledged file; successful discard verifies all backing files are absent before image pins may be released. Never evict another draft for capacity or silently turn unreadable records into empty work. Explicit unreadable discard rechecks that a repaired readable file is not being removed.
+
+The core/store are verified; editor integration is pending. Small Android saved-state IDs will address retained sessions/journals. Native tests currently simulate interrupted file state and reopen real files, without claiming actual editor-process recovery. Canonical Room save receipts, source conflicts and persistent draft media ownership remain required before the app exposes this feature. See EDITOR_DRAFT_PLAN.md.

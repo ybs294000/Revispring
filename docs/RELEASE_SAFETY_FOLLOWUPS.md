@@ -1,0 +1,9 @@
+# Remaining release safety checks
+
+These are implementation/acceptance follow-ups, not completed features. They supplement the full PHASE_SIX inventory.
+
+- Drafts: connect every authoring form, enforce its frozen source version inside Room, acknowledge saves durably in the current UI owner, protect current/undo/redo media and test actual process interruption. Verify that private draft count/byte exhaustion still has a usable path to save existing work canonically and free a slot; avoid trapping the user behind a failed private-journal write.
+- Text bounds: current authoring fields use String.take limits. During journal integration, avoid splitting UTF-16 surrogate pairs or silently dropping the tail of a pasted document. Use explicit input/validation feedback and retain accepted content. Test emoji/Hindi and the maximum note boundary.
+- Recovery budgets: RecoveryEngine.delete checks the whole portable JSON budget. Complete the active-content recovery/deletion UX when a large library or its new snapshot exceeds that budget, including a deliberately confirmed permanent-removal/export path if needed. Test a near-limit and already-oversized library, keep history intact and never silently substitute permanent deletion.
+- Update compatibility: public 1.3 and private checkpoints are preserved. Before exposing new persisted workspace save-receipt fields, raise development version codes appropriately and verify supported forward upgrades. Strict older serializers can reject newer workspace fields; never recover by clearing data or a destructive migration. Do not recommend a checkpoint downgrade as a data-safe recovery strategy.
+- Exact final release: repeat full regression/migration/backup/permission/interruption checks and modern compressed Anki import/export on the actual minified signed APK. Preserve protected public artifacts. Physical phone, TalkBack/OEM, real microphone audibility and Play/billing gates must be reported honestly.
