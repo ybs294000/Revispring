@@ -15,7 +15,7 @@ data class TopicPractice(val subjectId: String?, val unitId: String?, val title:
     val practiceIndicator: Double? get() = if (evidence == 0) null else (correct + recalled).toDouble() / evidence
 }
 data class ReviewForecast(val date: LocalDate, val items: Int)
-data class LearningReport(val days: List<ActivityDay>, val topics: List<TopicPractice>, val units: List<TopicPractice>, val forecast: List<ReviewForecast>, val currentStreak: Int, val longestStreak: Int, val recommendations: List<String>)
+data class LearningReport(val days: List<ActivityDay>, val topics: List<TopicPractice>, val units: List<TopicPractice>, val forecast: List<ReviewForecast>, val currentStreak: Int, val longestStreak: Int, val recommendations: List<String>,val trend:LearningTrend?=null)
 
 /** Objective accuracy and self-rated recall remain separate; deleted content keeps historical evidence. */
 object LearningAnalytics {
@@ -70,7 +70,7 @@ object LearningAnalytics {
             if (evidence.isEmpty()) add("Complete a quiz or review to start building a practice history.")
             if (activity.takeLast(7).sumOf { it.focusMillis }==0L) add("Try a short focus session; reading time is not guessed from screen activity.")
         }
-        return LearningReport(activity,topics,topicUnits,forecast,streak,longest,recommendations)
+        return LearningReport(activity,topics,topicUnits,forecast,streak,longest,recommendations,LearningTrends.compare(activity))
     }
     private fun focusDays(sessions: List<StudySession>, first: LocalDate, last: LocalDate, zone: ZoneId, now: Long): Map<LocalDate,Long> {
         val from=first.atStartOfDay(zone).toInstant().toEpochMilli();val until=minOf(now,last.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())

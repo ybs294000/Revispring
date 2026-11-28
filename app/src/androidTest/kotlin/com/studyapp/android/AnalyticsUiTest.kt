@@ -24,12 +24,18 @@ import org.junit.runner.RunWith
     private fun click(label: String) {
         val matcher=hasText(label) and hasClickAction()
         if(rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty())rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(matcher)
-        rule.onNode(matcher).performClick()
+        val inScroll=matcher and hasAnyAncestor(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.ScrollBy))
+        if(rule.onAllNodes(inScroll).fetchSemanticsNodes().isNotEmpty())rule.onNode(matcher).performScrollTo()
+        rule.onNode(matcher).assertIsDisplayed().performClick()
     }
     @Test fun insightsShowSelfRatingsHonestlyAndDaySelectionSurvivesRecreation() {
         rule.waitUntil(30000){rule.onAllNodesWithText("Science").fetchSemanticsNodes().isNotEmpty()}
         click("Settings");click("Learning insights")
-        rule.waitUntil(30000){rule.onAllNodesWithText("Study calendar").fetchSemanticsNodes().isNotEmpty()}
+        rule.waitUntil(30000){rule.onAllNodesWithText("Seven-day comparison").fetchSemanticsNodes().isNotEmpty()}
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Quiz change: Not comparable without evidence in both periods"))
+        rule.onNodeWithText("Quiz change: Not comparable without evidence in both periods").assertExists()
+        rule.onNodeWithText("Recall change: Not comparable without evidence in both periods").assertExists()
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Study calendar"))
         click("Previous day");val yesterday=java.time.LocalDate.now().minusDays(1).toString()
         rule.onNodeWithText("Selected day: $yesterday").assertExists();rule.activityRule.scenario.recreate();rule.waitUntil(30000) { rule.onAllNodesWithText("Selected day: $yesterday").fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Self-rated recall: 50% (2 reviews)"))

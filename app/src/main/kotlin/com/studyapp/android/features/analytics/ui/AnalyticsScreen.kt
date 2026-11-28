@@ -46,6 +46,7 @@ import java.util.Locale
             if(value.days.sumOf {it.written}>0)Text("${value.days.sumOf {it.written}} written responses · ${value.days.sumOf {it.pendingWritten}} awaiting self-assessment")
             Text("${"%.1f".format(Locale.ROOT,value.days.sumOf { it.focusMillis }/3600000.0)} focus hours · ${value.currentStreak}-day current streak · ${value.longestStreak}-day best in this window")
         }
+        value.trend?.let {trend->item {TrendCard(trend)}}
         item {
             Text("Study calendar",style=MaterialTheme.typography.titleLarge)
             Text("Darker cells mean more recorded activity. Select a day below for exact counts.",style=MaterialTheme.typography.bodySmall)
@@ -86,4 +87,21 @@ import java.util.Locale
         val label=when { indicator==null || topic.evidence<5 -> "Not enough evidence to suggest a level";indicator<.6 -> "Recent practice: needs attention";indicator<.85 -> "Recent practice: developing";else -> "Recent practice: consistent" }
         Text(label,style=MaterialTheme.typography.bodySmall)
     } }
+}
+
+@Composable private fun TrendCard(trend:LearningTrend) {
+    fun percent(value:Double?)=value?.let {String.format(Locale.ROOT,"%.1f%%",it*100)} ?: "No evidence"
+    fun change(value:Double?)=value?.let {String.format(Locale.ROOT,"%+.1f percentage points",if(kotlin.math.abs(it)<.05)0.0 else it)} ?: "Not comparable without evidence in both periods"
+    OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Text("Seven-day comparison",style=MaterialTheme.typography.titleLarge)
+        Text("Current: ${trend.current.first} to ${trend.current.last}. Today is partial.",style=MaterialTheme.typography.bodySmall)
+        Text("Previous: ${trend.previous.first} to ${trend.previous.last}.",style=MaterialTheme.typography.bodySmall)
+        Text("Objective quiz accuracy: ${percent(trend.current.quizAccuracy)} (${trend.current.answered} answered); previous ${percent(trend.previous.quizAccuracy)} (${trend.previous.answered} answered)")
+        Text("Quiz change: ${change(trend.quizChangePoints)}")
+        Text("Self-rated recall: ${percent(trend.current.selfRatedRecall)} (${trend.current.reviews} reviews); previous ${percent(trend.previous.selfRatedRecall)} (${trend.previous.reviews} reviews)")
+        Text("Recall change: ${change(trend.recallChangePoints)}")
+        Text("Focus: ${trend.current.focusMillis/60000} min; previous ${trend.previous.focusMillis/60000} min")
+        Text("Written responses: ${trend.current.written}; previous ${trend.previous.written}")
+        Text("Different material and sample sizes can change these figures. Self-ratings and written responses are separate from objective quiz accuracy; this comparison does not estimate knowledge retention.",style=MaterialTheme.typography.bodySmall)
+    }}
 }
