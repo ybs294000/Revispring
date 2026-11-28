@@ -21,6 +21,7 @@ import javax.inject.Inject
     val billing: PlayBilling,
     val workspace: WorkspaceRepository,
     val documents: DocumentRepository,
+    val knowledge: KnowledgeRepository,
     private val documentRenderer: DocumentRenderer,
     val audio: com.studyapp.android.features.audio.AudioPlayback,
     val recorder: com.studyapp.android.features.audio.AudioRecorder,
@@ -61,6 +62,12 @@ import javax.inject.Inject
     fun deletePreset(expected: ExamPreset, done: () -> Unit) = task("Exam preset deleted") { features.deletePreset(expected); withContext(Dispatchers.Main) { done() } }
     fun bulk(expected: List<CollectionVersion>, destination: CollectionDestination?, delete: Boolean, done: () -> Unit) = task("Collections updated") { billing.requireTools(); features.bulk(expected, destination, delete); withContext(Dispatchers.Main) { done() } }
     val message = MutableStateFlow<String?>(null)
+    fun contentOpened(ref:ContentRef){viewModelScope.launch(Dispatchers.IO){try{knowledge.opened(ref,System.currentTimeMillis())}catch(cancelled:CancellationException){throw cancelled}catch(_:Exception){/* Opening content must not fail because optional recency cannot be written. */}}}
+    fun removeUnavailableShortcuts(expected:Set<ContentRef>)=task("Unavailable shortcuts removed"){knowledge.removeUnavailableShortcuts(expected)}
+    fun favourite(ref:ContentRef,expected:Boolean)=task {knowledge.favourite(ref,expected,!expected)}
+    fun pin(ref:ContentRef,expected:Boolean)=task {knowledge.pin(ref,expected,!expected)}
+    fun contentTags(ref:ContentRef,expected:List<String>,tags:List<String>,done:()->Unit)=task("Tags saved"){knowledge.tags(ref,expected,tags,System.currentTimeMillis());withContext(Dispatchers.Main){done()}}
+    fun contentRelation(expected:ContentRelation?,value:ContentRelation?,done:()->Unit)=task("Relationship updated"){knowledge.relation(expected,value);withContext(Dispatchers.Main){done()}}
     suspend fun preparePrint(request: StudyPrintRequest): StudyPrintContent = withContext(Dispatchers.IO) { StudyPrinting.prepare(repository.snapshot(),request) }
     val busy = MutableStateFlow(false)
     private var operations = 0
@@ -346,9 +353,10 @@ import javax.inject.Inject
         if(quizId==null){audio.flushForExport();flushDocumentPositions()}
         val pack = repository.snapshot(state.value.preferences)
         val quiz = quizId?.let { id -> pack.quizzes.find { it.id == id } ?: error("Quiz no longer exists") }
+        exportWarnings.value=if(csv && quiz!=null)KnowledgeTransfer.warnings(pack,ContentCatalog.refs(SelectedBundle.select(pack,BundleSelection(collectionIds=setOf(quiz.id))))) else emptyList()
         val text = when {
             csv && quiz != null -> QuizCsv.encode(quiz.questions)
-            quiz != null -> Portability.encode(StudyPack(subjects = pack.subjects.filter { it.id == quiz.subjectId }, chapters = pack.chapters.filter { it.id == quiz.chapterId }, quizzes = listOf(quiz)))
+            quiz != null -> Portability.encode(SelectedBundle.select(pack,BundleSelection(collectionIds=setOf(quiz.id))))
             else -> Portability.encode(pack)
         }
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("Unable to write file")
@@ -412,6 +420,8 @@ import javax.inject.Inject
     }
     fun exportStudy(uri: Uri, sourceId: String, kind: LearningKind, format: String = "json") = task("Export saved") {
         val pack = repository.snapshot()
+        val selected=SelectedBundle.select(pack,BundleSelection(collectionIds=setOf(sourceId)))
+        exportWarnings.value=if(format in setOf("csv","md"))KnowledgeTransfer.warnings(pack,ContentCatalog.refs(selected)) else emptyList()
         val text = when {
             kind == LearningKind.FLASHCARD -> {
                 val deck = pack.decks.find { it.id == sourceId } ?: error("Deck no longer exists")
@@ -422,11 +432,11 @@ import javax.inject.Inject
             }
             kind == LearningKind.QA -> {
                 val bank = pack.qaBanks.find { it.id == sourceId } ?: error("Q&A bank no longer exists")
-                Portability.encode(StudyPack(subjects = pack.subjects.filter { it.id == bank.subjectId }, chapters = pack.chapters.filter { it.id == bank.chapterId }, qaBanks = listOf(bank)))
+                Portability.encode(selected)
             }
             else -> {
                 val note = pack.notes.find { it.id == sourceId } ?: error("Note no longer exists")
-                if (format == "md") note.markdown else Portability.encode(StudyPack(subjects = pack.subjects.filter { it.id == note.subjectId }, chapters = pack.chapters.filter { it.id == note.chapterId }, notes = listOf(note)))
+                if (format == "md") note.markdown else Portability.encode(selected)
             }
         }
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("Unable to write file")

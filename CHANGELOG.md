@@ -2,6 +2,8 @@
 
 ## 1.4.0 — unreleased, Phase Six in progress
 
+- Add bounded offline cross-content search, inherited/direct tags, favourites, pins, recent shortcuts, backlinks, authored relationships and an optional accessible concept map. Preserve native export metadata and disclose text/Anki omissions.
+
 - Add bounded offline printable notes/sheets/cards/Q&A/quizzes with explicit answer/hint controls, verified image ownership, Android Save as PDF and interruption cleanup.
 - Add subject/unit PDF reading, zoom, bookmarks, sidecar highlights/notes, bounded line extraction, cropped passage notes/cards and original/bundle exports. Restore card-preview recreation after asynchronous preparation.
 - Add the versioned workspace, additive Room 5→6 upgrade, local learning insights and exam/syllabus planning.

@@ -59,6 +59,8 @@ import com.studyapp.android.core.StudyTheme
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: initial
+    val currentContent=com.studyapp.android.features.knowledge.contentRef(route,entry?.arguments)
+    LaunchedEffect(currentContent){currentContent?.let(vm::contentOpened)}
     val roots = listOf("library", "revision", "today", "history", "settings")
     val titles = listOf("Library", "Review", "Today", "History", "Settings")
     val icons = listOf(R.drawable.ic_library, R.drawable.ic_revision, R.drawable.ic_today, R.drawable.ic_history, R.drawable.ic_settings)
@@ -83,6 +85,10 @@ import com.studyapp.android.core.StudyTheme
                     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp)) {
                         TextButton({ backDispatcher?.onBackPressed() ?: nav.popBackStack() }) {
                             Text(if (route.startsWith("attempt/")) "Save & exit" else "Back")
+                        }
+                        if(currentContent!=null && !route.startsWith("content/")) {
+                            Spacer(Modifier.weight(1f))
+                            TextButton({nav.navigate(com.studyapp.android.features.knowledge.contentRoute(currentContent))}){Text("Organize")}
                         }
                     }
                 }
@@ -112,6 +118,11 @@ import com.studyapp.android.core.StudyTheme
                 if (!state.loaded) Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
                 else if (state.error != null) EmptyState("Could not load your library", state.error!!, "Retry", vm::retryLoad)
                 else NavHost(navController = nav, startDestination = initial, modifier = Modifier.weight(1f)) {
+                    composable("knowledge"){com.studyapp.android.features.knowledge.ui.KnowledgeScreen(latestState.value,vm){nav.navigate(it)}}
+                    composable("content/{kind}/{id}"){e->
+                        val ref=com.studyapp.android.features.knowledge.contentRef("content/",e.arguments)
+                        if(ref==null)EmptyState("Content unavailable","Return to your library.") else com.studyapp.android.features.knowledge.ui.ContentDetailScreen(ref,latestState.value,vm){nav.navigate(it)}
+                    }
                     composable("documents") { com.studyapp.android.features.documents.ui.DocumentsScreen(null,latestState.value,vm){nav.navigate(it)} }
                     composable("documents/{subjectId}") { e->com.studyapp.android.features.documents.ui.DocumentsScreen(e.arguments?.getString("subjectId"),latestState.value,vm){nav.navigate(it)} }
                     composable("document/{id}?page={page}",arguments=listOf(navArgument("page"){type=NavType.IntType;defaultValue=-1})) {e->com.studyapp.android.features.documents.ui.DocumentScreen(e.arguments?.getString("id").orEmpty(),e.arguments?.getInt("page") ?: -1,latestState.value,vm){nav.navigate(it)} }
@@ -153,7 +164,9 @@ import com.studyapp.android.core.StudyTheme
                     composable("history") { HistoryScreen(latestState.value) { nav.navigate(it) } }
                     composable("settings") { SettingsScreen(latestState.value, vm, permissions = { nav.navigate("permissions") }, open = { nav.navigate(it) }) }
                     composable("permissions") { PermissionsScreen() }
-                    composable("subject/{id}") { e -> SubjectScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, { nav.navigate(it) }, { nav.popBackStack() }) }
+                    composable("subject/{id}?chapter={chapter}",arguments=listOf(navArgument("chapter"){defaultValue=""})) { e -> SubjectScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, { nav.navigate(it) }, { nav.popBackStack() },e.arguments?.getString("chapter")?.takeIf {it.isNotBlank()},onChapterSelected={chapter->
+                        nav.navigate("subject/${android.net.Uri.encode(e.arguments?.getString("id").orEmpty())}?chapter=${chapter?.let(android.net.Uri::encode).orEmpty()}"){launchSingleTop=true}
+                    }) }
                     composable("quiz/{id}") { e -> QuizScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, { nav.navigate(it) }, { nav.popBackStack() }) }
                     composable("question/{quizId}/{questionId}") { e -> QuestionEditorScreen(e.arguments?.getString("quizId") ?: "", e.arguments?.getString("questionId") ?: "new", latestState.value, vm) { nav.popBackStack() } }
                     composable("attempt/{id}") { e -> AttemptScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, latestNow.value) { nav.navigate(it) } }
@@ -162,7 +175,7 @@ import com.studyapp.android.core.StudyTheme
         }
         val exportWarnings by vm.exportWarnings.collectAsStateWithLifecycle()
         if (exportWarnings.isNotEmpty()) AlertDialog(onDismissRequest = { vm.exportWarnings.value = emptyList() },
-            title = { Text("Anki export details") }, text = {
+            title = { Text("Export details") }, text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     exportWarnings.forEach { Text(it) }
                 }

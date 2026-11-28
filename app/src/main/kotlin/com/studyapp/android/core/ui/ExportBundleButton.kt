@@ -35,7 +35,7 @@ import kotlinx.serialization.encodeToString
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Copy the selected content, its subject/chapter labels and referenced images/audio/PDF files into a portable ZIP. Audio excerpts include the entire original recording, not only the played segment. Links to other notes do not copy those notes.")
             SwitchRow("Include review history", history, "Adds matching attempts, answers, review snapshots and schedules. Leave off when sharing study material.") { history = it }
-            Text("Document annotations and bookmarks are included. Personal settings, daily plans and focus-session reflections are excluded. Use a full-library backup for complete recovery.")
+            Text("Document annotations/bookmarks, content tags and relationships between included items are included. Favourites, pins, recent items, personal settings, daily plans and focus-session reflections are excluded. Use a full-library backup for complete recovery.")
         }
     }, confirmButton = { TextButton({
         pendingScope = Portability.json.encodeToString(selection)

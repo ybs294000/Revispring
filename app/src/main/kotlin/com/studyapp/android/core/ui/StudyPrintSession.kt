@@ -75,7 +75,7 @@ internal class StudyPrintSession(context: Context,private val material: StudyPri
     fun detach(){
         if(closed)return
         detached=true
-        if(status==StudyPrintStatus.PRINTING) {
+        if(activeAdapter!=null) {
             // An activity-bound framework adapter may be abandoned without onFinish when its
             // owner is destroyed. Cancel native work before destroying the rendering view.
             runCatching {layoutSignal?.cancel()};runCatching {writeSignal?.cancel()}

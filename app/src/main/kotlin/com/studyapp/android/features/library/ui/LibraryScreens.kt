@@ -33,6 +33,7 @@ import kotlinx.serialization.encodeToString
             OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Import") }
         } }
         item { OutlinedTextField(search, { search = it }, label = { Text("Search subjects") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+        item { TextButton({open("knowledge")}){Text("Search all content & shortcuts")} }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!archived, { archived = false }, label = { Text("Active") }); FilterChip(archived, { archived = true }, label = { Text("Archived") }) } }
         if (subjects.isEmpty()) item {
             EmptyState(if (search.isBlank()) "A fresh page" else "No matching subjects", "Create a subject, import a study pack, or explore a sample quiz.", if (!archived && search.isBlank()) "Try a sample quiz" else null) { vm.demo() }
@@ -58,7 +59,7 @@ import kotlinx.serialization.encodeToString
 enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashcards"), NOTES("Notes"), QA("Q&A"), SHEETS("Revision sheets") }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun SubjectScreen(id: String, state: AppState, vm: AppViewModel, open: (String) -> Unit, back: () -> Unit) {
+@Composable fun SubjectScreen(id: String, state: AppState, vm: AppViewModel, open: (String) -> Unit, back: () -> Unit, initialChapter:String?=null,onChapterSelected:((String?)->Unit)?=null) {
     val subject = state.library.subjects.find { it.id == id }
     if (subject == null) { EmptyState("Subject unavailable", "It may have been deleted."); return }
     var category by rememberSaveable(id) { mutableStateOf(StudyCategory.QUIZZES.name) }
@@ -67,7 +68,7 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
     var chapterDialog by remember { mutableStateOf(false) }; var chapterEdit by remember { mutableStateOf<Chapter?>(null) }
     var chapterDelete by remember { mutableStateOf<Chapter?>(null) }; var manageChapters by remember { mutableStateOf(false) }
     var create by remember { mutableStateOf(false) }; var generate by remember { mutableStateOf(false) }
-    var selectedChapter by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var selectedChapter by rememberSaveable(id,initialChapter) { mutableStateOf(initialChapter) }
     var search by rememberSaveable(id, category) { mutableStateOf("") }
     val chapters = state.library.chapters.filter { it.subjectId == id }
     val study = state.library.study
@@ -101,8 +102,8 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
         } }
         if (chapters.isNotEmpty()) item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ manageChapters = true }) { Text("Chapters") }
-            FilterChip(selectedChapter == null, { selectedChapter = null }, label = { Text("All") })
-            chapters.forEach { c -> FilterChip(selectedChapter == c.id, { selectedChapter = c.id }, label = { Text(c.name) }) }
+            FilterChip(selectedChapter == null, { selectedChapter = null;onChapterSelected?.invoke(null) }, label = { Text("All") })
+            chapters.forEach { c -> FilterChip(selectedChapter == c.id, { selectedChapter = c.id;onChapterSelected?.invoke(c.id) }, label = { Text(c.name) }) }
         } }
         item { OutlinedTextField(search, { search = it }, label = { Text("Search ${tab.label.lowercase()}") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
         when (tab) {
