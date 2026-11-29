@@ -28,12 +28,12 @@ import kotlin.time.Duration.Companion.minutes
     @get:Rule val rule=createAndroidComposeRule<MainActivity>(ComposeUiTestConfig(testTimeout=3.minutes))
     private val deps get()=EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(),TestDependencies::class.java)
     @Before fun setup()=runBlocking(Dispatchers.IO){
-        deps.noteEditors().resetForTests();deps.database().clearAllTables()
+        deps.editors().resetForTests();deps.database().clearAllTables()
         EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(),ReminderDependencies::class.java).settings().update {Preferences()}
         deps.repository().save(Subject("draft-ui-subject","Biology"))
         deps.content().save(Note("draft-ui-note","draft-ui-subject",title="Cell notes",markdown="Original body"),1000)
     }
-    @After fun cleanup()=runBlocking {deps.noteEditors().resetForTests()}
+    @After fun cleanup()=runBlocking {deps.editors().resetForTests()}
     private fun waitText(text:String){rule.waitUntil(30000){if(rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(text))};rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}}
     private fun healthy(){val root=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow;assertTrue("System error dialog blocks the app",root?.findAccessibilityNodeInfosByViewId("android:id/aerr_wait").isNullOrEmpty())}
     private fun click(text:String){healthy();waitText(text);val matcher=hasText(text) and hasClickAction() and !hasSetTextAction();runCatching {rule.onNode(matcher).performScrollTo()};rule.onNode(matcher).performSemanticsAction(SemanticsActions.OnClick){it()}}
@@ -45,7 +45,7 @@ import kotlin.time.Duration.Companion.minutes
     }
     private fun recreate(){lateinit var previous:MainActivity;rule.runOnUiThread {previous=rule.activity;previous.recreate()};rule.waitUntil(30000){var ready=false;rule.runOnUiThread {ready=androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).any {it is MainActivity && it!==previous}};ready}}
     private fun snapshot()=runBlocking(Dispatchers.IO){deps.repository().snapshot()}
-    private fun keptDrafts()=runBlocking(Dispatchers.IO){deps.noteEditors().store.list().drafts}
+    private fun keptDrafts()=runBlocking(Dispatchers.IO){deps.editors().store.list().drafts}
     @Test fun undoRedoRecreationKeepAndResumeUseTheSamePrivateJournal(){
         open();input("Markdown content","Unfinished नमस्ते 😀")
         click("Undo");body("Original body");click("Redo");body("Unfinished नमस्ते 😀")

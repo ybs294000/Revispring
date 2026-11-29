@@ -41,7 +41,7 @@ import com.studyapp.android.core.StudyTheme
     val now by vm.now.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val pending by vm.pendingImport.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {vm.flushAnswers();vm.noteEditors.flushAll()}
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {vm.flushAnswers();vm.editors.flushAll()}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshReminders() }
     val latestState = rememberUpdatedState(state)
     val latestNow = rememberUpdatedState(now)
@@ -158,7 +158,9 @@ import com.studyapp.android.core.StudyTheme
                         NoteEditor(e.arguments?.getString("subjectId").orEmpty(), e.arguments?.getString("id").orEmpty(), e.arguments?.getBoolean("create") ?: false, e.arguments?.getBoolean("sheet") ?: false, e.arguments?.getString("chapter")?.takeIf { it.isNotBlank() }, latestState.value, vm, e.arguments?.getString("draft")?.takeIf {it.isNotBlank()}, {id->nav.popBackStack();nav.navigate("note/${android.net.Uri.encode(id)}")}) { nav.popBackStack() }
                     }
                     composable("card-edit/{source}/{id}?create={create}", arguments = listOf(navArgument("create") { type = NavType.BoolType; defaultValue = false })) { e -> CardEditor(e.arguments?.getString("source").orEmpty(), e.arguments?.getString("id").orEmpty(), e.arguments?.getBoolean("create") ?: false, latestState.value, vm) { nav.popBackStack() } }
-                    composable("recall-edit/{source}/{id}?create={create}", arguments = listOf(navArgument("create") { type = NavType.BoolType; defaultValue = false })) { e -> RecallEditor(e.arguments?.getString("source").orEmpty(), e.arguments?.getString("id").orEmpty(), e.arguments?.getBoolean("create") ?: false, latestState.value, vm) { nav.popBackStack() } }
+                    composable("recall-edit/{source}/{id}?create={create}&draft={draft}", arguments = listOf(navArgument("create") { type = NavType.BoolType; defaultValue = false },navArgument("draft"){defaultValue=""})) { e ->
+                        RecallEditor(e.arguments?.getString("source").orEmpty(),e.arguments?.getString("id").orEmpty(),e.arguments?.getBoolean("create") ?: false,latestState.value,vm,e.arguments?.getString("draft")?.takeIf {it.isNotBlank()},{bank->nav.popBackStack();nav.navigate("qa/${android.net.Uri.encode(bank)}"){launchSingleTop=true}}){nav.popBackStack()}
+                    }
                     composable("learn/{kind}/{source}?scheduled={scheduled}", arguments = listOf(navArgument("scheduled") { type = NavType.BoolType; defaultValue = false })) { e -> LearningStudyScreen(LearningKind.valueOf(e.arguments?.getString("kind") ?: "FLASHCARD"), e.arguments?.getString("source").orEmpty(), e.arguments?.getBoolean("scheduled") ?: false, latestState.value, vm, latestNow.value) { nav.popBackStack() } }
                     composable("session/{id}") { e -> SessionScreen(e.arguments?.getString("id").orEmpty(), latestState.value, vm, latestNow.value, { nav.navigate(it) }, { leave() }) }
                     composable("plan/{date}") { e -> PlanningScreen(e.arguments?.getString("date").orEmpty(), latestState.value, vm) { next -> nav.navigate(next) { popUpTo("plan/{date}") { inclusive = true }; launchSingleTop = true } } }

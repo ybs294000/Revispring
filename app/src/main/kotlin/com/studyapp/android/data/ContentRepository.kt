@@ -58,9 +58,26 @@ import javax.inject.Singleton
         val states = prepare(old, old.copy(qaBanks = replace(old.qaBanks, bank) { it.id }), bank.id, now)
         dao.put(QaBankRow(bank.id, bank.subjectId, PayloadStorage.encode(db, bank))); writeStates(bank.id, states); FeatureSettingsStorage.prune(db, old.copy(qaBanks = replace(old.qaBanks, bank) { it.id }))
     }
+    suspend fun renameCollection(kind:LearningKind,id:String,title:String,expectedTitle:String,now:Long=System.currentTimeMillis())=db.withTransaction {
+        val pack=repository.snapshot()
+        when(kind){
+            LearningKind.FLASHCARD->{val current=pack.decks.find {it.id==id} ?: error("Deck no longer exists");require(current.title==expectedTitle){"The collection name changed. Reopen its rename dialog."};save(current.copy(title=title),now)}
+            LearningKind.QA->{val current=pack.qaBanks.find {it.id==id} ?: error("Q&A bank no longer exists");require(current.title==expectedTitle){"The collection name changed. Reopen its rename dialog."};save(current.copy(title=title),now)}
+            else->error("Choose a deck or Q&A bank")
+        }
+    }
+    suspend fun changeCollectionChapter(kind:LearningKind,id:String,chapter:String?,expectedChapter:String?,now:Long=System.currentTimeMillis())=db.withTransaction {
+        val pack=repository.snapshot()
+        fun check(current:String?,subject:String){require(current==expectedChapter){"The collection chapter changed. Reopen its chapter dialog."};require(chapter==null || pack.chapters.any {it.id==chapter && it.subjectId==subject}){"Choose a chapter in this subject"}}
+        when(kind){
+            LearningKind.FLASHCARD->{val current=pack.decks.find {it.id==id} ?: error("Deck no longer exists");check(current.chapterId,current.subjectId);save(current.copy(chapterId=chapter),now)}
+            LearningKind.QA->{val current=pack.qaBanks.find {it.id==id} ?: error("Q&A bank no longer exists");check(current.chapterId,current.subjectId);save(current.copy(chapterId=chapter),now)}
+            else->error("Choose a deck or Q&A bank")
+        }
+    }
     suspend fun saveDraftNote(draft:EditorDraft,operationId:String,now:Long=System.currentTimeMillis()):EditorSaveReceipt=db.withTransaction {
         require(validId(operationId));draft.validate();val before=repository.snapshot()
-        before.workspace.editorSaves.find {it.id==operationId}?.let {saved->require(saved.matches(draft) && saved.copyTitle==null){"This editor save request changed"};return@withTransaction saved}
+        before.workspace.editorSaves.find {it.id==operationId}?.let {saved->require(saved.matches(draft) && saved.created==draft.target && saved.copyTitle==null && saved.copyParent==null){"This editor save request changed"};return@withTransaction saved}
         val note=NoteDrafts.prepare(before,draft,now);save(note,now)
         val current=repository.snapshot();val receipt=EditorSaveReceipt(operationId,draft.id,draft.kind,draft.target,draft.parent,draft.text.revision,draft.text.digest,draft.sourceVersion,NoteDrafts.version(note),now)
         val workspace=current.workspace.copy(editorSaves=EditorSaves.merge(current.workspace.editorSaves,listOf(receipt)))
@@ -74,6 +91,30 @@ import javax.inject.Singleton
         note.validate();save(note,now)
         val current=repository.snapshot();val receipt=EditorSaveReceipt(operationId,draft.id,draft.kind,draft.target,draft.parent,draft.text.revision,draft.text.digest,draft.sourceVersion,NoteDrafts.version(note),now,ContentRef(ContentKind.NOTE,note.id),name,subject)
         val workspace=current.workspace.copy(editorSaves=EditorSaves.merge(current.workspace.editorSaves,listOf(receipt)));Portability.validate(current.copy(workspace=workspace));WorkspaceStorage.write(db,workspace);receipt
+    }
+    suspend fun saveDraft(draft:EditorDraft,operationId:String,copy:EditorCopy?=null,now:Long=System.currentTimeMillis()):EditorSaveReceipt {
+        copy?.validate(draft.kind)
+        return when(draft.kind){
+            EditorKind.NOTE->if(copy==null)saveDraftNote(draft,operationId,now) else saveDraftNoteCopy(draft,requireNotNull(copy.title),copy.parent.id,operationId,now)
+            EditorKind.QA->saveDraftQa(draft,operationId,copy?.parent,now)
+            else->error("This editor is not connected yet")
+        }
+    }
+    suspend fun saveDraftQa(draft:EditorDraft,operationId:String,copyParent:ContentRef?=null,now:Long=System.currentTimeMillis()):EditorSaveReceipt=db.withTransaction {
+        require(validId(operationId) && validTime(now));draft.validate();require(draft.kind==EditorKind.QA)
+        copyParent?.let {it.validate();require(it.kind==ContentKind.QA_BANK)}
+        val before=repository.snapshot()
+        before.workspace.editorSaves.find {it.id==operationId}?.let {saved->
+            require(saved.matches(draft) && saved.copyParent==copyParent && saved.copyTitle==null && saved.copySubject==null && (saved.created==draft.target)==(copyParent==null)){"This editor save request changed"}
+            return@withTransaction saved
+        }
+        val target=if(copyParent==null)draft.target else ContentRef(ContentKind.QA_PROMPT,newId())
+        val bank=if(copyParent==null)QaDrafts.prepare(before,draft) else QaDrafts.copy(before,draft,copyParent,target.id)
+        save(bank,now)
+        val current=repository.snapshot();val saved=bank.questions.single {it.id==target.id}
+        val receipt=EditorSaveReceipt(operationId,draft.id,draft.kind,draft.target,draft.parent,draft.text.revision,draft.text.digest,draft.sourceVersion,QaDrafts.version(saved),now,target,copyParent=copyParent)
+        val workspace=current.workspace.copy(editorSaves=EditorSaves.merge(current.workspace.editorSaves,listOf(receipt)))
+        Portability.validate(current.copy(workspace=workspace));WorkspaceStorage.write(db,workspace);receipt
     }
     suspend fun duplicationPreview(ref:ContentRef):DuplicationPreview=db.withTransaction {
         val pack=repository.snapshot();val version=ContentDuplication.version(pack,ref)

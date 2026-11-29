@@ -77,53 +77,9 @@ import kotlinx.serialization.encodeToString
         } } }
     }
     if (ankiExport) AnkiExportDialog(id, { ankiExport = false }, vm::exportAnki)
-    if (rename) NameDialog("Rename collection", title, { rename = false }) { name -> if (kind == LearningKind.FLASHCARD) vm.save(deck!!.copy(title = name)) {} else vm.save(bank!!.copy(title = name)) {} }
+    if (rename) NameDialog("Rename collection", title, { rename = false }) { name -> vm.renameCollection(kind,id,name,title) }
     if (chapter) AlertDialog(onDismissRequest = { chapter = false }, title = { Text("Choose chapter") }, text = { ChapterPicker(state.library.chapters.filter { it.subjectId == subjectId }, chapterId) { selected ->
-        if (kind == LearningKind.FLASHCARD) vm.save(deck!!.copy(chapterId = selected)) {} else vm.save(bank!!.copy(chapterId = selected)) {}; chapter = false
+        vm.changeCollectionChapter(kind,id,selected,chapterId);chapter = false
     } }, confirmButton = { TextButton({ chapter = false }) { Text("Close") } })
 
 }
-@Composable fun RecallEditor(bankId: String, questionId: String, create: Boolean, state: AppState, vm: AppViewModel, back: () -> Unit) {
-    val bank = state.library.study.qaBanks.find { it.id == bankId } ?: return
-    val original = bank.questions.find { it.id == questionId }
-    if (!create && original == null) { EmptyState("Prompt unavailable", "It may have been deleted."); return }
-    val mediaOwner = rememberSaveable(bankId, questionId) { newId() }
-    val close = { vm.closeImageDraft(mediaOwner, back) }
-    var prompt by rememberSaveable(bankId, questionId) { mutableStateOf(original?.prompt ?: "") }
-    var answer by rememberSaveable(bankId, questionId) { mutableStateOf(original?.answer ?: "") }
-    var required by rememberSaveable(bankId, questionId) { mutableStateOf(original?.keywords?.required?.joinToString("\n") ?: "") }
-    var supporting by rememberSaveable(bankId, questionId) { mutableStateOf(original?.keywords?.supporting?.joinToString("\n") ?: "") }
-    var threshold by rememberSaveable(bankId, questionId) { mutableStateOf((original?.keywords?.threshold ?: 60).toString()) }
-    var preview by rememberSaveable { mutableStateOf(false) }
-    var guide by remember { mutableStateOf(false) }; var error by remember { mutableStateOf<String?>(null) }
-    val saving by vm.busy.collectAsStateWithLifecycle()
-    val baseline = original ?: RecallQuestion(questionId, "", "")
-    val dirty = prompt != baseline.prompt || answer != baseline.answer || required != baseline.keywordsOrEmpty(true) || supporting != baseline.keywordsOrEmpty(false) || threshold != baseline.keywords.threshold.toString()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageTitle(if (create) "New recall prompt" else "Edit recall prompt")
-        OutlinedTextField(prompt, { prompt = it.take(20_000) }, label = { Text("Recall question") }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(answer, { answer = it.take(40_000) }, label = { Text("Model answer") }, minLines = 5, maxLines = 10, modifier = Modifier.fillMaxWidth())
-        PreviewContentButton { preview = true }
-        AttachImageButton(listOf(ImageField("prompt", "Recall question"), ImageField("answer", "Model answer")), { uri -> vm.importImage(uri, mediaOwner) }) { field, asset, description ->
-            when (field) {
-                "prompt" -> prompt = ImageMarkup.append(prompt, asset.id, description, 20_000)
-                "answer" -> answer = ImageMarkup.append(answer, asset.id, description, 40_000)
-                else -> kotlin.error("Recall field is unavailable")
-            }
-        }
-        TextButton({ guide = !guide }) { Text(if (guide) "Hide keyword guidance" else "Optional keyword guidance") }
-        if (guide) {
-            Text("Keywords guide recall; they cannot determine whether an explanation is semantically correct.")
-            OutlinedTextField(required, { required = it }, label = { Text("Required keywords (one per line)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(supporting, { supporting = it }, label = { Text("Supporting keywords (one per line)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-            NumberField("Coverage threshold (0–100)", threshold, { threshold = it })
-        }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        EditorActions(dirty, saving, {
-            runCatching { RecallQuestion(questionId, prompt, answer, KeywordPolicy(required.lines().map { it.trim() }.filter { it.isNotBlank() }, supporting.lines().map { it.trim() }.filter { it.isNotBlank() }, threshold.toInt())).also { it.validate() } }
-                .onSuccess { draft -> vm.save(bank.copy(questions = if (create) bank.questions + draft else bank.questions.map { if (it.id == questionId) draft else it }), { close() }) }.onFailure { error = it.message ?: "Check the question and keywords" }
-        }, { close() })
-    }
-    if (preview) RichPreviewDialog("Recall preview", listOf("Question" to prompt, "Model answer" to answer)) { preview = false }
-}
-private fun RecallQuestion?.keywordsOrEmpty(required: Boolean): String = (if (required) this?.keywords?.required else this?.keywords?.supporting)?.joinToString("\n") ?: ""

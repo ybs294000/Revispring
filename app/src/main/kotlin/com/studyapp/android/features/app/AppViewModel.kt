@@ -23,7 +23,7 @@ import javax.inject.Inject
     val documents: DocumentRepository,
     val knowledge: KnowledgeRepository,
     val recovery: RecoveryRepository,
-    val noteEditors: NoteDraftController,
+    val editors: AuthoringDraftController,
     private val documentRenderer: DocumentRenderer,
     val audio: com.studyapp.android.features.audio.AudioPlayback,
     val recorder: com.studyapp.android.features.audio.AudioRecorder,
@@ -230,7 +230,7 @@ import javax.inject.Inject
         pendingBundle.getAndSet(null)?.let(bundles::discard)
     }
     override fun onCleared() {
-        noteEditors.flushAll()
+        editors.flushAll()
         audio.disconnect()
         pendingBundle.getAndSet(null)?.let(bundles::discard)
     }
@@ -396,6 +396,8 @@ import javax.inject.Inject
     fun saveCard(deckId: String, card: Flashcard, expected: Flashcard?, done: () -> Unit) = result({ learning.saveCard(deckId, card, expected) }, "save:$deckId") { done() }
     fun save(deck: Deck, done: () -> Unit) = result({ learning.save(deck) }, "save:${deck.id}") { done() }
     fun save(note: Note, done: () -> Unit) = result({ learning.save(note) }, "save:${note.id}") { done() }
+    fun renameCollection(kind:LearningKind,id:String,title:String,expectedTitle:String)=result({learning.renameCollection(kind,id,title,expectedTitle)},"rename:$kind:$id"){}
+    fun changeCollectionChapter(kind:LearningKind,id:String,chapter:String?,expectedChapter:String?)=result({learning.changeCollectionChapter(kind,id,chapter,expectedChapter)},"chapter:$kind:$id"){}
     fun save(bank: QaBank, done: () -> Unit) = result({ learning.save(bank) }, "save:${bank.id}") { done() }
     fun refreshReminders() { viewModelScope.launch(Dispatchers.IO) {
         try { reminders.reconcile(settings.preferences.first(), features) }
@@ -457,7 +459,7 @@ import javax.inject.Inject
         if (quizzes) pack.quizzes.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { quiz -> quiz.questions.forEach { q -> sources += SheetSource(q.id, q.prompt, QuestionText.correct(q) + "\n\n" + q.explanation) } }
         require(sources.any { it.body.isNotBlank() }) { "No text found in the selected content" }
         val sheet = RevisionSheets.build(title, sources)
-        Note(subjectId = subjectId, chapterId = chapterId, title = title, markdown = sheet.markdown, sheet = true, sourceIds = sheet.sourceIds).also { it.validate();noteEditors.prepareGenerated(it) }
+        Note(subjectId = subjectId, chapterId = chapterId, title = title, markdown = sheet.markdown, sheet = true, sourceIds = sheet.sourceIds).also { it.validate();editors.prepareGenerated(it) }
     }) { note -> noteDrafts[note.id] = note; done(note.id) }
     fun importCards(uri: Uri, deckId: String) = task("Cards imported") {
         val cards = FlashcardCsv.decode(read(uri)); val deck = repository.snapshot().decks.find { it.id == deckId } ?: error("Deck no longer exists")

@@ -7,9 +7,19 @@ import kotlinx.serialization.json.*
 @Serializable data class EditorSaveReceipt(
     val id:String,val draftId:String,val kind:EditorKind,val target:ContentRef,val parent:ContentRef,
     val revision:Long,val payloadDigest:String,val sourceVersion:String?,val savedVersion:String,val at:Long,
-    val created:ContentRef=target,val copyTitle:String?=null,val copySubject:String?=null,
+    val created:ContentRef=target,val copyTitle:String?=null,val copySubject:String?=null,val copyParent:ContentRef?=null,
 ) {
-    fun validate(){copyTitle?.let(TextEdits::checkText);created.validate();require(created.kind==kind.target);require(if(copyTitle==null)created==target && copySubject==null else created!=target && copyTitle.isNotBlank() && copyTitle.length<=300 && copySubject?.let(::validId)==true);require(validId(id) && validId(draftId) && revision>=0 && validTime(at));target.validate();parent.validate();require(target.kind==kind.target && parent.kind==kind.parent);require(validMediaId(payloadDigest) && validMediaId(savedVersion) && (sourceVersion==null || validMediaId(sourceVersion)))}
+    fun validate(){
+        copyTitle?.let(TextEdits::checkText);created.validate();target.validate();parent.validate();copyParent?.validate()
+        require(created.kind==kind.target && target.kind==kind.target && parent.kind==kind.parent)
+        if(created==target)require(copyTitle==null && copySubject==null && copyParent==null)
+        else if(kind==EditorKind.NOTE){
+            require(copyTitle!=null && copyTitle.isNotBlank() && copyTitle.length<=300 && copySubject?.let(::validId)==true)
+            require(copyParent==null || copyParent==ContentRef(ContentKind.SUBJECT,copySubject))
+        }else require(copyTitle==null && copySubject==null && copyParent?.kind==kind.parent)
+        require(validId(id) && validId(draftId) && revision>=0 && validTime(at))
+        require(validMediaId(payloadDigest) && validMediaId(savedVersion) && (sourceVersion==null || validMediaId(sourceVersion)))
+    }
     fun matches(draft:EditorDraft)=draftId==draft.id && kind==draft.kind && target==draft.target && parent==draft.parent && revision==draft.text.revision && payloadDigest==draft.text.digest && sourceVersion==draft.sourceVersion
 }
 object EditorSaves {
@@ -40,4 +50,9 @@ object NoteDrafts {
         }
         return note.copy(updatedAt=now).also {it.validate();require(pack.subjects.any {s->s.id==it.subjectId}){"The subject is missing. Choose a new subject for a copy."};require(it.chapterId==null || pack.chapters.any {u->u.id==it.chapterId && u.subjectId==it.subjectId}){"The chapter is missing or moved. Review the draft chapter before saving."}}
     }
+}
+
+/** An explicit copy destination; only note copies accept a replacement title. */
+data class EditorCopy(val parent:ContentRef,val title:String?=null){
+    fun validate(kind:EditorKind){parent.validate();require(parent.kind==kind.parent);if(kind==EditorKind.NOTE){require(title!=null && title.isNotBlank() && title.length<=300);TextEdits.checkText(title)}else require(title==null)}
 }

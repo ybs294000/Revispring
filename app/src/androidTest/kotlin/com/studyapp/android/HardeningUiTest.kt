@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
     @Before fun setup() {
         originalScale = shell("settings get system font_scale")
         runBlocking {
-            deps.noteEditors().resetForTests();deps.database().clearAllTables()
+            deps.editors().resetForTests();deps.database().clearAllTables()
             EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(), ReminderDependencies::class.java).settings().update { Preferences() }
             deps.repository().save(Subject("subject", "Biology"))
             deps.content().save(Note("note", "subject", title = "Cell notes", markdown = "Original body"), 1000)

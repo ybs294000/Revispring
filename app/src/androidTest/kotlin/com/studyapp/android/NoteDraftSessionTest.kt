@@ -15,16 +15,16 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class) class NoteDraftSessionTest {
     private val app=ApplicationProvider.getApplicationContext<Context>()
-    private lateinit var root:File;private lateinit var ctx:Context;private lateinit var db:StudyDatabase;private lateinit var repo:StudyRepository;private lateinit var content:ContentRepository;private lateinit var images:ImageStorage;private lateinit var store:DraftStore;private lateinit var controller:NoteDraftController
+    private lateinit var root:File;private lateinit var ctx:Context;private lateinit var db:StudyDatabase;private lateinit var repo:StudyRepository;private lateinit var content:ContentRepository;private lateinit var images:ImageStorage;private lateinit var store:DraftStore;private lateinit var controller:AuthoringDraftController
     private val original=Note("n","s","u","Note","Original body",updatedAt=100)
     @Before fun setup():Unit=runBlocking {
         root=File(app.cacheDir,"note-session-${newId()}").apply {check(mkdir())}
         ctx=object:ContextWrapper(app){override fun getFilesDir()=File(root,"files").apply {mkdirs()};override fun getNoBackupFilesDir()=File(root,"private").apply {mkdirs()};override fun getCacheDir()=File(root,"cache").apply {mkdirs()}}
-        db=Room.inMemoryDatabaseBuilder(app,StudyDatabase::class.java).build();repo=StudyRepository(db);content=ContentRepository(db,repo);images=ImageStorage(ctx);store=DraftStore(ctx);controller=NoteDraftController(db,repo,content,store,images,ctx)
+        db=Room.inMemoryDatabaseBuilder(app,StudyDatabase::class.java).build();repo=StudyRepository(db);content=ContentRepository(db,repo);images=ImageStorage(ctx);store=DraftStore(ctx);controller=AuthoringDraftController(db,repo,content,store,images,ctx)
         withContext(Dispatchers.IO){repo.save(Subject("s","Science"));repo.save(Chapter("u","s","Cells"));content.save(original,100)}
     }
     @After fun close():Unit=runBlocking {controller.resetForTests();db.close();check(root.canonicalFile.parentFile==app.cacheDir.canonicalFile);root.deleteRecursively()}
-    private suspend fun open(wanted:String?=null)=((controller.open("s","n",false,false,"u",wanted)) as NoteDraftOpen.Ready).session
+    private suspend fun open(wanted:String?=null)=((controller.open("s","n",false,false,"u",wanted)) as DraftOpen.Ready).session
     private suspend fun waitFor(condition:()->Boolean){withTimeout(30000){while(!condition())delay(25)}}
     @Test fun keepReopenUndoRedoAndCanonicalSaveRetainBodyAndRefreshChangedContent():Unit=runBlocking {
         val before=withContext(Dispatchers.IO){repo.snapshot()};val s=open()
@@ -56,9 +56,9 @@ import java.io.File
     @Test fun committedReceiptClosesARetainedDraftWhenANewControllerOpensIt():Unit=runBlocking {
         val s=open();withContext(Dispatchers.Main){s.edit("body"){it.copy(markdown="Already committed")}};waitFor {s.state.value.persistedRevision==s.state.value.record.text.revision}
         val record=s.state.value.record;withContext(Dispatchers.IO){content.saveDraftNote(record,"committed-before-cleanup",200)}
-        val fresh=NoteDraftController(db,repo,content,DraftStore(ctx),images,ctx)
+        val fresh=AuthoringDraftController(db,repo,content,DraftStore(ctx),images,ctx)
         val opened=fresh.open("s","n",false,false,"u",record.id)
-        assertTrue(opened is NoteDraftOpen.Finished);assertEquals("n",(opened as NoteDraftOpen.Finished).target);assertNull(store.read(record.id));assertEquals("Already committed",withContext(Dispatchers.IO){repo.snapshot().notes.single().markdown})
+        assertTrue(opened is DraftOpen.Finished);assertEquals("n",(opened as DraftOpen.Finished).target);assertNull(store.read(record.id));assertEquals("Already committed",withContext(Dispatchers.IO){repo.snapshot().notes.single().markdown})
     }
     @Test fun sourceAcknowledgementFailureRollsBackContentAndReceiptAndReplayDoesNotOverwriteLaterWork():Unit=runBlocking {
         val s=open();withContext(Dispatchers.Main){s.edit("body"){it.copy(markdown="Saved request")}};val record=s.state.value.record
@@ -121,5 +121,15 @@ import java.io.File
         withContext(Dispatchers.IO){content.save(original.copy(tags=listOf("Biology, Chemistry")),100)}
         val s=open();withContext(Dispatchers.Main){s.edit("body"){it.copy(markdown="Edited body")};s.save()};waitFor {s.state.value.completed}
         assertEquals(listOf("Biology, Chemistry"),withContext(Dispatchers.IO){repo.snapshot().notes.single().tags})
+    }
+    @Test fun rendererOversizedMathDoesNotBlockPrivateImageRetentionAndRepair():Unit=runBlocking {
+        val s=open();val text=("\$x\$ ").repeat(501)+"![Figure](media:${"a".repeat(64)})"
+        withContext(Dispatchers.Main){s.edit("body"){it.copy(markdown=text)}}
+        waitFor {s.state.value.persistedRevision==s.state.value.record.text.revision}
+        assertNull(s.state.value.diskError);val id=s.state.value.record.id
+        withContext(Dispatchers.Main){s.keep()};waitFor {s.state.value.completed}
+        val resumed=open(id);assertEquals(text,resumed.note().markdown)
+        withContext(Dispatchers.Main){resumed.edit("repair"){it.copy(markdown="Repaired body")};resumed.save()};waitFor {resumed.state.value.completed}
+        assertEquals("Repaired body",withContext(Dispatchers.IO){repo.snapshot().notes.single().markdown})
     }
 }

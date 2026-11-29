@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
     private val reminderDeps get() = EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(), ReminderDependencies::class.java)
     private val subject = Subject("study-subject", "Biology")
     @Before fun setup() {
-        runBlocking(Dispatchers.IO) { deps.noteEditors().resetForTests();deps.database().clearAllTables(); reminderDeps.settings().update { Preferences() }; deps.repository().save(subject) }
+        runBlocking(Dispatchers.IO) { deps.editors().resetForTests();deps.database().clearAllTables(); reminderDeps.settings().update { Preferences() }; deps.repository().save(subject) }
         waitFor("Biology")
         rule.runOnIdle { rule.activity.currentFocus?.clearFocus(); androidx.core.view.WindowCompat.getInsetsController(rule.activity.window, rule.activity.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
     }
