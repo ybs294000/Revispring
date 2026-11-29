@@ -5,6 +5,10 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 @EntryPoint @InstallIn(SingletonComponent::class) interface TestDependencies {
+    fun ai():com.studyapp.android.features.ai.AiRepository
+    fun aiVault():com.studyapp.android.features.ai.AiKeyVault
+    fun aiStore():com.studyapp.android.features.ai.AiJobStore
+    fun aiTransport():com.studyapp.android.features.ai.AiTransport
     fun editors():com.studyapp.android.data.AuthoringDraftController
     fun recorder(): com.studyapp.android.features.audio.AudioRecorder
     fun audio(): com.studyapp.android.features.audio.AudioPlayback

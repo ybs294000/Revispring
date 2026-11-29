@@ -30,7 +30,7 @@ android {
         buildConfigField("String", "PRO_PRODUCT", "\"revispring_pro\"")
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
+        versionCode = 8
         versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

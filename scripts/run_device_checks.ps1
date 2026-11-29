@@ -38,6 +38,11 @@ try {
         foreach ($other in $devices | Where-Object { $_.Serial -ne $device.Serial }) { Invoke-TestAdb $other.Serial @('shell','input','keyevent','KEYCODE_SLEEP') }
         Invoke-TestAdb $device.Serial @('shell','input','keyevent','KEYCODE_WAKEUP')
         Invoke-TestAdb $device.Serial @('shell','wm','dismiss-keyguard')
+        # AGP installs without replacement. Remove only fixed debug packages on these verified disposable AVDs.
+        foreach ($debugPackage in @('com.studyapp.android.debug.test','com.studyapp.android.debug')) {
+            $existingDebug = & $adb -s $device.Serial shell pm path $debugPackage
+            if ($existingDebug) { Invoke-TestAdb $device.Serial @('uninstall',$debugPackage) | Out-Null }
+        }
         $env:ANDROID_SERIAL = $device.Serial
         $tasks = @(':app:connectedDebugAndroidTest',"-Pandroid.testInstrumentationRunnerArguments.class=$Classes")
         if ($CaptureScreenshots -and $device.Api -ge 37) { $tasks += '-Pandroid.testInstrumentationRunnerArguments.capturePhaseSixScreenshots=true' }

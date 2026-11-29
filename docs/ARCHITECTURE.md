@@ -22,7 +22,7 @@ A transparent four-rating interval scheduler is versioned independently of quiz 
 
 ## ADR 006: Privacy and release scope
 
-No network permission, backend, auth, ads or analytics. Platform cloud backup disabled; explicit Storage Access Framework JSON exports provide portability. The original v1.0 candidate contained quizzes; the authorized second phase adds the local study workspace. AI and microphone integrations remain excluded. Existing StudyDesk is a read-only product reference, not an inherited implementation.
+The original offline release scope excluded network permission, AI and microphone integrations; the preserved 1.3 APK retains its offline/no-network boundary. Phase Six supersedes the AI/microphone exclusions with explicit recording and optional user-key AI (ADR035 and ADR046). No backend, mandatory account, ads or analytics are introduced. Platform cloud backup remains disabled; explicit Storage Access Framework exports provide portability. Existing StudyDesk is a read-only product reference, not an inherited implementation.
 
 ## Package map
 
@@ -303,3 +303,14 @@ Image pins conservatively union current/undo/redo and in-flight imported assets 
 Unchanged note-to-sheet conversion updates the learning kind while preserving its schedule; title/chapter changes also preserve progress. Body changes intentionally refresh the current review schedule and retain historical evidence. Questions, cards and Q&A still require their own raw-field codecs and transactional save integration; note implementation is not a claim of general editor completion.
 
 ADR 045 acceptance: notes/sheets pass 320 JVM tests, 20 selected native/UI checks per API26/API37 and four separately verified force-stops on the final debug APK. Raw tag text carries an explicit edited marker so untouched imported comma-containing tag identities survive unrelated edits; older private Note-only forms remain readable. The next general editor rollout must retain raw incomplete fields and these same transaction/media/current-owner contracts.
+
+
+### ADR 046 — Explicit user-key AI and local learning preferences (2026-11-29)
+
+Groq Free is the initial optional provider: fixed platform-TLS endpoint, GPT-OSS structured outputs, user-owned key and provider account, eligibility/processing confirmations, no shared key/backend/retry/model fallback. Ordinary study remains offline. INTERNET is a normal permission for the optional request path; rich-content WebViews explicitly block network loads. Provider browser links have a selectable-address fallback.
+
+Pure AiAuthoring owns bounded typed request/output validation, frozen selected context, local stable identities, advanced quiz/native-card materialisation and source-version checks. AiRepository owns an explicit draft/review/send/result/save state machine, cancellation and a single Room transaction for content plus a bounded request receipt. A late cancelled result cannot become saved content. Advisory feedback never rewrites scores, finished attempts or append-only assessments. Editing an existing note requires its frozen version or explicit save-as-new rescue.
+
+Android Keystore AES-GCM protects key/settings in noBackup storage. Raw credentials are absent from saved-state registries and library backups; key entry uses a non-saveable TextFieldState with OutlinedSecureTextField. Private unfinished request/result storage is separate from canonical study content, retained on corruption, and excluded from backups. Android8 AtomicFile does not remove .new files, so explicit discard/forget also removes only that owned pending file.
+
+The optional study profile is ordinary local DataStore preferences and full-backup data. It is excluded by default from requests; an explicit include switch freezes its exact text into the send preview. Provider keys do not import ChatGPT memories or chat history. No inferred preferences, automatic history sharing, file upload, OCR or transcription is added. See BYOK_INTEGRATION.md and PRIVACY.md for provider/data boundaries and verification status. Live-provider acceptance is pending a user-owned key; simulated transports must never be reported as live success.

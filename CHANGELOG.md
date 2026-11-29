@@ -2,7 +2,9 @@
 
 ## 1.4.0 — unreleased, Phase Six in progress
 
-- Add durable note/sheet drafts, undo/redo, Settings resume/discard, guarded transactional saves and conflict-to-copy recovery, including image retention, raw tag editing, canonical save under private-storage exhaustion and safe unreadable-file discard. Question/card/Q&A journal integration remains in progress.
+- Add optional user-key Groq study generation, explanations, advisory feedback and guarded note revision, with selected-text preview, cancellation, private recovery, encrypted keys and atomic save receipts. Add a local study profile explicitly included per request. Live-provider acceptance remains pending a user-owned key; ordinary study stays offline.
+
+- Add durable note/sheet and Q&A drafts, undo/redo, Settings resume/discard, guarded transactional saves and conflict-to-copy recovery, including image retention, raw tag/keyword/numeric editing, canonical save under private-storage exhaustion and safe unreadable-file discard. Question/card journal integration remains in progress.
 
 - Harden source deletion, restoration and bulk selection across activity recreation and blocked database writes. Verify original Anki archives and partial-group image masks through Trash, cleanup and fresh backups; improve the labelled recovery checkbox touch target.
 

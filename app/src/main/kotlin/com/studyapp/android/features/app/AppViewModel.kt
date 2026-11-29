@@ -24,6 +24,7 @@ import javax.inject.Inject
     val knowledge: KnowledgeRepository,
     val recovery: RecoveryRepository,
     val editors: AuthoringDraftController,
+    val ai:com.studyapp.android.features.ai.AiRepository,
     private val documentRenderer: DocumentRenderer,
     val audio: com.studyapp.android.features.audio.AudioPlayback,
     val recorder: com.studyapp.android.features.audio.AudioRecorder,
@@ -109,6 +110,7 @@ import javax.inject.Inject
         }
     }
     fun preferences(transform: (Preferences) -> Preferences) = task { settings.update(transform) }
+    fun saveAiProfile(profile:AiStudyProfile)=task("Study profile saved on this device"){settings.update {it.copy(aiStudyProfile=profile)}}
     suspend fun importImage(uri: Uri, owner: String): MediaAsset = withContext(Dispatchers.Main.immediate) {
         begin()
         try { withContext(Dispatchers.IO) {

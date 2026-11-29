@@ -41,7 +41,7 @@ import com.studyapp.android.core.StudyTheme
     val now by vm.now.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val pending by vm.pendingImport.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {vm.flushAnswers();vm.editors.flushAll()}
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {vm.flushAnswers();vm.editors.flushAll();vm.ai.flush()}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshReminders() }
     val latestState = rememberUpdatedState(state)
     val latestNow = rememberUpdatedState(now)
@@ -118,6 +118,8 @@ import com.studyapp.android.core.StudyTheme
                 if (!state.loaded) Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
                 else if (state.error != null) EmptyState("Could not load your library", state.error!!, "Retry", vm::retryLoad)
                 else NavHost(navController = nav, startDestination = initial, modifier = Modifier.weight(1f)) {
+                    composable("ai-profile"){com.studyapp.android.features.ai.ui.AiProfileScreen(latestState.value,vm)}
+                    composable("ai"){ConvenienceGate(vm){com.studyapp.android.features.ai.ui.AiScreen(latestState.value,vm){nav.navigate(it)}}}
                     composable("drafts"){com.studyapp.android.features.notes.ui.SavedDraftsScreen(vm){nav.navigate(it)}}
                     composable("trash"){com.studyapp.android.features.recovery.ui.TrashScreen(latestState.value,vm)}
                     composable("knowledge"){com.studyapp.android.features.knowledge.ui.KnowledgeScreen(latestState.value,vm){nav.navigate(it)}}

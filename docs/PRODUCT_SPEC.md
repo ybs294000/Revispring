@@ -36,4 +36,10 @@ The phase-four/five scope supersedes earlier rich-content deferrals: offline KaT
 
 The unlocked beta includes named exam presets, stale-safe bulk collection moves/deletes and optional verified automatic backups. A separately configured paid path is prepared, while beta/free builds exclude the Play SDK and cannot charge. Free core/manual backup/saved-content access remain protected. Storage cleanup uses coherent chunk roots and history-aware media reachability with persistent draft/import pins. Flashcard decks/CSV permit 10,000 cards within documented byte bounds. See PHASE_FOUR.md, PHASE_FIVE.md and VERIFICATION.md for actual acceptance status and compatibility limits.
 
-Audio playlists, BYOK AI, hosting/sync, accounts, advertising, analytics and StudyDesk-format migration remain outside this implementation.
+For the preserved 1.3 release, audio playlists and BYOK AI remained outside implementation. Phase Six below supersedes those two deferrals. Hosting/sync, mandatory accounts, advertising, analytics SDKs and StudyDesk-format migration remain excluded.
+
+## Phase Six — private 1.4 development
+
+The full authorized inventory and requirement-by-requirement evidence are maintained in PHASE_SIX.md. Audio recording/import/playlists, advanced assessments/cards, PDF reading/annotations/printing, local analytics/exams, connected content/copies/Trash and note/Q&A journals have private implementation checkpoints; this does not declare the entire release complete. Question/card journals, remaining appearance/reading/navigation/widgets/calendar/onboarding/storage/goals improvements and final regression/artifact acceptance remain required.
+
+Optional Groq BYOK generation/revision/explanations/advisory evaluation is off by default. Eligible adults provide their own key and review selected text before sending. A local study profile is opt-in per request, not inferred memory or automatic study-history upload. Keys stay outside library backups. No developer-owned/shared key, backend, automatic paid fallback or AI dependency for ordinary study is introduced. See BYOK_INTEGRATION.md for current test results and the pending live user-key check.

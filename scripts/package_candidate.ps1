@@ -1,4 +1,4 @@
-param([switch]$SkipBuild)
+param([switch]$SkipBuild,[switch]$AllowOptionalAi)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 Push-Location $projectRoot
@@ -35,7 +35,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Final 16-KiB alignment verification failed.' }
     $permissions = & (Join-Path $tools.FullName 'aapt.exe') dump permissions $apk
     if ($LASTEXITCODE -ne 0) { throw 'Could not inspect APK permissions.' }
-    if ($permissions -match 'android.permission.INTERNET|com.android.vending.BILLING') { throw 'This packaging path only ships the offline, purchase-disabled beta.' }
+    if ($permissions -match 'com.android.vending.BILLING') { throw 'This packaging path only ships a purchase-disabled beta.' }
+    if ($permissions -match 'android.permission.INTERNET' -and -not $AllowOptionalAi) { throw 'This build includes optional BYOK AI networking. Use -AllowOptionalAi after verifying the off-by-default consent/privacy and request boundaries.' }
     $permissions | Set-Content (Join-Path $folder 'permissions.txt') -Encoding utf8
     Copy-Item -LiteralPath app/build/outputs/bundle/release/app-release.aab -Destination $bundle
     $source = (& git rev-parse HEAD).Trim()
@@ -45,7 +46,7 @@ try {
         "$sha  $($file.Name)" | Set-Content ($file.FullName + '.sha256') -Encoding ascii
         [ordered]@{ file=$file.Name; bytes=$file.Length; sha256=$sha }
     }
-    [ordered]@{ source=$source; version=$version; versionCode=$metadata.elements[0].versionCode; developmentSignature=$true; billingEnabled=$false; files=$files } |
+    [ordered]@{ source=$source; version=$version; versionCode=$metadata.elements[0].versionCode; developmentSignature=$true; billingEnabled=$false; optionalAiNetwork=$AllowOptionalAi.IsPresent; files=$files } |
         ConvertTo-Json -Depth 5 | Set-Content (Join-Path $folder 'receipt.json') -Encoding utf8
     Write-Output "Candidate: $apk. Existing public APKs were preserved."
 } finally { Pop-Location }

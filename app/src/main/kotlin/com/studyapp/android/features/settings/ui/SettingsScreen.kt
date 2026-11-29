@@ -44,7 +44,9 @@ import com.studyapp.android.BuildConfig
     val importBundle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::previewBundle) }
     val importProgress by vm.importProgress.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageTitle("Make it yours", "Simple preferences. Your data stays on this device.")
+        PageTitle("Make it yours", "Offline study, with optional user-key AI.")
+        OutlinedButton({open("ai")}) {Text("Optional AI assistant (BYOK)")}
+        OutlinedButton({open("ai-profile")}) {Text("AI study profile")}
         OutlinedButton({open("drafts")}) {Text("Saved drafts")}
         OutlinedButton({open("trash")}) {Text("Trash & recovery")}
         OutlinedButton({open("documents")}) {Text("PDF documents")}

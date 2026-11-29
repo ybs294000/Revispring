@@ -40,6 +40,9 @@ import com.studyapp.android.core.ui.PageTitle
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         PageTitle("Permissions & device access", "You choose what to allow. Studying works without these optional permissions.")
+        Text("Optional AI Internet access",style=MaterialTheme.typography.titleLarge)
+        Text("Android grants Internet access without a system permission dialog. AI is off by default and sends only text you explicitly preview and confirm, using your own provider key. Offline readers still block remote resources. Configure or disable AI separately in Settings.")
+        HorizontalDivider()
         Text("Notifications", style = MaterialTheme.typography.titleLarge)
         Text("Used for study reminders and focus/break completion alerts. Enable the alerts you want separately in Settings.")
         Text(if (notifications) "Allowed by Android" else "Not allowed by Android", color = MaterialTheme.colorScheme.primary)
