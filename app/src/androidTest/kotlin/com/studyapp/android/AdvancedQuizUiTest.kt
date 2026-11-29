@@ -30,7 +30,10 @@ import org.junit.runner.RunWith
         deps.repository().save(Quiz("quiz","subject",title="Advanced science",questions=questions))
     }
     private fun show(matcher: SemanticsMatcher) {
-        if(rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty())rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(matcher)
+        rule.waitUntil(30000){
+            if(rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(matcher)}
+            rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+        }
     }
     private fun click(label: String,scroll: Boolean=false) {
         val match=(hasText(label) or hasContentDescription(label)) and hasClickAction() and !hasSetTextAction();show(match)
@@ -40,13 +43,24 @@ import org.junit.runner.RunWith
     private fun input(label: String,text: String){val match=hasText(label) and hasSetTextAction();show(match);rule.onNode(match).performScrollTo().performTextReplacement(text)}
     private fun openQuiz(){rule.waitUntil(30000){rule.onAllNodesWithText("Assessment science").fetchSemanticsNodes().isNotEmpty()};click("Assessment science");click("Advanced science")}
     private fun newQuestion(type: String,prompt: String){click("Add question",true);click("Question type: Single choice",true);click(type);input("Question",prompt)}
-    private fun saveQuestion(){click("Save question",true);rule.waitUntil(30000){rule.onAllNodes(hasSetTextAction() and hasText("Question")).fetchSemanticsNodes().isEmpty()}}
+    private fun saveQuestion(){click("Save question",true);rule.waitUntil(30000){rule.onAllNodesWithText("Add question").fetchSemanticsNodes().isNotEmpty()}}
     @Test fun allStructuredResponsesPersistAcrossImmediateNavigationAndLaterSelfAssessment() {
         openQuiz();click("Start quiz",true);input("Numerical response","0.3");click("Next")
         input("Organelle","nucleus");click("Next")
         click("Match 1: Choose answer");click("One");click("Match 2: Choose answer");click("Two");click("Next")
-        repeat(3){if(rule.onAllNodesWithTag("order-slot:first:0").fetchSemanticsNodes().isEmpty())rule.onNodeWithTag("order-up:first").performScrollTo().performClick()}
-        repeat(2){if(rule.onAllNodesWithTag("order-slot:second:1").fetchSemanticsNodes().isEmpty())rule.onNodeWithTag("order-up:second").performScrollTo().performClick()}
+        fun savedOrder():List<String> = runBlocking(Dispatchers.IO){val a=deps.repository().snapshot().attempts.single();a.answers["o"]?.order?.takeIf {it.isNotEmpty()} ?: a.questions.single {it.id=="o"}.options.map {it.id}}
+        fun arrange(id:String,target:Int){
+            show(hasTestTag("order-up:$id"))
+            repeat(3){
+                val before=savedOrder().indexOf(id);if(before==target)return
+                assertTrue("Expected an item at or after its target position",before>target)
+                show(hasTestTag("order-up:$id"));rule.onNodeWithTag("order-up:$id").performScrollTo().performClick()
+                rule.waitUntil(15000){savedOrder().indexOf(id)==before-1}
+                rule.waitUntil(15000){rule.onAllNodesWithTag("order-slot:$id:${before-1}").fetchSemanticsNodes().isNotEmpty()}
+            }
+            assertEquals(target,savedOrder().indexOf(id))
+        }
+        arrange("first",0);arrange("second",1)
         val confirmOrder=(hasText("Use this order") or hasText("Order confirmed")) and hasClickAction();show(confirmOrder);rule.onNode(confirmOrder).performScrollTo().performClick();click("Next")
         input("Written response","Cell membranes regulate transport.");click("Finish quiz");click("Confirm")
         rule.waitUntil(30000){rule.onAllNodesWithText("80.0% · Pending self-assessment").fetchSemanticsNodes().isNotEmpty()}

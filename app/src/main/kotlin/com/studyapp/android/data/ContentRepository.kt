@@ -97,6 +97,7 @@ import javax.inject.Singleton
         return when(draft.kind){
             EditorKind.NOTE->if(copy==null)saveDraftNote(draft,operationId,now) else saveDraftNoteCopy(draft,requireNotNull(copy.title),copy.parent.id,operationId,now)
             EditorKind.QA->saveDraftQa(draft,operationId,copy?.parent,now)
+            EditorKind.QUESTION->saveDraftQuestion(draft,operationId,copy?.parent,now)
             else->error("This editor is not connected yet")
         }
     }
@@ -113,6 +114,22 @@ import javax.inject.Singleton
         save(bank,now)
         val current=repository.snapshot();val saved=bank.questions.single {it.id==target.id}
         val receipt=EditorSaveReceipt(operationId,draft.id,draft.kind,draft.target,draft.parent,draft.text.revision,draft.text.digest,draft.sourceVersion,QaDrafts.version(saved),now,target,copyParent=copyParent)
+        val workspace=current.workspace.copy(editorSaves=EditorSaves.merge(current.workspace.editorSaves,listOf(receipt)))
+        Portability.validate(current.copy(workspace=workspace));WorkspaceStorage.write(db,workspace);receipt
+    }
+    suspend fun saveDraftQuestion(draft:EditorDraft,operationId:String,copyParent:ContentRef?=null,now:Long=System.currentTimeMillis()):EditorSaveReceipt=db.withTransaction {
+        require(validId(operationId) && validTime(now));draft.validate();require(draft.kind==EditorKind.QUESTION)
+        copyParent?.let {it.validate();require(it.kind==ContentKind.QUIZ)}
+        val before=repository.snapshot()
+        before.workspace.editorSaves.find {it.id==operationId}?.let {saved->
+            require(saved.matches(draft) && saved.copyParent==copyParent && saved.copyTitle==null && saved.copySubject==null && (saved.created==draft.target)==(copyParent==null)){"This editor save request changed"}
+            return@withTransaction saved
+        }
+        val target=if(copyParent==null)draft.target else ContentRef(ContentKind.QUESTION,newId())
+        val quiz=if(copyParent==null)QuestionEditorDrafts.prepare(before,draft) else QuestionEditorDrafts.copy(before,draft,copyParent,target.id)
+        repository.save(quiz,now)
+        val current=repository.snapshot();val saved=quiz.questions.single {it.id==target.id}
+        val receipt=EditorSaveReceipt(operationId,draft.id,draft.kind,draft.target,draft.parent,draft.text.revision,draft.text.digest,draft.sourceVersion,QuestionEditorDrafts.version(saved),now,target,copyParent=copyParent)
         val workspace=current.workspace.copy(editorSaves=EditorSaves.merge(current.workspace.editorSaves,listOf(receipt)))
         Portability.validate(current.copy(workspace=workspace));WorkspaceStorage.write(db,workspace);receipt
     }

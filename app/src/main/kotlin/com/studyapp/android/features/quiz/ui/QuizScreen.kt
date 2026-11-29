@@ -60,13 +60,13 @@ import kotlinx.serialization.encodeToString
             }
         }
     }
-    if (rename) NameDialog("Rename quiz", q.title, { rename = false }) { vm.saveQuiz(q.copy(title = it)) {} }
-    if (configuration) ConfigEditor(q.config, onDismiss = { configuration = false }) { vm.saveQuiz(q.copy(config = it)) {} }
+    if (rename) NameDialog("Rename quiz", q.title, { rename = false }) { vm.saveQuiz(q.copy(title = it),expected=q) {} }
+    if (configuration) ConfigEditor(q.config, onDismiss = { configuration = false }) { vm.saveQuiz(q.copy(config = it),expected=q) {} }
     if (startConfig) ConfigEditor(q.config, "Custom session", { startConfig = false }) { config -> vm.start(q, config) { open("attempt/$it") } }
     if (chapterPicker) AlertDialog(onDismissRequest = { chapterPicker = false }, title = { Text("Choose chapter") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            TextButton({ vm.saveQuiz(q.copy(chapterId = null)) {}; chapterPicker = false }) { Text("No chapter") }
-            state.library.chapters.filter { it.subjectId == q.subjectId }.forEach { c -> TextButton({ vm.saveQuiz(q.copy(chapterId = c.id)) {}; chapterPicker = false }) { Text(c.name) } }
+            TextButton({ vm.saveQuiz(q.copy(chapterId = null),expected=q) {}; chapterPicker = false }) { Text("No chapter") }
+            state.library.chapters.filter { it.subjectId == q.subjectId }.forEach { c -> TextButton({ vm.saveQuiz(q.copy(chapterId = c.id),expected=q) {}; chapterPicker = false }) { Text(c.name) } }
         }
     }, confirmButton = { TextButton({ chapterPicker = false }) { Text("Close") } })
     if (presetPicker) AlertDialog(onDismissRequest = { presetPicker = false }, title = { Text("Choose exam preset") }, text = {

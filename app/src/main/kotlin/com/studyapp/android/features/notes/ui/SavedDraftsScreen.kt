@@ -26,12 +26,12 @@ import com.studyapp.engine.EditorKind
         item {TextButton({refresh++}){Text("Refresh drafts")}}
         error?.let {item {Text(it,color=MaterialTheme.colorScheme.error)}}
         if(listing==null && error==null)item {LinearProgressIndicator(Modifier.fillMaxWidth())}
-        if(listing?.let {it.drafts.isEmpty() && it.problems.isEmpty()}==true)item {EmptyState("No saved drafts","Unfinished note, revision-sheet and Q&A edits will appear here.")}
+        if(listing?.let {it.drafts.isEmpty() && it.problems.isEmpty()}==true)item {EmptyState("No saved drafts","Unfinished note, revision-sheet, question and Q&A edits will appear here.")}
         items(listing?.drafts.orEmpty(),key={it.draft.id}) {stored->val draft=stored.draft
             OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(draft.label.ifBlank {"Untitled draft"},style=MaterialTheme.typography.titleMedium)
                 Text("Unfinished edits · ${draft.text.undo.size} undo steps")
-                Row {TextButton({val parent=Uri.encode(draft.parent.id);val id=Uri.encode(draft.target.id);val journal=Uri.encode(draft.id);val route=when(draft.kind){EditorKind.NOTE->"note-edit/$parent/$id?create=true&draft=$journal";EditorKind.QA->"recall-edit/$parent/$id?create=true&draft=$journal";else->null};route?.let(open)},enabled=draft.kind in listOf(EditorKind.NOTE,EditorKind.QA)){Text("Resume ${draft.label.ifBlank {"draft"}}")};TextButton({discard=stored}){Text("Discard draft")}}
+                Row {TextButton({val parent=Uri.encode(draft.parent.id);val id=Uri.encode(draft.target.id);val journal=Uri.encode(draft.id);val route=when(draft.kind){EditorKind.NOTE->"note-edit/$parent/$id?create=true&draft=$journal";EditorKind.QA->"recall-edit/$parent/$id?create=true&draft=$journal";EditorKind.QUESTION->"question/$parent/$id?draft=$journal";else->null};route?.let(open)},enabled=draft.kind in listOf(EditorKind.NOTE,EditorKind.QA,EditorKind.QUESTION)){Text("Resume ${draft.label.ifBlank {"draft"}}")};TextButton({discard=stored}){Text("Discard draft")}}
             }}
         }
         items(listing?.problems.orEmpty(),key={"problem:${it.id}"}) {problem->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(problem.message);TextButton({damaged=problem.id}){Text("Discard unreadable draft")}}}}

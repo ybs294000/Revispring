@@ -108,3 +108,22 @@ The Q&A screen now uses the retained journal, shared persistence/undo/leave cont
 329 JVM tests pass after the shared/Q&A domain additions. Initial integration assembly passed in 20261128-192717-315-shared-qa-editor-build.log; the first instrumented-test build and lint passed in 20261128-193211-752-qa-draft-tests-build.log. The later collection-metadata change is being built and native/UI acceptance is still pending; no completed Q&A feature or final release claim is made yet. The verified note checkpoint fa88573 remains protected.
 
 Status at 2026-11-29 handover: 329 JVM tests pass and the complete selected 33-case API26 report passes with zero failures/errors/skips in artifacts/verification/phase6-qa-shared-drafts/native. The subsequent API37 run has no completed retained XML and its old runner is no longer live/available; it is not counted as accepted. Q&A/shared-session changes are preserved as work in progress before BYOK integration and must be included in the next regression.
+
+
+## Question rollout in progress — 2026-11-29
+
+The JVM question-form foundation passes eight new tests (348 total). Private forms retain exact raw marking, descriptive word targets/rubric separators and blank-answer lines. Untouched imported multiline answers/rubric items remain exact. Canonical save validates without inventing numeric values; decimal exponents are bounded before rescaling. Copies remap all eight assessment types' child/passage identities while preserving grading meaning. Target-only updates retain latest quiz metadata/sibling ordering and historical attempts.
+
+The Android controller, transactional question receipt path, saved-draft route and retained editor are integrated and compile. Oversized pasted fields are retained instead of String.take truncation; image returns read the latest session. Quiz metadata dialogs now update against expected metadata and retain current questions rather than publishing a stale child list. Seven native and three new UI checks plus seven existing quiz regressions are currently running on the two named emulators; do not treat a partial run as a pass. Lint, exact-APK question process recovery and checkpoint acceptance are still required. Native flashcard raw-form integration remains unfinished, including typed answers, audio bounds and image-mask coordinate drafts.
+
+
+### Flashcard integration contracts still to implement
+
+- Freeze a whole native group's content version while retaining the selected variant as the editor anchor. A copied group gets fresh group/variant IDs; edits apply to the latest destination deck without overwriting unrelated cards. Preserve legacy/Anki Basic metadata when appropriate, and preserve completed review snapshots during conversions.
+- Private typed-answer text needs an edited marker so unrelated edits do not split an imported answer containing a newline. Audio-bound and image-region coordinate forms must retain incomplete raw digits through interruption; explicit Apply/Cancel semantics must not invent canonical zero values.
+- Native image masks are materialised through the Android image adapter before canonical save, with verified correspondence to the reviewed source. Keep original/generated images referenced by current/undo/redo states pinned. Audit audio attachment ownership too, especially before adding any new attachment reclamation path.
+- Keep large card/template/cloze text outside Binder state. Image/picker returns must read the latest session; raw input must not be truncated with String.take. Keep, resume, explicit discard, undo/redo, source-conflict copy and durable transaction receipts must work for every native card mode.
+- Acceptance must include pure grading/identity/form tests, Room rollback/group replay/history checks, UI recreation/maximum-form/copy destination checks, actual process stops, existing card/occlusion/audio regressions and focused visual inspection. This list records remaining work; it is not a completed-feature claim.
+
+
+Question acceptance now passes both emulators and twelve actual note/Q&A/question force-stops on the final version9 APK. See VERIFICATION.md. Flashcard contracts below remain unfinished.

@@ -104,6 +104,8 @@ import org.junit.runner.RunWith
         rule.onNodeWithText("Option 2").performScrollTo().performTextInput("Water")
         rule.onNodeWithContentDescription("Mark option 1 correct").performScrollTo().performClick()
         rule.onNodeWithText("Save question").performScrollTo().performClick()
+        rule.waitUntil(30000) { rule.onAllNodesWithText("Start quiz").fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("What stores genetic information?"))
         waitFor("What stores genetic information?")
         rule.onNodeWithText("Start quiz").performScrollTo().performClick()
         waitFor("DNA"); rule.onNodeWithText("DNA").performClick()

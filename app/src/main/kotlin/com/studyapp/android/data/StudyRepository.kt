@@ -62,6 +62,17 @@ fun Library.asPack(preferences: Preferences? = null) = StudyPack(subjects=subjec
         pack.reviews.filter { it.quizId == quiz.id }.forEach { dao.deleteReview(it.questionId) }
         reviews.filter { it.quizId == quiz.id }.forEach { dao.put(ReviewRow(it.questionId, PayloadStorage.encode(db, it))) }
     }
+    /** Metadata dialogs cannot republish stale question lists over a concurrent authoring save. */
+    suspend fun saveQuizMetadata(next:Quiz,expected:Quiz?)=db.withTransaction {
+        val current=dao.quiz(next.id)?.let {PayloadStorage.decode<Quiz>(db,it.payload)}
+        fun metadata(value:Quiz)=value.copy(questions=emptyList())
+        if(expected==null){require(current==null){"This quiz already exists. Reopen it before editing."};save(next)}
+        else {
+            require(next.id==expected.id && next.subjectId==expected.subjectId)
+            require(current!=null && metadata(current)==metadata(expected)){"Quiz settings changed. Reopen the dialog before saving."}
+            save(current.copy(title=next.title,description=next.description,config=next.config,chapterId=next.chapterId))
+        }
+    }
     suspend fun saveQuestion(quizId: String,next: Question,expected: Question?) = db.withTransaction {
         val quiz=dao.quiz(quizId)?.let {PayloadStorage.decode<Quiz>(db,it.payload)} ?: error("Quiz no longer exists")
         require(quiz.questions.find {it.id==next.id}==expected) {"This question changed. Reopen it before saving."}

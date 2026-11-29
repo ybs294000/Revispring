@@ -1,4 +1,4 @@
-param([string]$Label='phase6-editor-process-recovery',[ValidateSet('note','qa')][string[]]$Kinds=@('note','qa'))
+param([string]$Label='phase6-editor-process-recovery',[ValidateSet('note','qa','question')][string[]]$Kinds=@('note','qa','question'))
 $ErrorActionPreference='Stop'
 if($Label -notmatch '^[a-zA-Z0-9_-]{1,60}$'){throw 'Invalid label'}
 $root=Split-Path $PSScriptRoot -Parent

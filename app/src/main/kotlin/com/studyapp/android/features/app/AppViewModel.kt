@@ -191,7 +191,7 @@ import javax.inject.Inject
         message.value = "Removed ${result.chunks} obsolete payload versions and ${result.media.removed} unused images (${result.media.bytes / 1024} KiB). ${result.media.protected} draft/legacy images protected."
     }
     fun start(quiz: Quiz, config: QuizConfig, onStarted: (String) -> Unit) = result({ repository.start(quiz, config, System.currentTimeMillis()) }, "start-quiz:${quiz.id}") { onStarted(it.id) }
-    fun saveQuiz(quiz: Quiz, onSaved: () -> Unit) = result({ repository.save(quiz) }, "save-quiz:${quiz.id}") { onSaved() }
+    fun saveQuiz(quiz: Quiz, expected:Quiz?=null, onSaved: () -> Unit) = result({ repository.saveQuizMetadata(quiz,expected) }, "save-quiz:${quiz.id}") { onSaved() }
     fun saveQuestion(quizId: String,next: Question,expected: Question?,done: ()->Unit) = result({repository.saveQuestion(quizId,next,expected)},"save-question:$quizId:${next.id}"){done()}
     fun assess(attempt: Attempt,questionId: String,score: Int,sequence: Int,comment: String,done: ()->Unit) = task("Assessment saved") {workspace.assess(attempt,questionId,score,sequence,comment,state.value.preferences,System.currentTimeMillis());withContext(Dispatchers.Main){done()}}
     fun retry(id: String, onStarted: (String) -> Unit) = result({ repository.retry(id, System.currentTimeMillis()) }, "retry:$id") { onStarted(it.id) }

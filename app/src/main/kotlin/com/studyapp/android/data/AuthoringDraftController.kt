@@ -52,6 +52,13 @@ sealed interface DraftOpen {
             val form=QaEditorForm(bankId,original ?: RecallQuestion(id,"",""))
             record(EditorKind.QA,id,bankId,original?.let(QaDrafts::version),QaDrafts.encode(form),now)
         }
+    suspend fun openQuestion(quizId:String,id:String,create:Boolean,wanted:String?=null):DraftOpen=
+        openRecord(EditorKind.QUESTION,id,wanted){pack,now->
+            val quiz=pack.quizzes.find {it.id==quizId} ?: error("Quiz is unavailable. Open a retained draft from Settings.")
+            val original=quiz.questions.find {it.id==id};require(create || original!=null){"Question is unavailable. Open a retained draft from Settings."}
+            val question=original ?: Question(id=id,prompt="",options=listOf(Option(text=""),Option(text="")))
+            record(EditorKind.QUESTION,id,quizId,original?.let(QuestionEditorDrafts::version),QuestionEditorDrafts.encode(QuestionEditorDrafts.initial(quiz,question)),now)
+        }
     private fun record(kind:EditorKind,id:String,parent:String,version:String?,text:String,now:Long)=
         EditorDraft(newId(),kind,ContentRef(kind.target,id),ContentRef(kind.parent,parent),version,DraftForms.label(kind,text),now,TextEdits.fresh(text,now))
 
@@ -127,6 +134,8 @@ class AuthoringDraftSession internal constructor(initial:StoredDraft,private val
     fun note():Note=form().note
     fun editTags(value:String){changeForm("tags"){it.copy(tagsText=value,tagsEdited=true)}}
     fun edit(group:String,change:(Note)->Note){changeForm(group){form->val next=change(form.note);form.copy(note=next,tagsText=if(next.tags!=form.note.tags)next.tags.joinToString(", ") else form.tagsText,tagsEdited=if(next.tags!=form.note.tags)false else form.tagsEdited)}}
+    fun questionForm():QuestionEditorForm=QuestionEditorDrafts.form(state.value.record.text.current)
+    fun editQuestion(group:String,change:(QuestionEditorForm)->QuestionEditorForm){changeText(group){QuestionEditorDrafts.encode(change(QuestionEditorDrafts.form(it)))}}
     fun qaForm():QaEditorForm=QaDrafts.form(state.value.record.text.current)
     fun editQa(group:String,change:(QaEditorForm)->QaEditorForm){changeText(group){QaDrafts.encode(change(QaDrafts.form(it)))}}
     private fun changeForm(group:String,change:(NoteEditorForm)->NoteEditorForm){changeText(group){NoteDrafts.encode(change(NoteDrafts.form(it)))}}

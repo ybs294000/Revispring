@@ -174,7 +174,7 @@ import com.studyapp.android.core.StudyTheme
                         nav.navigate("subject/${android.net.Uri.encode(e.arguments?.getString("id").orEmpty())}?chapter=${chapter?.let(android.net.Uri::encode).orEmpty()}"){launchSingleTop=true}
                     }) }
                     composable("quiz/{id}") { e -> QuizScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, { nav.navigate(it) }, { nav.popBackStack() }) }
-                    composable("question/{quizId}/{questionId}") { e -> QuestionEditorScreen(e.arguments?.getString("quizId") ?: "", e.arguments?.getString("questionId") ?: "new", latestState.value, vm) { nav.popBackStack() } }
+                    composable("question/{quizId}/{questionId}?draft={draft}",arguments=listOf(navArgument("draft"){defaultValue=""})) { e -> QuestionEditorScreen(e.arguments?.getString("quizId").orEmpty(),e.arguments?.getString("questionId") ?: "new",latestState.value,vm,draftId=e.arguments?.getString("draft")?.takeIf {it.isNotBlank()},openCopy={id->nav.navigate("quiz/${android.net.Uri.encode(id)}"){popUpTo(e.destination.id){inclusive=true};launchSingleTop=true}}) { nav.popBackStack() } }
                     composable("attempt/{id}") { e -> AttemptScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, latestNow.value) { nav.navigate(it) } }
                 }
             }
