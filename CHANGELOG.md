@@ -2,7 +2,7 @@
 
 ## 1.4.0 — unreleased, Phase Six in progress
 
-- Add optional user-key Groq study generation, explanations, advisory feedback and guarded note revision, with selected-text preview, cancellation, private recovery, encrypted keys and atomic save receipts. Add a local study profile explicitly included per request. Live-provider acceptance remains pending a user-owned key; ordinary study stays offline.
+- Add optional user-key Groq study generation, explanations, advisory feedback and guarded note revision, with selected-text preview, cancellation, private recovery, encrypted keys and atomic save receipts. Add a local study profile explicitly included per request. Real synthetic note generation and Android quiz generation/save/grading are verified; ordinary study stays offline. Use type-specific strict quiz schemas and retain malformed-provider regression coverage.
 
 - Add durable note/sheet, question and Q&A drafts, undo/redo, Settings resume/discard, guarded transactional saves and conflict-to-copy recovery, including image retention, raw tag/keyword/numeric editing, canonical save under private-storage exhaustion and safe unreadable-file discard. Add native flashcard journals with raw audio/image bounds, whole-group conflict rescue, stable variant reanchoring, image pins and process-safe save receipts.
 

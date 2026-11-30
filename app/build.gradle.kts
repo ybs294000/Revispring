@@ -30,12 +30,14 @@ android {
         buildConfigField("String", "PRO_PRODUCT", "\"revispring_pro\"")
         minSdk = 26
         targetSdk = 37
-        versionCode = 10
+        versionCode = 11
         versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("main").kotlin.directories.add(if (billingEnabled) "src/playBilling/kotlin" else "src/noBilling/kotlin")
     sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
+    // Explicit developer opt-in only: never make ordinary test runs contact an AI provider.
+    if(providers.gradleProperty("liveGroqSmoke").orNull=="true")sourceSets.getByName("androidTest").kotlin.directories.add("src/liveGroqTest/kotlin")
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { isCoreLibraryDesugaringEnabled = true; sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     buildTypes {
