@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="@drawable/study_widget_background">
+    <TextView android:id="@+id/study_widget_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/study_widget_private" android:textColor="@color/study_widget_foreground" android:textSize="14sp" android:maxLines="3" android:ellipsize="end" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <Button android:id="@+id/study_widget_review" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:text="@string/study_widget_review" android:textSize="14sp" android:textAllCaps="false" android:paddingLeft="0dp" android:paddingRight="0dp" android:textColor="@color/study_widget_accent" style="@android:style/Widget.Material.Button.Borderless" />
+        <Button android:id="@+id/study_widget_today" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:text="@string/study_widget_today" android:textSize="14sp" android:textAllCaps="false" android:paddingLeft="0dp" android:paddingRight="0dp" android:textColor="@color/study_widget_accent" style="@android:style/Widget.Material.Button.Borderless" />
+        <ImageButton android:id="@+id/study_widget_refresh" android:layout_width="48dp" android:layout_height="48dp" android:src="@android:drawable/ic_popup_sync" android:contentDescription="@string/study_widget_refresh" android:tint="@color/study_widget_accent" android:background="?android:attr/selectableItemBackgroundBorderless" />
+    </LinearLayout>
+</LinearLayout>

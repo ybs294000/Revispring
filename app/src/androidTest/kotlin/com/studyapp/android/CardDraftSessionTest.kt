@@ -102,8 +102,8 @@ import java.io.ByteArrayOutputStream
         val saved=snapshot().decks.single {it.id=="deck"}.cards.single {it.id=="image-group"};val plan=saved.native!!.occlusion!!;assertEquals(1250,plan.regions.single().left)
         withContext(Dispatchers.IO){val image=BitmapFactory.decodeFile(images.readVerified(plan.maskedImages.getValue(1))!!.file.path);try{assertEquals(OcclusionRenderer.MASK_COLOR,image.getPixel(50,40));assertEquals(Color.GREEN,image.getPixel(5,5))}finally{image.recycle()};assertArrayEquals(bytes,images.readVerified(asset.id)!!.open().use {it.readBytes()})}
         val retained=open("image-group");main {retained.editCard("mode"){it.copy(source=NativeCardSource("image-group",NativeCardMode.BASIC,"Plain","Answer"),regionBounds=emptyMap())}}
-        waitFor {retained.state.value.persistedRevision==retained.state.value.record.text.revision};withContext(Dispatchers.IO){content.save(deck.copy(cards=emptyList()),500);assertEquals(0,StorageMaintenance(db,repo,images).clean().media.removed)}
-        main {retained.discard()};waitFor {retained.state.value.completed};withContext(Dispatchers.IO){assertTrue(StorageMaintenance(db,repo,images).clean().media.removed>=2)}
+        waitFor {retained.state.value.persistedRevision==retained.state.value.record.text.revision};withContext(Dispatchers.IO){content.save(deck.copy(cards=emptyList()),500);assertEquals(0,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(ctx)).clean().media.removed)}
+        main {retained.discard()};waitFor {retained.state.value.completed};withContext(Dispatchers.IO){assertTrue(StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(ctx)).clean().media.removed>=2)}
     }
     @Test fun rawAudioBoundsPreserveHistoricalCuesAndOnlyPublishValidMilliseconds():Unit=runBlocking {
         val asset=StudyAttachment("a".repeat(64),"Voice.wav","audio/wav",100,AttachmentKind.AUDIO,durationMs=10000);val cue=CardAudio(asset.id,1000,3000,"Recall")

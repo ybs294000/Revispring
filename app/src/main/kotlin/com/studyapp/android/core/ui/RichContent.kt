@@ -39,7 +39,7 @@ val LocalOpenNote = staticCompositionLocalOf<((String) -> Unit)?> { null }
 ) {
     if (!RichDocument.needsWebRenderer(source)) { Text(source, modifier, color = color, style = style, maxLines = maxLines); return }
     val fontScale = LocalDensity.current.fontScale
-    val docStyle = RichDocumentStyle(foreground = color.hex(), background = "transparent", accent = MaterialTheme.colorScheme.primary.hex(), fontSize = if (style.fontSize.isSp) style.fontSize.value else 16f)
+    val docStyle = RichDocumentStyle(foreground = color.hex(), background = "transparent", accent = MaterialTheme.colorScheme.primary.hex(), fontSize = if (style.fontSize.isSp) style.fontSize.value else 16f,lineHeight=if(style.lineHeight.isSp && style.fontSize.isSp)(style.lineHeight.value/style.fontSize.value).coerceIn(1.2f,2.2f) else 1.55f,serif=style.fontFamily==androidx.compose.ui.text.font.FontFamily.Serif)
     val token = remember(source, docStyle, fontScale) { UUID.randomUUID().toString() }
     var document by remember(token) { mutableStateOf<Result<FormattedRichDocument>?>(null) }
     var height by remember(token) { mutableIntStateOf(32) }

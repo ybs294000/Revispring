@@ -7,8 +7,9 @@ import javax.inject.Singleton
 
 data class StorageCleanup(val chunks: Int, val media: MediaCleanup, val archives: Int)
 /** Canonical references and chunk deletion share one Room transaction with all decoded readers. */
-@Singleton class StorageMaintenance @Inject constructor(private val db: StudyDatabase, private val repository: StudyRepository, private val images: ImageStorage) {
+@Singleton class StorageMaintenance @Inject constructor(private val db: StudyDatabase, private val repository: StudyRepository, private val images: ImageStorage, private val aiJobs:com.studyapp.android.features.ai.AiJobStore) {
     suspend fun clean(): StorageCleanup = db.withTransaction {
+        aiJobs.read() // Hydrate legacy private work first; unreadable work prevents every deletion.
         val old = repository.snapshot()
         Portability.validate(old) // Fail before deleting anything if the graph is inconsistent.
         val archives = (old.decks + old.workspace.trash.flatMap { it.content.decks }).mapNotNull { it.ankiArchiveId }.toSet()

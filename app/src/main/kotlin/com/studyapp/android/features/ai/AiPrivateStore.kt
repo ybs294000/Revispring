@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import com.studyapp.engine.*
+import com.studyapp.android.data.ImageStorage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -69,10 +70,33 @@ internal fun java.io.InputStream.readBytesBounded(limit:Int):ByteArray {
     fun validate(){require(version==1 && validId(id) && instruction.length<=4000 && countText.length<=20 && selected.size<=5 && selected.distinct().size==selected.size && outputText.toByteArray(Charsets.UTF_8).size<=AiAuthoring.MAX_RESPONSE_BYTES);TextEdits.checkText(instruction);TextEdits.checkText(countText);TextEdits.checkText(outputText);selected.forEach {it.validate()};request?.validate();require(request==null || request.id==id);require(subject==null || validId(subject));require(chapter==null || validId(chapter));require(targetNote==null || validId(targetNote));require(pendingSave==null || validId(pendingSave));require(pendingDigest==null || validMediaId(pendingDigest));require(saved.size<=20);saved.forEach {it.validate()}}
     override fun toString()="AiRecord(id=$id, task=$task, phase=$phase, content=redacted)"
 }
-@Singleton class AiJobStore @Inject constructor(@ApplicationContext context:Context){
+@Singleton class AiJobStore @Inject constructor(@ApplicationContext context:Context,private val images:ImageStorage=ImageStorage(context)){
+    private val mediaOwner="ai-workspace-"+RecoveryDefinitions.hash(context.noBackupFilesDir.absolutePath).take(32)
     private val file=AtomicFile(File(context.noBackupFilesDir,"ai-workspace-v1.json"))
-    companion object {private val lock=Any()}
-    fun read():AiRecord?=synchronized(lock){if(!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists()){require(!File(file.baseFile.path+".new").exists()){"An interrupted AI workspace was kept"};null} else AiAuthoring.json.decodeFromString<AiRecord>(file.openRead().use {it.readBytesBounded(1024*1024).strictAiUtf8()}).also {it.validate()}}
-    fun write(record:AiRecord)=synchronized(lock){record.validate();val data=AiAuthoring.json.encodeToString(record).toByteArray(Charsets.UTF_8);require(data.size<=1024*1024);val out=file.startWrite();try{out.write(data);file.finishWrite(out)}catch(error:Throwable){file.failWrite(out);throw error}}
-    fun discard()=synchronized(lock){file.delete();File(file.baseFile.path+".new").let {if(it.exists())require(it.delete()){ "Could not remove interrupted private work" }};require(!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists() && !File(file.baseFile.path+".new").exists()){"Could not discard the private AI workspace"}}
+    companion object {private val lock=Any();private val unicodeEscape=Regex("""\\u([a-fA-F0-9]{4})""")}
+    /** Pin before publishing a file or releasing a frozen Room snapshot. Over-retain until discard. */
+    fun retain(record:AiRecord)=synchronized(lock){record.validate();images.pinForDraft(mediaOwner,mediaIds(record))}
+    private fun mediaIds(record:AiRecord):Set<String> {
+        val texts=listOf(record.instruction,record.outputText,record.request?.instruction.orEmpty(),record.request?.profileText.orEmpty())+record.request?.sources.orEmpty().map {it.text}
+        return texts.flatMap {text->
+            var decoded=text
+            repeat(2){decoded=unicodeEscape.replace(decoded){it.groupValues[1].toInt(16).toChar().toString()}}
+            DraftMedia.references(decoded)
+        }.toSet().also {require(it.size<=10000)}
+    }
+    fun read():AiRecord?=synchronized(lock){
+        if(!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists()){
+            require(!File(file.baseFile.path+".new").exists()){"An interrupted AI workspace was kept"};null
+        }else AiAuthoring.json.decodeFromString<AiRecord>(file.openRead().use {it.readBytesBounded(1024*1024).strictAiUtf8()}).also {it.validate();retain(it)}
+    }
+    fun write(record:AiRecord)=synchronized(lock){
+        record.validate();val data=AiAuthoring.json.encodeToString(record).toByteArray(Charsets.UTF_8);require(data.size<=1024*1024)
+        retain(record)
+        val out=file.startWrite();try{out.write(data);file.finishWrite(out)}catch(error:Throwable){file.failWrite(out);throw error}
+    }
+    fun discard()=synchronized(lock){
+        file.delete();File(file.baseFile.path+".new").let {if(it.exists())require(it.delete()){ "Could not remove interrupted private work" }}
+        require(!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists() && !File(file.baseFile.path+".new").exists()){"Could not discard the private AI workspace"}
+        images.releaseLease(mediaOwner)
+    }
 }

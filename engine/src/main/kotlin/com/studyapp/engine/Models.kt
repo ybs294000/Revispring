@@ -130,9 +130,11 @@ fun validId(value: String): Boolean = idPattern.matches(value)
     val shuffleCards: Boolean = false, val planningReminders: Boolean = true, val timerNotifications: Boolean = false,
     val palette: ColorPalette = ColorPalette.SKY,
     val aiStudyProfile:AiStudyProfile=AiStudyProfile(),
+    val reading:ReadingPreferences=ReadingPreferences(),val amoled:Boolean=false,val customAccent:String?=null,
+    val goals:StudyGoals=StudyGoals(),val showAchievements:Boolean=false,val onboardingComplete:Boolean=false,
 ) {
     fun validate() {
-        aiStudyProfile.validate()
+        aiStudyProfile.validate();reading.validate();goals.validate();customAccent?.let(StudyAccent::parse)
         require(reminderHour in 0..23 && reminderMinute in 0..59 && quietStart in 0..23 && quietEnd in 0..23)
         require(dailyReviewLimit in 1..500 && focusMinutes in 1..480 && breakMinutes in 1..120 && dailyFocusMinutes in 1..1440); defaults.validate()
     }

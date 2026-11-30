@@ -9,6 +9,8 @@ import androidx.core.view.WindowCompat
 import androidx.compose.ui.graphics.Color
 import com.studyapp.engine.ThemeMode
 import com.studyapp.engine.ColorPalette
+import com.studyapp.engine.StudyAccent
+import androidx.compose.ui.graphics.toArgb
 
 private val Light = lightColorScheme(
     primary = Color(0xFF24594B), onPrimary = Color.White,
@@ -41,7 +43,7 @@ private val SkyDark = darkColorScheme(
     background = Color(0xFF10141B), surface = Color(0xFF10141B), onBackground = Color(0xFFE2E6EE), onSurface = Color(0xFFE2E6EE),
     surfaceContainer = Color(0xFF1D2530), surfaceContainerLow = Color(0xFF171E27),
 )
-@Composable fun StudyTheme(mode: ThemeMode, palette: ColorPalette = ColorPalette.SKY, content: @Composable () -> Unit) {
+@Composable fun StudyTheme(mode: ThemeMode, palette: ColorPalette = ColorPalette.SKY, amoled:Boolean=false, customAccent:String?=null, content: @Composable () -> Unit) {
     val dark = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.DARK -> true; ThemeMode.LIGHT -> false }
     val activity = LocalActivity.current
     SideEffect {
@@ -52,6 +54,11 @@ private val SkyDark = darkColorScheme(
             }
         }
     }
-    val colors = if (palette == ColorPalette.SKY) { if (dark) SkyDark else SkyLight } else { if (dark) Dark else Light }
+    var colors = if (palette == ColorPalette.SKY) { if (dark) SkyDark else SkyLight } else { if (dark) Dark else Light }
+    if(dark && amoled)colors=colors.copy(background=Color.Black,surface=Color.Black,surfaceContainerLowest=Color.Black,surfaceContainerLow=Color(0xFF0B0B0B),surfaceContainer=Color(0xFF151515),surfaceContainerHigh=Color(0xFF202020),surfaceContainerHighest=Color(0xFF292929))
+    customAccent?.let {raw->runCatching {StudyAccent.parse(raw)}.getOrNull()?.let {rgb->
+        val primary=StudyAccent.onSurface(rgb,colors.surface.toArgb() and 0xffffff)
+        colors=colors.copy(primary=Color(0xff000000.toInt() or primary),onPrimary=Color(0xff000000.toInt() or StudyAccent.onColor(primary)))
+    }}
     MaterialTheme(colorScheme = colors, typography = Typography(), content = content)
 }

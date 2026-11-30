@@ -89,13 +89,13 @@ import org.junit.runner.RunWith
         val targetDb=Room.inMemoryDatabaseBuilder(instrumentation.targetContext,StudyDatabase::class.java).build()
         try {
             val repo=StudyRepository(db);repo.import(pack);repo.deleteSubject(pack.subjects.single().id)
-            assertEquals(0,StorageMaintenance(db,repo,images).clean().archives)
+            assertEquals(0,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(context)).clean().archives)
             val deleted=repo.snapshot();assertEquals(pack.ankiArchives,deleted.ankiArchives);assertTrue(deleted.decks.isEmpty())
             val targetImages=ImageStorage(targetContext);val bundles=BundleFiles(targetContext,targetImages);val backup=BundleFiles(context,images).export(deleted)
             try {backup.inputStream().use {input->bundles.preview(input).use {candidate->
                 assertEquals(pack.ankiArchives,candidate.pack.ankiArchives)
                 bundles.publishImages(candidate);val restoredRepo=StudyRepository(targetDb);restoredRepo.import(candidate.pack)
-                assertEquals(0,StorageMaintenance(targetDb,restoredRepo,targetImages).clean().archives)
+                assertEquals(0,StorageMaintenance(targetDb,restoredRepo,targetImages,com.studyapp.android.features.ai.AiJobStore(targetContext)).clean().archives)
                 RecoveryRepository(targetDb,restoredRepo).restore(deleted.workspace.trash.single().id,"restore-anki",now=300)
                 val restored=restoredRepo.snapshot();assertEquals(pack.decks.associateBy {it.id},restored.decks.associateBy {it.id});assertEquals(pack.ankiArchives,restored.ankiArchives)
                 pack.ankiArchives.single().mediaNames.values.forEach {id->assertArrayEquals(images.readVerified(id)!!.file.readBytes(),targetImages.readVerified(id)!!.file.readBytes())}
@@ -105,7 +105,7 @@ import org.junit.runner.RunWith
                 }}} finally {exported.file.delete()}
             }}} finally {backup.delete()}
             RecoveryRepository(db,repo).purge(deleted.workspace.trash.single().id,"purge-anki",400)
-            assertEquals(1,StorageMaintenance(db,repo,images).clean().archives);assertTrue(repo.snapshot().ankiArchives.isEmpty())
+            assertEquals(1,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(context)).clean().archives);assertTrue(repo.snapshot().ankiArchives.isEmpty())
         }finally{targetDb.close();db.close()}
     }
 

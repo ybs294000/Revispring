@@ -58,6 +58,8 @@ import com.studyapp.android.BuildConfig
         OutlinedButton({ open("exam-presets") }) { Text("Exam presets") }
         OutlinedButton({ open("automatic-backups") }) { Text("Automatic backups") }
         Text("Appearance", style = MaterialTheme.typography.titleLarge)
+        OutlinedButton({open("widgets")}){Text("Widgets, shortcuts & keyboard")}
+        OutlinedButton({open("reading-settings")}){Text("Reading, accent & AMOLED")}
         ThemeMode.entries.forEach { mode -> FilterChip(p.theme == mode, { vm.preferences { it.copy(theme = mode) } }, label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }) }
         Text("Color palette", style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -68,6 +70,9 @@ import com.studyapp.android.BuildConfig
         OutlinedButton(permissions, Modifier.fillMaxWidth()) { Text("Permissions & device access") }
         HorizontalDivider()
         Text("Study", style = MaterialTheme.typography.titleLarge)
+        OutlinedButton({open("study-goals")}){Text("Study goals & achievements")}
+        OutlinedButton({open("calendar")}){Text("Study calendar")}
+        OutlinedButton({open("getting-started")}){Text("Getting started & examples")}
         OutlinedButton({ defaults = true }, Modifier.fillMaxWidth()) { Text("Default quiz configuration") }
         Text("New quizzes inherit these defaults. Existing quizzes keep their own settings.", style = MaterialTheme.typography.bodySmall)
         SwitchRow("Spaced revision", p.revisionEnabled, "Enable due reviews for the content types below. Free practice remains available when paused.") { checked -> vm.preferences { it.copy(revisionEnabled = checked) } }

@@ -49,9 +49,9 @@ import java.io.File
         withContext(Dispatchers.IO){content.save(original.copy(markdown="![Figure](media:${asset.id})"),100);images.releaseLease("seed")}
         val s=open();withContext(Dispatchers.Main){s.edit("body"){it.copy(markdown="Image removed from current draft")}}
         waitFor {s.state.value.persistedRevision==s.state.value.record.text.revision}
-        withContext(Dispatchers.IO){content.save(original.copy(markdown="Saved without image"),200);assertEquals(0,StorageMaintenance(db,repo,images).clean().media.removed);assertNotNull(images.readVerified(asset.id))}
+        withContext(Dispatchers.IO){content.save(original.copy(markdown="Saved without image"),200);assertEquals(0,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(ctx)).clean().media.removed);assertNotNull(images.readVerified(asset.id))}
         withContext(Dispatchers.Main){s.discard()};waitFor {s.state.value.completed}
-        withContext(Dispatchers.IO){assertEquals(1,StorageMaintenance(db,repo,images).clean().media.removed);assertNull(images.readVerified(asset.id))}
+        withContext(Dispatchers.IO){assertEquals(1,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(ctx)).clean().media.removed);assertNull(images.readVerified(asset.id))}
     }
     @Test fun committedReceiptClosesARetainedDraftWhenANewControllerOpensIt():Unit=runBlocking {
         val s=open();withContext(Dispatchers.Main){s.edit("body"){it.copy(markdown="Already committed")}};waitFor {s.state.value.persistedRevision==s.state.value.record.text.revision}

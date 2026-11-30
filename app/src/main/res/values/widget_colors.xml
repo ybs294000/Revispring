@@ -1,0 +1,11 @@
+<resources>
+    <color name="study_widget_background">#FFFFFF</color>
+    <color name="study_widget_foreground">#1A1C20</color>
+    <color name="study_widget_accent">#1A5DB7</color>
+    <string name="study_widget_title">Study</string>
+    <string name="study_widget_private">Review queue &amp; today’s plan</string>
+    <string name="study_widget_details">Details stay inside the app</string>
+    <string name="study_widget_review">Review</string>
+    <string name="study_widget_today">Today</string>
+    <string name="study_widget_refresh">Refresh study widget</string>
+</resources>

@@ -87,9 +87,9 @@ import java.io.File
         withContext(Dispatchers.IO){content.save(bank.copy(questions=listOf(question.copy(answer="![Figure](media:${image.id})"),sibling)),100);images.releaseLease("seed")}
         val s=open();withContext(Dispatchers.Main){s.editQa("answer"){it.copy(question=it.question.copy(answer="Removed visible image"))}}
         waitFor {s.state.value.persistedRevision==s.state.value.record.text.revision}
-        withContext(Dispatchers.IO){content.save(bank,200);assertEquals(0,StorageMaintenance(db,repo,images).clean().media.removed);assertNotNull(images.readVerified(image.id))}
+        withContext(Dispatchers.IO){content.save(bank,200);assertEquals(0,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(ctx)).clean().media.removed);assertNotNull(images.readVerified(image.id))}
         withContext(Dispatchers.Main){s.discard()};waitFor {s.state.value.completed}
-        withContext(Dispatchers.IO){assertEquals(1,StorageMaintenance(db,repo,images).clean().media.removed)}
+        withContext(Dispatchers.IO){assertEquals(1,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(ctx)).clean().media.removed)}
     }
     @Test fun maximumFormAndDelayedImageAppendUseTheLatestTypedState():Unit=runBlocking {
         val s=open();withContext(Dispatchers.Main){s.editQa("prompt"){it.copy(question=it.question.copy(prompt="p".repeat(20000)))};s.editQa("answer"){it.copy(question=it.question.copy(answer="a".repeat(39800)))};s.editQa("answer"){it.copy(question=it.question.copy(answer=it.question.answer+" Typed while importing"))};s.editQa("image"){it.copy(question=it.question.copy(answer=ImageMarkup.append(it.question.answer,"a".repeat(64),"Figure",40000)))}}

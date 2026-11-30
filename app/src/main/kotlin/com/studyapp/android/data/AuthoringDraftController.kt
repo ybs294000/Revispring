@@ -106,6 +106,23 @@ sealed interface DraftOpen {
             val session=AuthoringDraftSession(saved,store,images,content,occlusion,{changes.value++}){sessions.remove(target);changes.value++}
             sessions[target]=session;changes.value++;DraftOpen.Ready(session)
         }}
+    /** Capture source definitions and publish their pinned private sheet under one coherent Room lock. */
+    suspend fun generateSheet(id:String,subjectId:String,chapterId:String?,title:String,notes:Boolean,cards:Boolean,qa:Boolean,quizzes:Boolean):String {
+        openRecord(EditorKind.NOTE,id,null){pack,now->
+            require(pack.subjects.any {it.id==subjectId}){"Subject is unavailable. Choose an existing subject."}
+            require(chapterId==null || pack.chapters.any {it.id==chapterId && it.subjectId==subjectId}){"Chapter is unavailable. Choose an existing chapter."}
+            val sources=mutableListOf<SheetSource>()
+            if(notes)pack.notes.filter {it.subjectId==subjectId && !it.sheet && (chapterId==null || it.chapterId==chapterId)}.forEach {sources+=SheetSource(it.id,it.title,it.markdown)}
+            if(cards)pack.decks.filter {it.subjectId==subjectId && (chapterId==null || it.chapterId==chapterId)}.forEach {deck->deck.cards.forEach {sources+=SheetSource(it.id,it.front,it.back)}}
+            if(qa)pack.qaBanks.filter {it.subjectId==subjectId && (chapterId==null || it.chapterId==chapterId)}.forEach {bank->bank.questions.forEach {sources+=SheetSource(it.id,it.prompt,it.answer)}}
+            if(quizzes)pack.quizzes.filter {it.subjectId==subjectId && (chapterId==null || it.chapterId==chapterId)}.forEach {quiz->quiz.questions.forEach {q->sources+=SheetSource(q.id,q.prompt,listOfNotNull(q.context?.let {"${it.title}\n\n${it.text}"},QuestionText.correct(q),q.explanation).filter {it.isNotBlank()}.joinToString("\n\n"))}}
+            require(sources.any {it.body.isNotBlank()}){"No text found in the selected content"}
+            val sheet=RevisionSheets.build(title,sources)
+            val note=Note(id=id,subjectId=subjectId,chapterId=chapterId,title=title,markdown=sheet.markdown,sheet=true,sourceIds=sheet.sourceIds).also {it.validate()}
+            record(EditorKind.NOTE,id,subjectId,null,NoteDrafts.encode(NoteEditorForm(note)),now)
+        }
+        return id
+    }
     suspend fun prepareGenerated(note:Note):String {open(note.subjectId,note.id,true,note.sheet,note.chapterId,seed=note);return note.id}
     fun flushAll(){sessions.values.toList().forEach {it.flush()}}
     suspend fun list()=withContext(Dispatchers.IO){store.list()}

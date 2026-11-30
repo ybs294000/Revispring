@@ -85,9 +85,9 @@ data class AiState(val settings:AiSettings=AiSettings(),val record:AiRecord?=nul
                 AiRequest(draft.id,draft.task,draft.instruction,sources,subject,draft.chapter,
                     if(draft.task==AiTask.REVISE_NOTE)draft.targetNote else null,
                     if(draft.task==AiTask.REVISE_NOTE)sources.single {it.ref==ContentRef(ContentKind.NOTE,draft.targetNote!!)}.version else null,
-                    if(draft.task in listOf(AiTask.QUIZ,AiTask.CARDS,AiTask.QA))draft.countText.toIntOrNull() ?: error("Choose a whole number from 1 to 10") else 1,settings.model,System.currentTimeMillis(),if(draft.task==AiTask.QUIZ)quizDefaults else null,if(draft.includeProfile)profile.text() else "").also {it.validate()}
+                    if(draft.task in listOf(AiTask.QUIZ,AiTask.CARDS,AiTask.QA))draft.countText.toIntOrNull() ?: error("Choose a whole number from 1 to 10") else 1,settings.model,System.currentTimeMillis(),if(draft.task==AiTask.QUIZ)quizDefaults else null,if(draft.includeProfile)profile.text() else "").also {it.validate();store.retain(draft.copy(phase=AiPhase.REVIEW,request=it))}
             }}
-            mutable.value=state.value.copy(record=draft.copy(phase=AiPhase.REVIEW,request=request,error=null),working=false);persist()
+            mutable.value=state.value.copy(record=draft.copy(phase=AiPhase.REVIEW,request=request,error=null));persist();mutable.value=state.value.copy(working=false)
         }catch(cancelled:CancellationException){throw cancelled}catch(error:Exception){mutable.value=state.value.copy(working=false,error=error.message ?: "Could not prepare this request")}}
     }
     fun returnToEditor(){val old=state.value.record ?: return;if(state.value.working)return;mutable.value=state.value.copy(record=old.copy(phase=AiPhase.DRAFT,request=null,outputText="",error=null),preview=null,error=null);schedule()}
@@ -103,12 +103,12 @@ data class AiState(val settings:AiSettings=AiSettings(),val record:AiRecord?=nul
             val body=transport.complete(request,secrets.apiKey);ensureActive();require(!body.contains(secrets.apiKey)){"The provider response contained credentials and was rejected"}
             val response=withContext(Dispatchers.Default){AiAuthoring.response(body,request)}
             if(state.value.record?.id==record.id && state.value.record?.phase==AiPhase.REQUESTING){
-                mutable.value=state.value.copy(record=record.copy(phase=AiPhase.RESULT,outputText=response.first,error=null),preview=response.second,working=false,error=null);persist()
+                mutable.value=state.value.copy(record=record.copy(phase=AiPhase.RESULT,outputText=response.first,error=null),preview=response.second,error=null);persist();mutable.value=state.value.copy(working=false)
             }
         }catch(cancelled:CancellationException){if(state.value.record?.id==record.id && state.value.record?.phase==AiPhase.REQUESTING){mutable.value=state.value.copy(record=record.copy(phase=AiPhase.INTERRUPTED,error="Request stopped. It will not be retried automatically."),working=false);schedule()};throw cancelled}
-        catch(error:Exception){if(state.value.record?.id==record.id){val message=if(error is AiServiceException)error.message else "The AI response could not be accepted. Try a smaller request or review the provider settings.";mutable.value=state.value.copy(record=record.copy(phase=AiPhase.INTERRUPTED,error=message),working=false,error=message);persist()}}}
+        catch(error:Exception){if(state.value.record?.id==record.id){val message=if(error is AiServiceException)error.message else "The AI response could not be accepted. Try a smaller request or review the provider settings.";mutable.value=state.value.copy(record=record.copy(phase=AiPhase.INTERRUPTED,error=message),error=message);persist();mutable.value=state.value.copy(working=false)}}}
     }
-    fun stop(){network?.cancel();val old=state.value.record ?: return;if(old.phase==AiPhase.REQUESTING){mutable.value=state.value.copy(record=old.copy(phase=AiPhase.INTERRUPTED,error="Request stopped. No automatic retry will occur."),working=false);schedule()}}
+    fun stop(){val old=state.value.record ?: return;if(old.phase==AiPhase.REQUESTING){network?.cancel();mutable.value=state.value.copy(record=old.copy(phase=AiPhase.INTERRUPTED,error="Request stopped. No automatic retry will occur."),working=false);schedule()}}
     fun validateOutput(){val record=state.value.record ?: return;val request=record.request ?: return;if(state.value.working)return;mutable.value=state.value.copy(working=true,error=null);scope.launch {try{val output=withContext(Dispatchers.Default){AiAuthoring.decode(record.outputText,request)};mutable.value=state.value.copy(preview=output,working=false,error=null)}catch(error:Exception){mutable.value=state.value.copy(preview=null,working=false,error="This output is not a valid result for the selected task. Check its JSON fields and content limits.")}}}
     fun save(copy:Boolean=false){
         val record=state.value.record ?: return;val request=record.request ?: return
@@ -123,8 +123,9 @@ data class AiState(val settings:AiSettings=AiSettings(),val record:AiRecord?=nul
             runCatching {withContext(Dispatchers.IO){store.write(pending)}}
             val receipt=withContext(Dispatchers.IO){commit(request,output,copy,subject,record.chapter)}
             val completed=pending.copy(phase=AiPhase.SAVED,saved=receipt.created,error=null)
-            mutable.value=state.value.copy(record=completed,working=false,error=null)
-            try{withContext(Dispatchers.IO){store.write(completed)};mutable.value=state.value.copy(diskError=null)}catch(_:Exception){mutable.value=state.value.copy(diskError="Saved to the library. The private AI workspace could not be updated; library content is safe.")}
+            mutable.value=state.value.copy(record=completed,error=null)
+            try{withContext(Dispatchers.IO){store.write(completed)};mutable.value=state.value.copy(diskError=null)}catch(cancelled:CancellationException){throw cancelled}catch(_:Exception){mutable.value=state.value.copy(diskError="Saved to the library. The private AI workspace could not be updated; library content is safe.")}
+            mutable.value=state.value.copy(working=false)
         }catch(cancelled:CancellationException){throw cancelled}catch(error:Exception){mutable.value=state.value.copy(record=record,working=false,error=error.message ?: "Could not save generated content. The result is kept.")}}}
     }
     private suspend fun commit(request:AiRequest,output:AiOutput,copy:Boolean,subject:String,chapter:String?):AiSaveReceipt=db.withTransaction {

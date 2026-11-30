@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.studyapp.engine.*
 
 @Composable fun ChapterPicker(chapters: List<Chapter>, selected: String?, onSelect: (String?) -> Unit) {
@@ -63,17 +64,19 @@ import com.studyapp.engine.*
     } }
     Text(formatted, modifier, style = style)
 }
-@Composable fun MarkdownContent(markdown: String) {
-    if (RichDocument.needsWebRenderer(markdown)) { RichContent(markdown); return }
+@Composable fun MarkdownContent(markdown: String,reading:ReadingPreferences?=null) {
+    val body=if(reading==null)MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyLarge.copy(fontSize=reading.fontSp.sp,lineHeight=(reading.fontSp*reading.lineHeightPercent/100f).sp,fontFamily=if(reading.serif)FontFamily.Serif else FontFamily.Default)
+    @Composable fun heading(level:Int):androidx.compose.ui.text.TextStyle=if(reading==null)when(level){1->MaterialTheme.typography.headlineMedium;2->MaterialTheme.typography.headlineSmall;else->MaterialTheme.typography.titleLarge} else body.copy(fontSize=(reading.fontSp*when(level){1->1.65f;2->1.4f;else->1.2f}).sp,lineHeight=(reading.fontSp*when(level){1->2f;2->1.8f;else->1.6f}).sp,fontWeight=FontWeight.SemiBold)
+    if (RichDocument.needsWebRenderer(markdown)) { RichContent(markdown,style=body); return }
     val blocks = remember(markdown) { MarkdownNotes.blocks(markdown) }
     SelectionContainer {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             blocks.forEach { block -> when (block.kind) {
-                MarkdownKind.HEADING -> InlineMarkdown(block.text, style = when (block.level) { 1 -> MaterialTheme.typography.headlineMedium; 2 -> MaterialTheme.typography.headlineSmall; else -> MaterialTheme.typography.titleLarge })
-                MarkdownKind.BULLET -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Text("•"); InlineMarkdown(block.text, Modifier.weight(1f)) }
-                MarkdownKind.CODE -> Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.small) { Text(block.text, Modifier.fillMaxWidth().padding(12.dp), fontFamily = FontFamily.Monospace) }
-                MarkdownKind.QUOTE -> Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) { InlineMarkdown(block.text, Modifier.fillMaxWidth().padding(12.dp)) }
-                MarkdownKind.PARAGRAPH -> InlineMarkdown(block.text)
+                MarkdownKind.HEADING -> InlineMarkdown(block.text, style = heading(block.level))
+                MarkdownKind.BULLET -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Text("•"); InlineMarkdown(block.text, Modifier.weight(1f),style=body) }
+                MarkdownKind.CODE -> Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.small) { Text(block.text, Modifier.fillMaxWidth().padding(12.dp), fontFamily = FontFamily.Monospace,style=body) }
+                MarkdownKind.QUOTE -> Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) { InlineMarkdown(block.text, Modifier.fillMaxWidth().padding(12.dp),style=body) }
+                MarkdownKind.PARAGRAPH -> InlineMarkdown(block.text,style=body)
             } }
         }
     }

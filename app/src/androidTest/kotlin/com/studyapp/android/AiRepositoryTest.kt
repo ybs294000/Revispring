@@ -106,4 +106,34 @@ import java.io.File
         main {ai.newWorkspace()};waitFor {ai.state.value.record!!.phase==AiPhase.DRAFT};prepare()
         answer={response(AiOutput(1,"Unsafe",text=key))};main {ai.send()};waitFor {!ai.state.value.working};assertEquals(AiPhase.INTERRUPTED,ai.state.value.record!!.phase);assertNull(ai.state.value.preview);assertFalse(ai.state.value.toString().contains(key));assertEquals(after,snapshot())
     }
+
+    @Test fun preparedImagesRemainReachableAfterSourcePurgeAndRepositoryReopen():Unit=runBlocking {
+        val images=ImageStorage(ctx)
+        val svg="""<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="green"/></svg>"""
+        val asset=withContext(Dispatchers.IO){images.importLeased(svg.byteInputStream(),"Source.svg","ai-source-fixture")}
+        try {
+            withContext(Dispatchers.IO){content.save(source.copy(markdown="![Source image](media:${asset.id})",updatedAt=200),200);images.releaseLease("ai-source-fixture")}
+            enabled();prepare();assertEquals(0,calls);ai.stopForTests()
+            withContext(Dispatchers.IO){
+                repo.deleteSubject("s")
+                RecoveryRepository(db,repo).purge(repo.snapshot().workspace.trash.single().id,newId(),System.currentTimeMillis())
+                val reopened=AiJobStore(ctx,images);assertEquals(AiPhase.REVIEW,reopened.read()!!.phase)
+                assertEquals(0,StorageMaintenance(db,repo,images,reopened).clean().media.removed)
+                assertNotNull(images.readVerified(asset.id));assertTrue(repo.snapshot().subjects.isEmpty())
+                reopened.discard();assertEquals(1,StorageMaintenance(db,repo,images,reopened).clean().media.removed)
+            }
+        }finally {withContext(Dispatchers.IO){images.releaseLease("ai-source-fixture");store.discard()}}
+    }
+
+    @Test fun readyPreviewResultAndSaveReopenImmediatelyWithoutAutomaticRequests():Unit=runBlocking {
+        enabled();prepare();val reviewed=ai.state.value.record!!.request
+        ai.stopForTests();ai=newRepository();ai.initialize()
+        assertEquals(AiPhase.REVIEW,ai.state.value.record!!.phase);assertEquals(reviewed,ai.state.value.record!!.request);assertEquals(0,calls)
+        send();val output=ai.state.value.record!!.outputText
+        ai.stopForTests();ai=newRepository();ai.initialize()
+        assertEquals(AiPhase.RESULT,ai.state.value.record!!.phase);assertEquals(output,ai.state.value.record!!.outputText);assertNotNull(ai.state.value.preview);assertEquals(1,calls)
+        save();val saved=ai.state.value.record!!.saved
+        ai.stopForTests();ai=newRepository();ai.initialize()
+        assertEquals(AiPhase.SAVED,ai.state.value.record!!.phase);assertEquals(saved,ai.state.value.record!!.saved);assertEquals(1,calls);assertEquals(1,snapshot().workspace.aiSaves.size)
+    }
 }

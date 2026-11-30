@@ -26,6 +26,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -66,10 +67,20 @@ import com.studyapp.android.core.StudyTheme
     val icons = listOf(R.drawable.ic_library, R.drawable.ic_revision, R.drawable.ic_today, R.drawable.ic_history, R.drawable.ic_settings)
     val root = route in roots
     val compactNavigation = LocalDensity.current.fontScale >= 1.5f
+    val wideNavigation=LocalConfiguration.current.screenWidthDp>=840 && !compactNavigation
     var navigationMenu by remember { mutableStateOf(false) }
     fun rootNavigate(destination: String) {
         navigationMenu = false
         nav.navigate(destination) { popUpTo(nav.graph.startDestinationId) { saveState = true }; launchSingleTop = true; restoreState = true }
+    }
+    val hostActivity=androidx.activity.compose.LocalActivity.current as? com.studyapp.android.MainActivity
+    DisposableEffect(hostActivity,root,route){
+        val handler:(android.view.KeyEvent)->Boolean={event->
+            val key=event.keyCode-android.view.KeyEvent.KEYCODE_1
+            if(root && event.action==android.view.KeyEvent.ACTION_DOWN && event.isCtrlPressed && event.isAltPressed && !event.isShiftPressed && event.repeatCount==0 && key in roots.indices){rootNavigate(roots[key]);true}else false
+        }
+        hostActivity?.onStudyKey=handler
+        onDispose {hostActivity?.let {if(it.onStudyKey===handler)it.onStudyKey=null}}
     }
     fun leave() {
         if (!nav.popBackStack()) nav.navigate("today") { popUpTo(nav.graph.startDestinationId) { inclusive = true } }
@@ -77,7 +88,7 @@ import com.studyapp.android.core.StudyTheme
     BackHandler(!root && entry != null && nav.previousBackStackEntry == null) { leave() }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.message.value = null } }
-    StudyTheme(state.preferences.theme, state.preferences.palette) {
+    StudyTheme(state.preferences.theme, state.preferences.palette,state.preferences.amoled,state.preferences.customAccent) {
         CompositionLocalProvider(LocalOpenNote provides openNote,LocalOpenDocument provides openDocument) {
         Scaffold(
             topBar = {
@@ -94,7 +105,7 @@ import com.studyapp.android.core.StudyTheme
                 }
             },
             bottomBar = {
-                if (root && compactNavigation) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                if (root && compactNavigation && !wideNavigation) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                         val selected = roots.indexOf(route).coerceAtLeast(0)
                         OutlinedButton({ navigationMenu = true }, Modifier.fillMaxWidth()) { Text("Navigate · ${titles[selected]}") }
@@ -104,7 +115,7 @@ import com.studyapp.android.core.StudyTheme
                             }
                         }
                     }
-                } else if (root) NavigationBar {
+                } else if (root && !wideNavigation) NavigationBar {
                     roots.forEachIndexed { i, destination -> NavigationBarItem(
                         selected = route == destination,
                         onClick = { rootNavigate(destination) },
@@ -113,11 +124,22 @@ import com.studyapp.android.core.StudyTheme
                 }
             }, snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+                if(root && wideNavigation)NavigationRail(Modifier.width(112.dp).fillMaxHeight()){
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally){
+                        roots.forEachIndexed {i,destination->NavigationRailItem(selected=route==destination,onClick={rootNavigate(destination)},icon={Icon(painterResource(icons[i]),null,Modifier.size(22.dp))},label={Text(titles[i],maxLines=2)})}
+                    }
+                }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (!state.loaded) Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
                 else if (state.error != null) EmptyState("Could not load your library", state.error!!, "Retry", vm::retryLoad)
                 else NavHost(navController = nav, startDestination = initial, modifier = Modifier.weight(1f)) {
+                    composable("getting-started"){GettingStartedScreen(vm,{nav.navigate(it)},{leave()})}
+                    composable("widgets"){WidgetSettingsScreen(vm)}
+                    composable("reading-settings"){ReadingSettingsScreen(latestState.value,vm)}
+                    composable("study-goals"){com.studyapp.android.features.study.ui.StudyGoalsScreen(latestState.value,vm,latestNow.value)}
+                    composable("calendar"){com.studyapp.android.features.study.ui.StudyCalendarScreen(latestState.value,latestNow.value){nav.navigate(it)}}
                     composable("ai-profile"){com.studyapp.android.features.ai.ui.AiProfileScreen(latestState.value,vm)}
                     composable("ai"){ConvenienceGate(vm){com.studyapp.android.features.ai.ui.AiScreen(latestState.value,vm){nav.navigate(it)}}}
                     composable("drafts"){com.studyapp.android.features.notes.ui.SavedDraftsScreen(vm){nav.navigate(it)}}
@@ -177,6 +199,7 @@ import com.studyapp.android.core.StudyTheme
                     composable("question/{quizId}/{questionId}?draft={draft}",arguments=listOf(navArgument("draft"){defaultValue=""})) { e -> QuestionEditorScreen(e.arguments?.getString("quizId").orEmpty(),e.arguments?.getString("questionId") ?: "new",latestState.value,vm,draftId=e.arguments?.getString("draft")?.takeIf {it.isNotBlank()},openCopy={id->nav.navigate("quiz/${android.net.Uri.encode(id)}"){popUpTo(e.destination.id){inclusive=true};launchSingleTop=true}}) { nav.popBackStack() } }
                     composable("attempt/{id}") { e -> AttemptScreen(e.arguments?.getString("id") ?: "", latestState.value, vm, latestNow.value) { nav.navigate(it) } }
                 }
+            }
             }
         }
         val exportWarnings by vm.exportWarnings.collectAsStateWithLifecycle()

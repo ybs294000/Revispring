@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.studyapp.android.features.library.ui
 
 import com.studyapp.android.features.app.*
@@ -13,6 +15,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -28,6 +34,15 @@ import kotlinx.serialization.encodeToString
     val subjects = state.library.subjects.filter { it.archived == archived && it.name.contains(search, true) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { PageTitle("Your library", "Make room for what you want to learn.") }
+        if(!state.preferences.onboardingComplete)item {OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(12.dp)){
+            Text("Start with a small study session",style=MaterialTheme.typography.titleMedium)
+            Text("Explore the tools, optional permissions and backup choices.")
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                TextButton({open("getting-started")}){Text("Quick tour & examples")}
+                TextButton({vm.preferences {it.copy(onboardingComplete=true)}}){Text("Dismiss welcome")}
+            }
+        }}}
+
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { add = true }) { Text("New subject") }
             OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Import") }
@@ -75,7 +90,26 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
     var edit by remember { mutableStateOf(false) }
     var chapterDialog by remember { mutableStateOf(false) }; var chapterEdit by remember { mutableStateOf<Chapter?>(null) }
     var manageChapters by remember { mutableStateOf(false) }
-    var create by remember { mutableStateOf(false) }; var generate by remember { mutableStateOf(false) }
+    var create by remember { mutableStateOf(false) }; var generate by rememberSaveable(id) { mutableStateOf(false) }
+    var generatedTarget by rememberSaveable(id){mutableStateOf<String?>(null)}
+    val generating by vm.busy.collectAsStateWithLifecycle()
+    val draftsChanged by vm.editors.changes.collectAsStateWithLifecycle()
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateAsState()
+    LaunchedEffect(generatedTarget,draftsChanged,generating,lifecycleState){
+        val target=generatedTarget ?: return@LaunchedEffect
+        if(lifecycleState!=Lifecycle.State.RESUMED)return@LaunchedEffect
+        try {
+            val ready=vm.editors.list().drafts.singleOrNull {it.draft.kind==com.studyapp.engine.EditorKind.NOTE && it.draft.target.id==target}
+            if(ready!=null){
+                generatedTarget=null;generate=false
+                val draft=ready.draft
+                open("note-edit/${android.net.Uri.encode(draft.parent.id)}/${android.net.Uri.encode(draft.target.id)}?create=true&draft=${android.net.Uri.encode(draft.id)}")
+            }else if(!generating){generatedTarget=null;if(vm.message.value==null)vm.message.value="Sheet generation was interrupted. Try again or check Saved drafts."}
+        }catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}catch(_:Exception){
+            generatedTarget=null;vm.message.value="Could not open the prepared sheet. Its private draft was kept; check Saved drafts."
+        }
+    }
     var search by rememberSaveable(id, category) { mutableStateOf("") }
     val chapters = state.library.chapters.filter { it.subjectId == id }
     val study = state.library.study
@@ -153,21 +187,25 @@ enum class StudyCategory(val label: String) { QUIZZES("Quizzes"), DECKS("Flashca
             SwitchRow("Import existing due dates", keepAnkiSchedule, "Off starts a fresh native schedule. On maps common due dates/intervals; Revispring does not run Anki's FSRS algorithm. Existing local progress is never reset by reimport.") { keepAnkiSchedule = it }
         }
     }, confirmButton = { TextButton({ ankiUnit = selectedChapter; ankiOptions = false; importAnki.launch(arrayOf("*/*")) }) { Text("Choose .apkg file") } }, dismissButton = { TextButton({ ankiOptions = false }) { Text("Cancel") } })
-    if (generate) SheetGenerator(subject.name, { generate = false }) { title, notes, cards, qa, quizzes ->
-        vm.generateSheet(id, selectedChapter, title, notes, cards, qa, quizzes) { noteId -> generate = false; open("note-edit/$id/$noteId?create=true&sheet=true&chapter=${selectedChapter.orEmpty()}") }
+    if(generate)SheetGenerator(subject.name,generating,{generate=false}){title,notes,cards,qa,quizzes->
+        val target=com.studyapp.engine.newId();generatedTarget=target
+        vm.generateSheet(target,id,selectedChapter,title,notes,cards,qa,quizzes)
     }
 }
 @Composable private fun StudySourceCard(title: String, detail: String, onClick: () -> Unit) {
     ElevatedCard(onClick, Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(title, style = MaterialTheme.typography.titleLarge); Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 }
-@Composable private fun SheetGenerator(subject: String, dismiss: () -> Unit, generate: (String, Boolean, Boolean, Boolean, Boolean) -> Unit) {
-    var title by rememberSaveable { mutableStateOf("Revision · $subject".take(300)) }
-    var notes by remember { mutableStateOf(true) }; var cards by remember { mutableStateOf(true) }; var qa by remember { mutableStateOf(true) }; var quizzes by remember { mutableStateOf(true) }
-    AlertDialog(onDismissRequest = dismiss, title = { Text("Build a revision sheet") }, text = {
+@Composable private fun SheetGenerator(subject: String,busy:Boolean, dismiss: () -> Unit, generate: (String, Boolean, Boolean, Boolean, Boolean) -> Unit) {
+    var title by rememberSaveable { mutableStateOf(com.studyapp.engine.DraftForms.label("Revision · $subject",300)) }
+    var notes by rememberSaveable { mutableStateOf(true) }; var cards by rememberSaveable { mutableStateOf(true) }; var qa by rememberSaveable { mutableStateOf(true) }; var quizzes by rememberSaveable { mutableStateOf(true) }
+    var inputError by remember {mutableStateOf<String?>(null)}
+    AlertDialog(onDismissRequest = {if(!busy)dismiss()}, title = { Text("Build a revision sheet") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            OutlinedTextField(title, { title = it.take(300) }, label = { Text("Sheet title") })
+            OutlinedTextField(title, {if(it.length<=4096){title=it;inputError=null}else inputError="Title input is too long. Your previous text was kept."}, enabled=!busy,label = { Text("Sheet title") },isError=title.length>300 || inputError!=null)
+            if(title.length>300)Text("Use at most 300 characters for the sheet title.",color=MaterialTheme.colorScheme.error)
+            inputError?.let {Text(it,color=MaterialTheme.colorScheme.error)}
             Text("Creates an editable snapshot from this subject and selected chapter. Review the generated text before saving.")
             SwitchRow("Notes", notes) { notes = it }; SwitchRow("Flashcards", cards) { cards = it }; SwitchRow("Q&A model answers", qa) { qa = it }; SwitchRow("Quiz answers & explanations", quizzes) { quizzes = it }
         }
-    }, confirmButton = { TextButton({ generate(title.trim(), notes, cards, qa, quizzes) }, enabled = title.isNotBlank() && (notes || cards || qa || quizzes)) { Text("Generate") } }, dismissButton = { TextButton(dismiss) { Text("Cancel") } })
+    }, confirmButton = { TextButton({ generate(title.trim(), notes, cards, qa, quizzes) }, enabled = !busy && title.isNotBlank() && title.length<=300 && (notes || cards || qa || quizzes)) { Text("Generate") } }, dismissButton = { TextButton(dismiss,enabled=!busy) { Text("Cancel") } })
 }

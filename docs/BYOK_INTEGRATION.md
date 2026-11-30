@@ -48,3 +48,10 @@ Two raw API37 Sky/dark captures were inspected (send preview and saved-result st
 
 
 Final local checkpoint: see the 2026-11-29 optional-BYOK entry in VERIFICATION.md. The direct open-content action, visible numerical/typed/keyword preview metadata and strict private UTF-8 decoding now pass the expanded 18-check-per-device suite. Lint passes with zero errors and twelve warnings. Live-provider acceptance and full remaining Phase Six work are pending.
+
+
+## Live acceptance update — 2026-11-30
+
+The earlier pending-key entries above are historical. User-authorized synthetic NOTE generation passed through the compiled actual transport on the host. Real synthetic QUIZ generation passed on Android API26 and API37, including Android TLS, Keystore reopen, frozen selected-only text, strict validation, explicit Room save/receipt and independent grading. Keys were forgotten afterward; an exposed conversation key must be revoked by its owner. No live billing or all-task/physical-device claim follows.
+
+A live response exposed ambiguous wide quiz fields: an answer index appeared as answer text while the correct-index list was empty. It was rejected without saving. Eight type-specific strict schema branches now remove irrelevant fields; SINGLE has correctIndex and TRUE_FALSE has truth. Alias conversion is narrow, legacy valid output stays readable, conflicting/wrong primitive values reject, and the captured synthetic malformed output remains rejected by a regression fixture. See VERIFICATION.md's Live Groq BYOK acceptance entry for exact hashes, 362 JVM tests, two native completion receipts, test-runner collection limitations and build/lint logs. The checked source is commit eb256f3; the live test requires explicit -PliveGroqSmoke=true and is absent from default tests/releases. Later source changes require their own regression and final artifact checks.

@@ -40,6 +40,8 @@ import javax.inject.Inject
     private val images: ImageStorage,
     private val occlusionRenderer: OcclusionRenderer,
     private val maintenance: StorageMaintenance,
+    val storageUsage:StorageUsageRepository,
+    val widgets:com.studyapp.android.core.StudyWidgetController,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val documentPositions=linkedMapOf<String,Int>()
@@ -75,7 +77,7 @@ import javax.inject.Inject
     val busy = MutableStateFlow(false)
     private var operations = 0
     private fun begin() { operations++; busy.value = true }
-    private fun end() { operations--; busy.value = operations > 0 }
+    private fun end() { operations--; busy.value = operations > 0; if(operations==0)widgets.refresh() }
     val exportWarnings = MutableStateFlow<List<String>>(emptyList())
     val pendingImport = MutableStateFlow<StudyPack?>(null)
     val pendingMediaCount = MutableStateFlow(0)
@@ -452,17 +454,9 @@ import javax.inject.Inject
         }
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("Unable to write file")
     }
-    fun generateSheet(subjectId: String, chapterId: String?, title: String, notes: Boolean, cards: Boolean, qa: Boolean, quizzes: Boolean, done: (String) -> Unit) = result({
-        val pack = repository.snapshot()
-        val sources = mutableListOf<SheetSource>()
-        if (notes) pack.notes.filter { it.subjectId == subjectId && !it.sheet && (chapterId == null || it.chapterId == chapterId) }.forEach { sources += SheetSource(it.id, it.title, it.markdown) }
-        if (cards) pack.decks.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { deck -> deck.cards.forEach { sources += SheetSource(it.id, it.front, it.back) } }
-        if (qa) pack.qaBanks.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { bank -> bank.questions.forEach { sources += SheetSource(it.id, it.prompt, it.answer) } }
-        if (quizzes) pack.quizzes.filter { it.subjectId == subjectId && (chapterId == null || it.chapterId == chapterId) }.forEach { quiz -> quiz.questions.forEach { q -> sources += SheetSource(q.id, q.prompt, QuestionText.correct(q) + "\n\n" + q.explanation) } }
-        require(sources.any { it.body.isNotBlank() }) { "No text found in the selected content" }
-        val sheet = RevisionSheets.build(title, sources)
-        Note(subjectId = subjectId, chapterId = chapterId, title = title, markdown = sheet.markdown, sheet = true, sourceIds = sheet.sourceIds).also { it.validate();editors.prepareGenerated(it) }
-    }) { note -> noteDrafts[note.id] = note; done(note.id) }
+    fun generateSheet(target:String,subjectId:String,chapterId:String?,title:String,notes:Boolean,cards:Boolean,qa:Boolean,quizzes:Boolean)=result({
+        editors.generateSheet(target,subjectId,chapterId,title,notes,cards,qa,quizzes)
+    },"sheet:$target"){ /* The private journal drives navigation in the current resumed UI owner. */ }
     fun importCards(uri: Uri, deckId: String) = task("Cards imported") {
         val cards = FlashcardCsv.decode(read(uri)); val deck = repository.snapshot().decks.find { it.id == deckId } ?: error("Deck no longer exists")
         learning.save(deck.copy(cards = deck.cards + cards))
@@ -473,6 +467,7 @@ import javax.inject.Inject
         learning.save(Note(subjectId = subjectId, chapterId = chapterId, title = name?.substringBeforeLast('.')?.take(300)?.takeIf { it.isNotBlank() } ?: "Imported note", markdown = body, sheet = sheet))
     }
 
+    fun addSampleLibrary()=task("Sample library added"){repository.import(SampleLibrary.create(System.currentTimeMillis()))}
     fun demo() = task("Sample quiz added") {
         val s = Subject(name = "A little curiosity")
         val q = Quiz(subjectId = s.id, title = "Everyday science", description = "A short sample to explore the quiz experience.", questions = listOf(

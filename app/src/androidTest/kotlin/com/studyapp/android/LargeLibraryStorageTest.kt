@@ -37,7 +37,7 @@ import org.junit.runner.RunWith
             val images = ImageStorage(context); val bundles=BundleFiles(context,images)
             val file = timed("backupMs") { bundles.export(edited) }
             try { timed("backupReadbackMs") { file.inputStream().use { input -> bundles.preview(input).use { assertEquals(edited,it.pack) } } } } finally { file.delete() }
-            timed("cleanupMs") { StorageMaintenance(db,repository,images).clean() }
+            timed("cleanupMs") { StorageMaintenance(db,repository,images,com.studyapp.android.features.ai.AiJobStore(context)).clean() }
             assertEquals(cards,repository.snapshot().decks.single().cards)
             val json = "{\"cards\":10000,\"api\":${android.os.Build.VERSION.SDK_INT},\"timingsMs\":${times.entries.joinToString(prefix="{",postfix="}") { "\"${it.key}\":${it.value}" }}}"
             androidx.test.platform.io.PlatformTestStorageRegistry.getInstance().openOutputFile("large-library.json").use { it.write(json.toByteArray()) }

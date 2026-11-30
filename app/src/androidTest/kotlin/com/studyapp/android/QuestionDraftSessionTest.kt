@@ -81,9 +81,9 @@ import java.io.File
         withContext(Dispatchers.IO){repo.save(quiz.copy(questions=listOf(question.copy(explanation="![Figure](media:${image.id})"))),100);images.releaseLease("seed")}
         val session=open();main {session.editQuestion("explanation"){it.copy(question=it.question.copy(explanation="Removed visible diagram"))}}
         waitFor {session.state.value.persistedRevision==session.state.value.record.text.revision}
-        withContext(Dispatchers.IO){repo.save(quiz,200);assertEquals(0,StorageMaintenance(db,repo,images).clean().media.removed);assertNotNull(images.readVerified(image.id))}
+        withContext(Dispatchers.IO){repo.save(quiz,200);assertEquals(0,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(ctx)).clean().media.removed);assertNotNull(images.readVerified(image.id))}
         main {session.discard()};waitFor {session.state.value.completed}
-        withContext(Dispatchers.IO){assertEquals(1,StorageMaintenance(db,repo,images).clean().media.removed)}
+        withContext(Dispatchers.IO){assertEquals(1,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(ctx)).clean().media.removed)}
     }
     @Test fun quizMetadataWritesRetainLatestQuestionsAndRejectStaleSettings():Unit=runBlocking {
         withContext(Dispatchers.IO){

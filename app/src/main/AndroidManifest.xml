@@ -14,6 +14,10 @@
         <service tools:ignore="ExportedService" android:name=".features.audio.AudioPlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
         </service>
+        <receiver android:name=".core.StudyWidget" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/study_widget_info" />
+        </receiver>
         <receiver android:name=".core.TimerAlarmReceiver" android:exported="false" />
         <receiver android:name=".core.TimerRescheduleReceiver" android:exported="false">
             <intent-filter>

@@ -1,0 +1,5 @@
+<resources>
+    <color name="study_widget_background">#10141B</color>
+    <color name="study_widget_foreground">#E2E6EE</color>
+    <color name="study_widget_accent">#A7C8FF</color>
+</resources>

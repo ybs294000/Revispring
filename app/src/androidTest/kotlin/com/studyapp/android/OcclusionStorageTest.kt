@@ -84,7 +84,7 @@ import java.io.File
         try {
             val repo=StudyRepository(db);repo.save(Subject("s","Science"));ContentRepository(db,repo).save(deck,100);images.releaseLease("draft")
             val ids=setOf(asset.id)+masks.maskedImages.values;val originals=ids.associateWith {images.readVerified(it)!!.file.readBytes()}
-            ContentRepository(db,repo).delete(LearningKind.FLASHCARD,"d");assertEquals(0,StorageMaintenance(db,repo,images).clean().media.removed)
+            ContentRepository(db,repo).delete(LearningKind.FLASHCARD,"d");assertEquals(0,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(source)).clean().media.removed)
             val deleted=repo.snapshot();assertTrue(deleted.decks.isEmpty());assertEquals(ids,StudyBundle.mediaIds(deleted))
             ids.forEach {assertNotNull(images.readVerified(it))}
             val exported=BundleFiles(source,images).export(deleted);val destination=context("trash-destination");val targetImages=ImageStorage(destination);val bundles=BundleFiles(destination,targetImages)
@@ -95,7 +95,7 @@ import java.io.File
                 ids.forEach {assertArrayEquals(originals.getValue(it),targetImages.readVerified(it)!!.file.readBytes())}
             }}} finally {exported.delete()}
             RecoveryRepository(db,repo).purge(deleted.workspace.trash.single().id,"purge-masks",400)
-            assertEquals(3,StorageMaintenance(db,repo,images).clean().media.removed);ids.forEach {assertNull(images.readVerified(it))}
+            assertEquals(3,StorageMaintenance(db,repo,images,com.studyapp.android.features.ai.AiJobStore(source)).clean().media.removed);ids.forEach {assertNull(images.readVerified(it))}
         }finally{targetDb.close();db.close()}
     }
 
