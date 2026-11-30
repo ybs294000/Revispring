@@ -43,7 +43,8 @@ import org.junit.runner.RunWith
         assertFalse(File(root,"play-purchase.bin").exists())
         if (!BuildConfig.PLAY_SDK_INCLUDED) {
             try { Class.forName("com.android.billingclient.api.BillingClient"); fail("Play SDK must be absent from the beta") } catch (_: ClassNotFoundException) { }
-            assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED,app.checkSelfPermission(android.Manifest.permission.INTERNET))
+            // Optional BYOK requires Internet independently of the excluded Billing SDK.
+            assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED,app.checkSelfPermission(android.Manifest.permission.INTERNET))
             assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED,app.checkSelfPermission("com.android.vending.BILLING"))
         }
     }

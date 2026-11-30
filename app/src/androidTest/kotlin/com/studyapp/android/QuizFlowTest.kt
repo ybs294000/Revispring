@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
     @get:Rule val rule = createAndroidComposeRule<MainActivity>(ComposeUiTestConfig())
     @Before fun clean() {
         val deps = EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(), TestDependencies::class.java)
-        runBlocking(kotlinx.coroutines.Dispatchers.IO) { deps.database().clearAllTables() }
+        runBlocking(kotlinx.coroutines.Dispatchers.IO) { deps.database().clearAllTables();EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(),com.studyapp.android.core.ReminderDependencies::class.java).settings().update {com.studyapp.engine.Preferences(onboardingComplete=true)} }
         rule.runOnIdle {
             rule.activity.currentFocus?.clearFocus()
             androidx.core.view.WindowCompat.getInsetsController(rule.activity.window, rule.activity.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
         waitFor("Try a sample quiz")
     }
     private fun waitFor(text: String) {
-        try { rule.waitUntil(15000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
+        try { rule.waitUntil(15000) { if(rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(text))};rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
         catch (error: Throwable) {
             System.err.println("WAITING FOR: $text\n" + rule.onRoot(useUnmergedTree = true).printToString())
             val deps = EntryPointAccessors.fromApplication(ApplicationProvider.getApplicationContext(), TestDependencies::class.java)
@@ -36,7 +36,7 @@ import org.junit.runner.RunWith
         }
     }
     @Test fun sampleQuizCompletesAndHistoricalReviewIsReadable() {
-        rule.onNodeWithText("Try a sample quiz").performClick()
+        rule.onNodeWithText("Try a sample quiz").performScrollTo().assertIsDisplayed().performClick()
         waitFor("A little curiosity")
         rule.onNodeWithText("A little curiosity").performClick()
         waitFor("Everyday science")

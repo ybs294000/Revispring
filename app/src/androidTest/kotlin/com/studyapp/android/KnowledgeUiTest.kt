@@ -92,13 +92,40 @@ import kotlin.time.Duration.Companion.minutes
         waitText("Reference note · Note");click("Reference note · Note");input("Relationship note (optional)","Read after this",false)
         recreate();waitText("Relationship note (optional)");rule.onNode(hasText("Relationship note (optional)") and hasSetTextAction()).assert(hasText("Read after this"));click("Save relationship",false)
         rule.waitUntil(30000){runBlocking(Dispatchers.IO){deps.repository().snapshot().workspace.knowledge.relations.size==1}}
-        click("Show concept map");show(hasContentDescription("Concept map. All connected items have labelled controls below."))
-        rule.onNodeWithContentDescription("Concept map. All connected items have labelled controls below.").performScrollTo();healthyWindow()
-        if(android.os.Build.VERSION.SDK_INT>=37 && androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("capturePhaseSixScreenshots")=="true") {
-            rule.mainClock.advanceTimeBy(5000);rule.waitForIdle();rule.onNodeWithContentDescription("Concept map. All connected items have labelled controls below.").performScrollTo()
-            rule.waitUntil(10000){rule.onAllNodesWithText("Relationship updated").fetchSemanticsNodes().isEmpty()};PhaseSixScreenshots.capture("phase6-knowledge-map.png")
+        rule.waitUntil(30000){rule.onAllNodesWithText("Save relationship").fetchSemanticsNodes().isEmpty()}
+        click("Show concept map")
+        rule.mainClock.advanceTimeBy(1000)
+        val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun nativeNode(text:String):android.view.accessibility.AccessibilityNodeInfo {
+            val deadline=android.os.SystemClock.elapsedRealtime()+30000
+            var searches=0
+            do {
+                rule.mainClock.advanceTimeByFrame()
+                NativeAccessibility.find(automation,text)?.let {return it}
+                val direction=if((searches++/6)%2==0)android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                val root=automation.rootInActiveWindow
+                val pending=java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>();if(root!=null)pending.add(root)
+                var scrolled=false;var visited=0
+                while(pending.isNotEmpty() && visited++<10000){val node=pending.removeFirst()
+                    if(node.isScrollable && node.isVisibleToUser && node.performAction(direction)){scrolled=true;break}
+                    for(i in 0 until node.childCount)node.getChild(i)?.let(pending::addLast)
+                }
+                if(scrolled)rule.mainClock.advanceTimeBy(500)
+                Thread.sleep(if(scrolled)150 else 50)
+            }while(android.os.SystemClock.elapsedRealtime()<deadline)
+            val fd=automation.executeShellCommand("screencap -p /data/local/tmp/phase6-graph-failure.png");fd.close()
+            val root=automation.rootInActiveWindow;val collected=mutableListOf<String>()
+            fun collect(node:android.view.accessibility.AccessibilityNodeInfo){if(collected.size>=1000)return;collected+="${node.text}:${node.contentDescription}:visible=${node.isVisibleToUser}:scroll=${node.isScrollable}";for(i in 0 until node.childCount)node.getChild(i)?.let(::collect)}
+            if(root!=null)collect(root)
+            error("Visible accessibility node unavailable: $text; font=${context.resources.configuration.fontScale}; nodes="+collected.joinToString(" | "))
         }
-        click("View Reference note");waitText("Reference note");click("Open content");waitText("Record reading")
+        fun nativeClick(text:String){var node=nativeNode(text);repeat(8){if(node.isClickable){assertTrue(node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK));return};node=node.parent ?: error("No clickable parent: $text")};error("No clickable control: $text")}
+        val canvas=nativeNode("Concept map. All connected items have labelled controls below.")
+        val bounds=android.graphics.Rect();canvas.getBoundsInScreen(bounds);assertTrue(bounds.width()>0 && bounds.height()>0)
+        healthyWindow();PhaseSixScreenshots.capture("phase6-knowledge-map.png")
+        nativeClick("View Reference note");nativeNode("Reference note");nativeClick("Open content");nativeNode("Record reading");nativeNode("Osmosis and transport.")
+        val saved=runBlocking(Dispatchers.IO){deps.repository().snapshot().workspace.knowledge.relations.single()}
+        assertEquals("Read after this",saved.label);assertEquals(setOf("n","other"),setOf(saved.from.id,saved.to.id))
     }
     @Test fun chapterShortcutOpensItsSelectedFolderAndSurvivesRecreation(){
         runBlocking(Dispatchers.IO){knowledge.favourite(ContentRef(ContentKind.UNIT,"u"),false,true)}

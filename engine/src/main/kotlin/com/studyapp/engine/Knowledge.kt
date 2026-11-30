@@ -98,10 +98,10 @@ object KnowledgeEdits {
 
 /** Text/Anki interchange cannot represent native authored relationships or unified tags. */
 object KnowledgeTransfer {
-    fun warnings(pack:StudyPack,refs:Set<ContentRef>):List<String> {
+    fun warnings(pack:StudyPack,refs:Set<ContentRef>,cardTagsIncluded:Boolean=false):List<String> {
         val k=pack.workspace.knowledge
-        val tagged=k.tags.any {it.ref in refs && it.tags.isNotEmpty()} || pack.notes.any {ContentRef(ContentKind.NOTE,it.id) in refs && it.tags.isNotEmpty()}
+        val tagged=k.tags.any {it.ref in refs && it.tags.isNotEmpty() && (!cardTagsIncluded || it.ref.kind!=ContentKind.CARD)} || pack.notes.any {ContentRef(ContentKind.NOTE,it.id) in refs && it.tags.isNotEmpty()}
         val linked=k.relations.any {it.from in refs || it.to in refs}
-        return if(tagged || linked)listOf("Unified tags and content relationships are not included in this text/Anki format. Use StudyApp JSON or ZIP to preserve them; personal shortcuts are excluded from sharing.") else emptyList()
+        return if(tagged || linked)listOf(if(cardTagsIncluded)"Inherited content tags and relationships are not included in Anki. Direct card tags are included. Use StudyApp JSON or ZIP for native metadata; personal shortcuts are excluded from sharing." else "Unified tags and content relationships are not included in this text format. Use StudyApp JSON or ZIP to preserve them; personal shortcuts are excluded from sharing.") else emptyList()
     }
 }

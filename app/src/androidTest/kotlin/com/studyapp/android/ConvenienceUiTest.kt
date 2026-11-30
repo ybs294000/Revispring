@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
     private val deps get() = EntryPointAccessors.fromApplication(context,TestDependencies::class.java)
     @Before fun prepare() = runBlocking(Dispatchers.IO) {
         deps.database().clearAllTables()
-        EntryPointAccessors.fromApplication(context,ReminderDependencies::class.java).settings().update { Preferences() }
+        EntryPointAccessors.fromApplication(context,ReminderDependencies::class.java).settings().update { Preferences(onboardingComplete=true) }
         deps.repository().save(Subject("one","Biology")); deps.repository().save(Subject("two","Chemistry")); deps.repository().save(Chapter("unit","two","Cells"))
         deps.repository().save(Quiz("quiz","one",title = "Practice exam",questions = listOf(Question("question",prompt = "What is four?",options = listOf(Option("a","4"),Option("b","3")),correctIds = setOf("a")))))
         deps.content().save(Deck("deck","one",title = "Recall cards",cards = listOf(Flashcard("card","Cell?","Life"))),1000)
@@ -34,11 +34,13 @@ import org.junit.runner.RunWith
     }
     private fun click(text: String) {
         val matcher = hasText(text) and hasClickAction() and isEnabled()
-        rule.waitUntil(30000) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty() }
-        if (rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(matcher)
+        rule.waitUntil(30000) {
+            if(rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(matcher)}
+            rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+        }
         val node = rule.onNode(matcher)
         if (runCatching { node.assertIsDisplayed() }.isFailure) node.performScrollTo()
-        node.performClick()
+        node.assertIsDisplayed().performClick()
     }
     @Test fun presetEditorRecreatesAndStartingQuizSnapshotsTheSelectedConfiguration() {
         rule.waitUntil(30000) { rule.onAllNodesWithText("Biology").fetchSemanticsNodes().isNotEmpty() }

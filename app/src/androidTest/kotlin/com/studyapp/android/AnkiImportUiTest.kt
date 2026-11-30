@@ -118,7 +118,7 @@ import org.junit.runner.RunWith
                 assertEquals(1, result.pack.decks.sumOf { it.cards.size })
                 assertTrue(result.pack.decks.single().cards.single().front.contains("frac"))
             } }
-            rule.waitUntil(10000) { rule.onAllNodesWithText("Anki export details").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10000) { rule.onAllNodesWithText("Export details").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithText("Done").performClick()
         } finally { file.delete() }
     }

@@ -50,4 +50,14 @@ class CardTagsTest {
         assertThrows(IllegalArgumentException::class.java){KnowledgeTags.validate(tags)}
         assertThrows(IllegalArgumentException::class.java){CardTags.validate(tags+"one-more")}
     }
+
+    @Test fun ankiWarningsDistinguishIncludedCardTagsFromOmittedInheritedMetadata(){
+        val p=pack();val direct=KnowledgeEdits.tags(p,ref,listOf("biology","cells"),listOf("exam"),100)
+        val refs=ContentCatalog.refs(direct)
+        assertTrue(KnowledgeTransfer.warnings(direct,refs,cardTagsIncluded=true).isEmpty())
+        assertTrue(KnowledgeTransfer.warnings(direct,refs).single().contains("text format"))
+        val inherited=KnowledgeEdits.tags(direct,ContentRef(ContentKind.SUBJECT,"subject"),emptyList(),listOf("Science"),101)
+        val warning=AnkiExport.plan(inherited,setOf("deck"),emptyMap(),false,102).warnings
+        assertTrue(warning.any {it.contains("Direct card tags are included")})
+    }
 }

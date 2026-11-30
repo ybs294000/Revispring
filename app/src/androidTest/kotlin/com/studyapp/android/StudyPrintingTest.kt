@@ -71,6 +71,7 @@ import kotlin.time.Duration.Companion.minutes
         return found!!
     }
     private fun click(node:android.view.accessibility.AccessibilityNodeInfo){
+        if(node.isClickable && node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return
         val bounds=Rect();node.getBoundsInScreen(bounds);assertFalse("System control has no touch bounds",bounds.isEmpty)
         val now=SystemClock.uptimeMillis()
         for(action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
@@ -105,8 +106,14 @@ import kotlin.time.Duration.Companion.minutes
             click(waitNode("Downloads destination"){it.text?.toString()=="Downloads" && it.isVisibleToUser && it.viewIdResourceName?.endsWith(":id/title")==true})
             val filename=waitNode("PDF file name"){it.isEditable && it.isVisibleToUser}
             assertTrue(filename.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply {putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,name)}))
-            click(waitNode("Save PDF"){it.viewIdResourceName?.endsWith(":id/action_menu_save")==true || (it.text?.toString().equals("Save",true) && it.isClickable)})
-            rule.waitUntil(30000){shell("stat -c %s $shared").toString(Charsets.UTF_8).trim().toLongOrNull()?.let {it>1000}==true}
+            waitNode("Committed PDF file name"){it.isEditable && it.text?.toString()==name}
+            click(waitNode("Save PDF"){it.isEnabled && (it.viewIdResourceName?.endsWith(":id/action_menu_save")==true || (it.text?.toString().equals("Save",true) && it.isClickable))})
+            try {rule.waitUntil(30000){shell("stat -c %s $shared").toString(Charsets.UTF_8).trim().toLongOrNull()?.let {it>1000}==true}}
+            catch(error:Throwable){
+                shell("screencap -p /data/local/tmp/phase6-print-output-failure.png")
+                System.err.println("PDF output missing; session=${value.status}; job=${job.info.state}; controls="+nodes().joinToString(" | "){"${it.viewIdResourceName}:${it.text}:${it.contentDescription}"}.take(12000)+"; Downloads="+shell("ls -lt /sdcard/Download").toString(Charsets.UTF_8).take(4000))
+                throw error
+            }
             output.writeBytes(shell("cat $shared"));assertTrue(output.length()>1000)
             ParcelFileDescriptor.open(output,ParcelFileDescriptor.MODE_READ_ONLY).use {fd->PdfRenderer(fd).use {pdf->
                 assertTrue(pdf.pageCount in 1..3)
