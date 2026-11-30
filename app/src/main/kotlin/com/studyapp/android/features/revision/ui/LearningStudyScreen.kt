@@ -57,7 +57,7 @@ import kotlinx.serialization.encodeToString
     Text(item.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     RichContent(item.prompt, style = MaterialTheme.typography.headlineSmall)
     item.frontAudio?.let { CardAudioPlayer(it, vm, "Play question audio") }
-    if ((item.kind == LearningKind.QA || item.typed != null) && !revealed) OutlinedTextField(response, { response = it.take(20_000) }, label = { Text(if(item.typed != null) "Type your answer" else "Your recall (optional)") }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth())
+    if ((item.kind == LearningKind.QA || item.typed != null) && !revealed) BoundedTextField(response, { response = it }, label = { Text(if(item.typed != null) "Type your answer" else "Your recall (optional)") }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth(),maxCharacters=20_000)
     if (!revealed && item.hint.isNotBlank()) {
         if (hint) RichContent("Hint: ${item.hint}") else TextButton({ hint = true }) { Text("Show hint") }
     }

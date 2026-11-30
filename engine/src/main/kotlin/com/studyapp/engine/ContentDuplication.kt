@@ -64,7 +64,8 @@ object ContentDuplication {
         }
         val subjectId=(result.quizzes.map {it.subjectId}+result.decks.map {it.subjectId}+result.notes.map {it.subjectId}+result.qaBanks.map {it.subjectId}).single()
         val unit=(result.quizzes.map {it.chapterId}+result.decks.map {it.chapterId}+result.notes.map {it.chapterId}+result.qaBanks.map {it.chapterId}).single()
-        val tags=pack.workspace.knowledge.tags.mapNotNull {v->mapping[v.ref]?.let {v.copy(ref=it)}}
+        val originals=CardTags.index(pack);val overrides=pack.workspace.knowledge.tags.associate {it.ref to it.tags}
+        val tags=mapping.mapNotNull {(old,next)->val own=overrides[old] ?: originals[old].orEmpty();if(old.kind!=ContentKind.NOTE && own.isNotEmpty())ContentTags(next,own) else null}
         val relations=pack.workspace.knowledge.relations.mapNotNull {v->val from=mapping[v.from];val to=mapping[v.to];if(from==null || to==null)null else v.copy(id=allocate(),from=from,to=to).normalized()}
         val assets=AudioCards.cues(result).values.map {it.assetId}.toSet()
         result=result.copy(subjects=pack.subjects.filter {it.id==subjectId},chapters=pack.chapters.filter {it.id==unit},workspace=StudyWorkspace(attachments=pack.workspace.attachments.filter {it.id in assets},knowledge=KnowledgeState(tags=tags,relations=relations)))

@@ -65,7 +65,7 @@ import java.time.ZoneId
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SessionKind.entries.forEach { k -> FilterChip(kind == k, { kind = k; minutes = (if (k == SessionKind.FOCUS) state.preferences.focusMinutes else state.preferences.breakMinutes).toString() }, label = { Text(if (k == SessionKind.FOCUS) "Focus" else "Break") }) } }
             SubjectPicker(state.library.subjects, subject) { subject = it }
-            OutlinedTextField(goal, { goal = it.take(1000) }, label = { Text("Session goal (optional)") }, modifier = Modifier.fillMaxWidth())
+            BoundedTextField(goal, { goal = it }, label = { Text("Session goal (optional)") }, modifier = Modifier.fillMaxWidth(),maxCharacters=1000)
             NumberField("Minutes (0 = stopwatch, up to 480)", minutes, { minutes = it })
             Text("Pause when you stop studying. Time continues while the app is in the background and survives a restart.", style = MaterialTheme.typography.bodySmall)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -99,9 +99,9 @@ import java.time.ZoneId
         } else {
             if (state.preferences.reflections || session.reflection != null) {
                 HorizontalDivider(); Text("A moment to reflect", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(worked, { worked = it.take(4000) }, label = { Text("What worked?") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(difficult, { difficult = it.take(4000) }, label = { Text("What was difficult?") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(next, { next = it.take(4000) }, label = { Text("Next step") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                BoundedTextField(worked, { worked = it }, label = { Text("What worked?") }, minLines = 2, modifier = Modifier.fillMaxWidth(),maxCharacters=4000)
+                BoundedTextField(difficult, { difficult = it }, label = { Text("What was difficult?") }, minLines = 2, modifier = Modifier.fillMaxWidth(),maxCharacters=4000)
+                BoundedTextField(next, { next = it }, label = { Text("Next step") }, minLines = 2, modifier = Modifier.fillMaxWidth(),maxCharacters=4000)
                 Text("How did it feel? $feeling / 5")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (1..5).forEach { value -> FilterChip(feeling == value, { feeling = value }, label = { Text("$value") }) } }
                 val nextDate = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().plusDays(1).toString()

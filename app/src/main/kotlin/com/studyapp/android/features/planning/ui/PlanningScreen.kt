@@ -71,7 +71,7 @@ import java.time.*
     var subject by rememberSaveable { mutableStateOf(original?.subjectId) }; var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = dismiss, title = { Text(if (original == null) "New plan task" else "Edit plan task") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(title, { title = it.take(500) }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth())
+            BoundedTextField(title, { title = it }, label = { Text("Task") }, modifier = Modifier.fillMaxWidth(),maxCharacters=500)
             SubjectPicker(state.library.subjects, subject) { subject = it }
             NumberField("Planned minutes (1–480)", minutes, { minutes = it })
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -82,5 +82,5 @@ import java.time.*
 }
 @Composable private fun TextBodyDialog(title: String, initial: String, dismiss: () -> Unit, save: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = { OutlinedTextField(text, { text = it.take(8000) }, minLines = 5, maxLines = 12, modifier = Modifier.fillMaxWidth()) }, confirmButton = { TextButton({ save(text); dismiss() }) { Text("Save") } }, dismissButton = { TextButton(dismiss) { Text("Cancel") } })
+    AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = { BoundedTextField(text, { text = it }, minLines = 5, maxLines = 12, modifier = Modifier.fillMaxWidth(),maxCharacters=8000) }, confirmButton = { TextButton({ save(text); dismiss() }) { Text("Save") } }, dismissButton = { TextButton(dismiss) { Text("Cancel") } })
 }

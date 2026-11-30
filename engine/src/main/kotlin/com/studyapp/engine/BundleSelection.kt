@@ -58,6 +58,6 @@ object SelectedBundle {
             learningStates = if (includeHistory) library.learningStates.filter { it.sourceId in sourceIds } else emptyList(),
             learningEvents = if (includeHistory) library.learningEvents.filter { it.snapshot.sourceId in sourceIds } else emptyList(),
             workspace=workspace.copy(assessments=if(includeHistory)library.workspace.assessments.filter {it.attemptId in attemptIds} else emptyList()),
-        ).let {selected->selected.copy(workspace=selected.workspace.copy(knowledge=library.workspace.knowledge.shared(ContentCatalog.refs(selected))))}.also(Portability::validate)
+        ).let {selected->selected.copy(workspace=selected.workspace.copy(knowledge=library.workspace.knowledge.let {k->val refs=ContentCatalog.refs(selected);val existing=k.tags.map {it.ref}.toSet();val originals=CardTags.index(library);k.copy(tags=k.tags+originals.filter {it.key in refs && it.key !in existing && it.value.isNotEmpty()}.map {ContentTags(it.key,it.value)}).shared(refs)}))}.also(Portability::validate)
     }
 }

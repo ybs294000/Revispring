@@ -68,8 +68,8 @@ import java.time.*
         Surface(Modifier.fillMaxSize()) { Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text("Exam & syllabus",style=MaterialTheme.typography.titleLarge);TextButton({close()}){Text("Close")}}
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(draft.title,{update(draft.copy(title=it.take(300)))},label={Text("Exam title")},modifier=Modifier.fillMaxWidth())
-                OutlinedTextField(draft.date,{update(draft.copy(date=it.take(10)))},label={Text("Exam date (YYYY-MM-DD)")},modifier=Modifier.fillMaxWidth())
+                BoundedTextField(draft.title,{update(draft.copy(title=it))},label={Text("Exam title")},modifier=Modifier.fillMaxWidth(),maxCharacters=300)
+                BoundedTextField(draft.date,{update(draft.copy(date=it))},label={Text("Exam date (YYYY-MM-DD)")},modifier=Modifier.fillMaxWidth(),maxCharacters=10)
                 Text("Exam time");Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({update(draft.copy(startMinute=(draft.startMinute+1380)%1440))}){Text("Earlier hour")}
                     Text("%02d:%02d".format(draft.startMinute/60,draft.startMinute%60))
@@ -83,7 +83,7 @@ import java.time.*
                 draft.topics.forEachIndexed { index, topic ->
                     OutlinedCard { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         fun change(next: SyllabusTopic) {update(draft.copy(topics=draft.topics.map { if(it.id==topic.id) next else it }))}
-                        OutlinedTextField(topic.title,{change(topic.copy(title=it.take(300)))},label={Text("Topic ${index+1}")},modifier=Modifier.fillMaxWidth())
+                        BoundedTextField(topic.title,{change(topic.copy(title=it))},label={Text("Topic ${index+1}")},modifier=Modifier.fillMaxWidth(),maxCharacters=300)
                         var minutes by rememberSaveable(topic.id) { mutableStateOf(topic.estimatedMinutes.toString()) }
                         OutlinedTextField(minutes,{minutes=it;change(topic.copy(estimatedMinutes=it.toIntOrNull() ?: 0))},label={Text("Estimated minutes")},isError=minutes.toIntOrNull()?.let { it !in 1..100000 } ?: true)
                         ChapterPicker(state.library.chapters.filter { it.subjectId==draft.subjectId },topic.unitId){change(topic.copy(unitId=it))}
@@ -97,8 +97,8 @@ import java.time.*
                 draft.milestones.forEach { milestone ->
                     OutlinedCard { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         fun change(next: ExamMilestone){update(draft.copy(milestones=draft.milestones.map { if(it.id==milestone.id) next else it }))}
-                        OutlinedTextField(milestone.title,{change(milestone.copy(title=it.take(300)))},label={Text("Milestone title")})
-                        OutlinedTextField(milestone.date,{change(milestone.copy(date=it.take(10)))},label={Text("Milestone date")})
+                        BoundedTextField(milestone.title,{change(milestone.copy(title=it))},label={Text("Milestone title")},maxCharacters=300)
+                        BoundedTextField(milestone.date,{change(milestone.copy(date=it))},label={Text("Milestone date")},maxCharacters=10)
                         SwitchRow("Completed",milestone.completed){change(milestone.copy(completed=it))}
                         TextButton({update(draft.copy(milestones=draft.milestones.filterNot { it.id==milestone.id }))}){Text("Remove milestone")}
                     } }

@@ -2,6 +2,11 @@ package com.studyapp.android.features.quiz.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,12 +24,13 @@ import kotlinx.coroutines.withContext
 
 @Composable fun PracticeAssessment(q: Question,answer: Answer,save: (Int)->Unit) {
     var percent by rememberSaveable(q.id){mutableStateOf(answer.selfMarkPermille?.let {AssessmentScores.percent(it)}.orEmpty())}
-    OutlinedTextField(percent,{percent=it.take(6)},label={Text("Self-assessment percent (0–100)")},supportingText={Text("Compare your response with the model and rubric. This is your own assessment.")},modifier=Modifier.fillMaxWidth())
+    BoundedTextField(percent,{percent=it},label={Text("Self-assessment percent (0–100)")},supportingText={Text("Compare your response with the model and rubric. This is your own assessment.")},modifier=Modifier.fillMaxWidth(),maxCharacters=6)
     Button({AssessmentScores.parsePercent(percent)?.let(save)},enabled=AssessmentScores.parsePercent(percent)!=null){Text("Record practice self-assessment")}
 }
 private data class ResultView(val result: Result,val answers: Map<String,Answer>,val grades: Map<String,Grade>)
 @Composable fun ResultScreen(a: Attempt,state: AppState,vm: AppViewModel,open: (String)->Unit) {
     val revisions=state.library.workspace.assessments.filter {it.attemptId==a.id}
+    var historyQuestion by rememberSaveable(a.id){mutableStateOf<String?>(null)}
     var original by rememberSaveable(a.id){mutableStateOf(false)}
     var assessing by rememberSaveable(a.id){mutableStateOf<String?>(null)}
     var calculationError by remember {mutableStateOf(false)}
@@ -62,10 +68,18 @@ private data class ResultView(val result: Result,val answers: Map<String,Answer>
             if(q.type==QuestionType.DESCRIPTIVE && answer.text.isNotBlank()) {
                 OutlinedButton({assessing=q.id}){Text("Assess written response")}
                 val history=revisions.filter {it.questionId==q.id}.sortedByDescending {it.sequence}
-                if(history.isNotEmpty())Text("Self-assessment history",style=MaterialTheme.typography.titleSmall)
-                history.forEach {record->Text("Revision ${record.sequence} · ${AssessmentScores.percent(record.scorePermille)}% · ${date(record.at)}");if(record.comment.isNotBlank())Text(record.comment)}
+                if(history.isNotEmpty()){
+                    Text("Self-assessment history",style=MaterialTheme.typography.titleSmall)
+                    Text(if(history.size>3)"Latest 3 of ${history.size} revisions" else "${history.size} revision${if(history.size==1)"" else "s"}",style=MaterialTheme.typography.bodySmall)
+                    TextButton({historyQuestion=q.id}){Text("View all self-assessments (${history.size})")}
+                }
+                history.take(3).forEach {record->Text("Revision ${record.sequence} · ${AssessmentScores.percent(record.scorePermille)}% · ${date(record.at)}");if(record.comment.isNotBlank())Text(record.comment)}
             }
         }}}
+    }
+    historyQuestion?.let {id->
+        val history=remember(revisions,id){revisions.filter {it.questionId==id}.sortedByDescending {it.sequence}}
+        AssessmentHistoryDialog(history){historyQuestion=null}
     }
     assessing?.let {id->a.questions.find {it.id==id}?.let {q->AssessmentDialog(a,q,revisions.filter {it.questionId==id},vm){assessing=null}}}
 }
@@ -76,7 +90,33 @@ private data class ResultView(val result: Result,val answers: Map<String,Answer>
     AlertDialog(onDismissRequest={if(!busy)dismiss()},title={Text("Assess written response")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("Record your own score after comparing the response with the model and rubric. Saving appends a history entry; the original attempt is preserved.")
         RichContent(q.descriptive?.modelAnswer.orEmpty());q.descriptive?.rubric?.forEach {Text("• $it")}
-        OutlinedTextField(percent,{percent=it.take(6)},label={Text("Self-assessment percent (0–100)")},modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(comment,{comment=it.take(5000)},label={Text("Assessment note (optional)")},minLines=2,modifier=Modifier.fillMaxWidth())
+        BoundedTextField(percent,{percent=it},label={Text("Self-assessment percent (0–100)")},modifier=Modifier.fillMaxWidth(),maxCharacters=6)
+        BoundedTextField(comment,{comment=it},label={Text("Assessment note (optional)")},minLines=2,modifier=Modifier.fillMaxWidth(),maxCharacters=5000)
     }},confirmButton={TextButton({AssessmentScores.parsePercent(percent)?.let {vm.assess(a,q.id,it,expected,comment,dismiss)}},enabled=!busy && AssessmentScores.parsePercent(percent)!=null){Text("Save assessment")}},dismissButton={TextButton(dismiss,enabled=!busy){Text("Cancel")}})
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun AssessmentHistoryDialog(history:List<AssessmentRevision>,dismiss:()->Unit){
+    val list=rememberLazyListState();val scope=rememberCoroutineScope()
+    Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(Modifier.fillMaxSize()){
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Self-assessment history",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge);TextButton(dismiss){Text("Close history")}}
+                Text("Newest first · ${history.size} revisions. Your original attempt remains unchanged.")
+                if(history.isNotEmpty())FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    OutlinedButton({scope.launch {list.scrollToItem(0)}}){Text("Latest revision")}
+                    OutlinedButton({scope.launch {list.scrollToItem(history.lastIndex)}}){Text("Earliest revision")}
+                }
+                LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("assessment-history-list"),state=list,verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    items(history,key={it.id}){record->OutlinedCard(Modifier.fillMaxWidth()){
+                        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            Text("Revision ${record.sequence} · ${date(record.at)}",style=MaterialTheme.typography.titleMedium)
+                            Text("${AssessmentScores.percent(record.scorePermille)}% · Your own assessment")
+                            if(record.comment.isNotBlank())Text(record.comment)
+                        }
+                    }}
+                }
+            }
+        }
+    }
 }

@@ -22,10 +22,10 @@ function Invoke-TestAdb([string]$Serial,[string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "ADB failed for $Serial ($($Arguments[0]))." }
 }
 foreach ($device in $devices) {
-    $name = (& $adb -s $device.Serial emu avd name | Select-Object -First 1).Trim()
-    $qemu = (& $adb -s $device.Serial shell getprop ro.kernel.qemu).Trim()
-    $api = (& $adb -s $device.Serial shell getprop ro.build.version.sdk).Trim()
-    $boot = (& $adb -s $device.Serial shell getprop sys.boot_completed).Trim()
+    $name = ([string](& $adb -s $device.Serial emu avd name | Select-Object -First 1)).Trim()
+    $qemu = ([string](& $adb -s $device.Serial shell getprop ro.kernel.qemu)).Trim()
+    $api = ([string](& $adb -s $device.Serial shell getprop ro.build.version.sdk)).Trim()
+    $boot = ([string](& $adb -s $device.Serial shell getprop sys.boot_completed)).Trim()
     if ($name -ne $device.Name -or $qemu -ne '1' -or $api -ne [string]$device.Api -or $boot -ne '1') { throw "Test emulator preflight failed for $($device.Serial). Resume/boot it before retrying." }
 }
 $previousSerial = $env:ANDROID_SERIAL
@@ -44,9 +44,14 @@ try {
             if ($existingDebug) { Invoke-TestAdb $device.Serial @('uninstall',$debugPackage) | Out-Null }
         }
         $env:ANDROID_SERIAL = $device.Serial
-        $tasks = @(':app:connectedDebugAndroidTest',"-Pandroid.testInstrumentationRunnerArguments.class=$Classes")
+        $tasks = @(':app:connectedDebugAndroidTest')
+        if($Classes -ne 'ALL'){$tasks += "-Pandroid.testInstrumentationRunnerArguments.class=$Classes"}
         if ($CaptureScreenshots -and $device.Api -ge 37) { $tasks += '-Pandroid.testInstrumentationRunnerArguments.capturePhaseSixScreenshots=true' }
-        & (Join-Path $PSScriptRoot 'run_checks.ps1') -Label "$Label-api$($device.Api)" -Tasks $tasks
+        try { & (Join-Path $PSScriptRoot 'run_checks.ps1') -Label "$Label-api$($device.Api)" -Tasks $tasks }
+        catch {
+            Get-ChildItem -Path 'app/build/outputs/androidTest-results/connected/debug' -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $folder ("FAILED-api$($device.Api)-"+$_.Name))}
+            throw
+        }
         & python (Join-Path $PSScriptRoot 'verify_test_results.py') --expected-devices 1 --min-device-tests $MinimumDeviceTests --min-engine-tests $MinimumEngineTests
         if ($LASTEXITCODE -ne 0) { throw 'Selected-device XML verification failed.' }
         $reports = @(Get-ChildItem -Path 'app/build/outputs/androidTest-results/connected/debug/TEST-*.xml')

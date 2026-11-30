@@ -26,7 +26,7 @@ import kotlinx.serialization.Serializable
     fun shared(refs:Set<ContentRef>)=KnowledgeState(tags=tags.filter {it.ref in refs},relations=relations.filter {it.from in refs && it.to in refs}).also {it.validate()}
     fun validate(){
         require(tags.size<=10000 && tags.map {it.ref}.distinct().size==tags.size)
-        tags.forEach {it.ref.validate();require(it.ref.kind!=ContentKind.NOTE){"Note tags belong to the note definition"};KnowledgeTags.validate(it.tags)}
+        tags.forEach {it.ref.validate();require(it.ref.kind!=ContentKind.NOTE){"Note tags belong to the note definition"};if(it.ref.kind==ContentKind.CARD)CardTags.validate(it.tags) else KnowledgeTags.validate(it.tags)}
         require(favourites.size<=5000 && pins.size<=50 && pins.distinct().size==pins.size && recent.size<=100 && recent.map {it.ref}.distinct().size==recent.size)
         (favourites+pins+recent.map {it.ref}).forEach(ContentRef::validate);recent.forEach {require(validTime(it.at))}
         require(relations.size<=5000 && relations.map {it.id}.distinct().size==relations.size && relations.map {Triple(it.from,it.to,it.kind)}.distinct().size==relations.size)
@@ -54,7 +54,7 @@ object ContentCatalog {
         add(ContentKind.DOCUMENT,pack.workspace.documents.map {it.id});add(ContentKind.AUDIO,pack.workspace.audioNotes.map {it.id})
         add(ContentKind.PLAYLIST,pack.workspace.audioPlaylists.map {it.id});add(ContentKind.EXAM,pack.workspace.examinations.map {it.id})
     }
-    fun ownTags(pack:StudyPack,ref:ContentRef):List<String> = if(ref.kind==ContentKind.NOTE)KnowledgeTags.clean(pack.notes.find {it.id==ref.id}?.tags.orEmpty()) else pack.workspace.knowledge.tags.find {it.ref==ref}?.tags.orEmpty()
+    fun ownTags(pack:StudyPack,ref:ContentRef):List<String> = if(ref.kind==ContentKind.NOTE)KnowledgeTags.clean(pack.notes.find {it.id==ref.id}?.tags.orEmpty()) else pack.workspace.knowledge.tags.find {it.ref==ref}?.tags ?: CardTags.original(pack,ref)
 }
 /** Current-source checks and compare-and-set edits preserve unrelated workspace changes. */
 object KnowledgeEdits {
@@ -79,10 +79,14 @@ object KnowledgeEdits {
         return old.copy(pins=if(value)old.pins.filterNot {it==ref}+ref else old.pins-ref).also {it.validate()}
     }
     fun tags(pack:StudyPack,ref:ContentRef,expected:List<String>,value:List<String>,now:Long):StudyPack {
-        present(pack,ref);require(validTime(now));val next=KnowledgeTags.clean(value);KnowledgeTags.validate(next)
+        present(pack,ref);require(validTime(now));val next=KnowledgeTags.clean(value);if(ref.kind==ContentKind.CARD)CardTags.validate(next) else KnowledgeTags.validate(next)
         require(ContentCatalog.ownTags(pack,ref)==expected){"Tags changed. Reopen the tag editor."}
         return if(ref.kind==ContentKind.NOTE)pack.copy(notes=pack.notes.map {if(it.id==ref.id)it.copy(tags=next,updatedAt=now) else it})
-        else pack.copy(workspace=pack.workspace.copy(knowledge=pack.workspace.knowledge.copy(tags=pack.workspace.knowledge.tags.filterNot {it.ref==ref}+if(next.isEmpty())emptyList() else listOf(ContentTags(ref,next)))))
+        else {
+            val peers=CardTags.peers(pack,ref)
+            val entries=if(next.isEmpty() && ref.kind!=ContentKind.CARD)emptyList() else peers.map {ContentTags(it,next)}
+            pack.copy(workspace=pack.workspace.copy(knowledge=pack.workspace.knowledge.copy(tags=pack.workspace.knowledge.tags.filterNot {it.ref in peers}+entries)))
+        }
     }
     fun relation(pack:StudyPack,expected:ContentRelation?,value:ContentRelation?):KnowledgeState {
         val old=pack.workspace.knowledge;val id=value?.id ?: requireNotNull(expected).id

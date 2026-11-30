@@ -45,7 +45,7 @@ import kotlinx.serialization.encodeToString
     val valid = draft.name.trim().isNotEmpty() && draft.name.trim().length <= 80
     AlertDialog(onDismissRequest = dismiss, title = { Text(if (original == null) "New exam preset" else "Edit exam preset") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(draft.name, { json = Portability.json.encodeToString(draft.copy(name = it.take(80))) }, label = { Text("Preset name") }, singleLine = true)
+            BoundedTextField(draft.name, { json = Portability.json.encodeToString(draft.copy(name = it)) }, label = { Text("Preset name") }, singleLine = true,maxCharacters=80)
             Text("Marking, hints, timers, shuffling and feedback are saved together. Starting with this preset snapshots its settings into the attempt.")
             OutlinedButton({ config = true }) { Text("Edit exam settings") }
         }

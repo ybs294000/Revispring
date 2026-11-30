@@ -63,7 +63,7 @@ private enum class KnowledgeView(val label:String){SEARCH("Search"),FAVOURITES("
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {Text("Find study content",style=MaterialTheme.typography.titleLarge)}
         item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){KnowledgeView.entries.forEach {view->FilterChip(mode==view,{modeName=view.name},label={Text(view.label)})}}}
-        item {OutlinedTextField(query,{query=it.take(300)},label={Text("Search titles and content")},singleLine=true,modifier=Modifier.fillMaxWidth())}
+        item {BoundedTextField(query,{query=it},label={Text("Search titles and content")},singleLine=true,modifier=Modifier.fillMaxWidth(),maxCharacters=300)}
         item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){TextButton({filters=!filters}){Text(if(filters)"Hide search filters" else "Search filters")};TextButton({help=true}){Text("Search help")}}}
         if(filters)item {Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -113,7 +113,7 @@ private enum class KnowledgeView(val label:String){SEARCH("Search"),FAVOURITES("
     var query by rememberSaveable {mutableStateOf("")}
     val visible=remember(items,query){items.filter {it.second.contains(query,true)}.take(100)}
     AlertDialog(onDismissRequest=dismiss,title={Text(title)},text={Column {
-        OutlinedTextField(query,{query=it.take(200)},label={Text("Filter choices")},singleLine=true)
+        BoundedTextField(query,{query=it},label={Text("Filter choices")},singleLine=true,maxCharacters=200)
         LazyColumn(Modifier.heightIn(max=360.dp)){item{TextButton({choose(null)}){Text("All")}};items(visible,key={it.first}){choice->TextButton({choose(choice.first)},Modifier.fillMaxWidth()){Text(choice.second)}};if(visible.size==100)item{Text("Refine the title filter to see other choices.")}}
     }},confirmButton={TextButton(dismiss){Text("Close choices")}})
 }

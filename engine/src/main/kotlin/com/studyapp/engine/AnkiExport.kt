@@ -84,6 +84,7 @@ object AnkiExport {
         val notes = linkedMapOf<String, AnkiExportNote>()
         val cards = mutableListOf<AnkiExportCard>()
         val guids = mutableMapOf<String, String>()
+        val originalTags=CardTags.index(pack);val tagOverrides=pack.workspace.knowledge.tags.associate {it.ref to it.tags}
         val states = pack.learningStates.associateBy { it.itemId }
         val recallPolicies = pack.recallPolicies.associateBy { it.scope }
         val archives = pack.ankiArchives.associateBy { it.id }
@@ -99,7 +100,10 @@ object AnkiExport {
                 val sourceModel = original?.let { note -> archive!!.models.find { it.id == note.modelId } }
                 val preserve = original != null && sourceModel != null
                 if (preserve) warnings += "Unchanged imported notes include all original fields, including fields not displayed on selected cards."
-                val noteKey = if (preserve) "${archive!!.id}:${original.id}" else "native:${card.id}"
+                val tagRef=ContentRef(ContentKind.CARD,card.id)
+                val directTags=tagOverrides[tagRef] ?: if(preserve) original.tags else originalTags[tagRef].orEmpty()
+                require(directTags.none {t->t.any {it.isWhitespace() || it.code<32}}){"Anki tags cannot contain whitespace or control characters. Rename the card tags, or use JSON/ZIP to preserve them."}
+                val noteKey = if (preserve) "${archive!!.id}:${original.id}:${hash(directTags.joinToString("\u0000"))}" else "native:${card.id}"
                 val mid = if (preserve) model("${archive!!.id}:${sourceModel.id}", sourceModel) else model("basic", basic)
                 val note = notes.getOrPut(noteKey) {
                     val preferredGuid = if (preserve) original.guid else "rv-" + hash(card.id).take(24)
@@ -110,7 +114,7 @@ object AnkiExport {
                     }
                     AnkiExportNote(identifier("note:$noteKey"), guid, mid,
                         if (preserve) original.fields.map { originalHtml(it, archive!!) } else listOf(html(card.front), html(card.back)),
-                        if (preserve) original.tags else emptyList())
+                        directTags)
                 }
                 if (!preserve && origin != null) warnings += "Edited imported cards were exported as Basic notes; the original imported note was not overwritten."
                 val path = if (preserve) archive!!.decks.getValue(raw!!.deckId) else {

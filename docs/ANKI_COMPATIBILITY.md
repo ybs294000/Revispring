@@ -99,3 +99,10 @@ Official Anki 26.9.4 independently imported **actual Android-written legacy, cur
 The stricter comparisons exposed real whitespace fidelity bugs: CommonMark's trailing block newline and Jsoup's default pretty printing. Returning the generated HTML wrapper contents and disabling pretty printing fixed both. Literal HTML line breaks are encoded before protected TeX is restored, preventing a blank line from enabling Markdown interpretation inside an original HTML field while preserving code/formula newlines. Regression assertions retain exact source text; they were not weakened to trim it. An intermediate engine assertion and a malformed test-source escape were corrected before the final passing result.
 
 A separately named development APK checkpoint is saved under artifacts/checkpoints/phase5-anki with signature/checksum and verification metadata. This does not finish scoped recall, Pro/backup conveniences, larger-library maintenance/performance work or final expanded-release acceptance. The public 1.2 assets remain frozen.
+
+
+## Revispring 1.4 card tags
+
+Original imported tags are searchable/filterable in connected content. Edit tags on a card manages one tag at a time and saves immediately; currently present variants of the same original Anki note share the change. Empty overlays suppress originals without modifying the immutable source archive or its import identity. Native copies and selected ZIP/JSON exports preserve the effective direct tags before discarding original provenance. Card tags support up to1,000 entries of300 characters; other native content retains30 tags of50 characters. Original audio/custom scripts/add-ons remain outside the supported Anki transport.
+
+Anki exports now include direct card tags; inherited subject/chapter/deck tags and native relationships still require JSON/ZIP. Whitespace/control-containing native tags cannot be represented as Anki tags and produce an explicit error offering JSON/ZIP or renaming. If restored variants carry different overlays, export separates their note identities instead of silently unioning metadata. Full backups and Trash preserve exact source archives and explicit overlays.

@@ -70,4 +70,21 @@ import org.junit.runner.RunWith
         assertEquals(10000,Portability.decode(Portability.encode(deleted)).workspace.trash.single().content.decks.single().cards.size)
         recovery.restore("delete","restore-large",now=300);assertEquals(before.decks,repo.snapshot().decks);assertEquals(before.learningStates,repo.snapshot().learningStates)
     }
+
+    @Test fun permanentRemovalHasTransactionalReceiptAndPreservesAllExistingTrash():Unit=runBlocking {
+        trash(ContentRef(ContentKind.NOTE,"n"));val entry=repo.snapshot().workspace.trash.single()
+        WorkspaceRepository(db,repo).update {it.copy(trash=(1..100).map {entry.copy(id="retained-$it")})}
+        val ref=ContentRef(ContentKind.DECK,"d");val preview=recovery.options(ref);assertFalse(preview.trashAvailable)
+        val before=repo.snapshot();recovery.deletePermanently(ref,preview.version,"explicit",300)
+        val next=repo.snapshot();assertTrue(next.decks.isEmpty());assertEquals(before.workspace.trash,next.workspace.trash)
+        assertEquals(before.learningEvents,next.learningEvents);assertEquals(RecoveryAction.DELETE,next.workspace.recoveryEvents.single().action)
+        assertTrue(recovery.deletePermanently(ref,preview.version,"explicit",301).reused);assertEquals(next,repo.snapshot())
+    }
+    @Test fun latePermanentDeleteFailureRollsBackDefinitionsAndReceipt():Unit=runBlocking {
+        WorkspaceRepository(db,repo).update {it.copy(knowledge=KnowledgeState(favourites=setOf(ContentRef(ContentKind.NOTE,"n"))))}
+        val ref=ContentRef(ContentKind.NOTE,"n");val preview=recovery.options(ref);val before=repo.snapshot()
+        db.openHelper.writableDatabase.execSQL("CREATE TRIGGER reject_permanent BEFORE UPDATE ON workspace_state BEGIN SELECT RAISE(ABORT,'injected failure'); END")
+        try{recovery.deletePermanently(ref,preview.version,"explicit",300);fail("Must roll back")}catch(_:android.database.sqlite.SQLiteException){}
+        assertEquals(before,repo.snapshot());db.openHelper.writableDatabase.execSQL("DROP TRIGGER reject_permanent")
+    }
 }

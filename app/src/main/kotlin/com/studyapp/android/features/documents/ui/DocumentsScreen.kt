@@ -34,7 +34,7 @@ import com.studyapp.engine.*
         if(selected!=null) {
             item {ChapterPicker(state.library.chapters.filter {it.subjectId==selected},unit){unit=it}}
             item {Button({pendingId=newId();pendingSubject=selected;pendingUnit=unit;picker.launch(arrayOf("application/pdf","application/octet-stream"))},enabled=!busy && pendingId==null){Text("Import PDF")}}
-            item {OutlinedTextField(search,{search=it.take(300)},label={Text("Find a document")},modifier=Modifier.fillMaxWidth())}
+            item {BoundedTextField(search,{search=it},label={Text("Find a document")},modifier=Modifier.fillMaxWidth(),maxCharacters=300)}
             if(docs.isEmpty())item {EmptyState("No matching documents","Import a PDF, or change the selected chapter or search.")}
             items(docs,key={it.id}) {doc->OutlinedCard(onClick={open("document/${doc.id}")},modifier=Modifier.fillMaxWidth()) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(doc.title,style=MaterialTheme.typography.titleMedium)

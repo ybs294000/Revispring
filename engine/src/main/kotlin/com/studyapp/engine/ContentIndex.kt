@@ -57,7 +57,7 @@ class ContentIndex private constructor(val entries:List<IndexedContent>,val edge
             val entries=mutableListOf<IndexedContent>();val edges=mutableListOf<ContentEdge>();var chars=0L
             fun edge(value:ContentEdge){require(edges.size<100000){"Choose a smaller scope: too many content relationships"};edges.add(value)}
             val subjects=pack.subjects.associateBy {it.id};val knowledge=pack.workspace.knowledge
-            val extra=knowledge.tags.associate {it.ref to it.tags};val known=ContentCatalog.refs(pack)
+            val originalTags=CardTags.index(pack);val extra=knowledge.tags.associate {it.ref to it.tags};val known=ContentCatalog.refs(pack)
             val collections=known.filter {it.kind !in setOf(ContentKind.SUBJECT,ContentKind.UNIT,ContentKind.QUESTION,ContentKind.CARD,ContentKind.QA_PROMPT)}.associateBy {it.id}
             val tags=mutableMapOf<ContentRef,List<String>>()
             fun text(source:String):String {
@@ -89,7 +89,7 @@ class ContentIndex private constructor(val entries:List<IndexedContent>,val edge
             pack.subjects.forEach {add(ContentKind.SUBJECT,it.id,it.name,it.id,null,null,archived=it.archived)}
             pack.chapters.forEach {add(ContentKind.UNIT,it.id,it.name,it.subjectId,it.id,ContentRef(ContentKind.SUBJECT,it.subjectId))}
             pack.quizzes.forEach {q->val ref=ContentRef(ContentKind.QUIZ,q.id);add(ref.kind,ref.id,q.title,q.subjectId,q.chapterId,parent(q.subjectId,q.chapterId),listOf(q.description));q.questions.forEachIndexed {i,v->add(ContentKind.QUESTION,v.id,"${q.title} · Question ${i+1}",q.subjectId,q.chapterId,ref,listOfNotNull(v.context?.title,v.context?.text,v.prompt,v.hint,v.explanation,QuestionText.correct(v))+v.options.map {it.text}+v.matching?.let {it.left.map {o->o.text}+it.right.map {o->o.text}}.orEmpty())}}
-            pack.decks.forEach {d->val ref=ContentRef(ContentKind.DECK,d.id);add(ref.kind,ref.id,d.title,d.subjectId,d.chapterId,parent(d.subjectId,d.chapterId));d.cards.forEachIndexed {i,c->add(ContentKind.CARD,c.id,"${d.title} · Card ${i+1}",d.subjectId,d.chapterId,ref,listOfNotNull(c.front,c.back,c.hint,c.frontAudio?.label,c.backAudio?.label))}}
+            pack.decks.forEach {d->val ref=ContentRef(ContentKind.DECK,d.id);add(ref.kind,ref.id,d.title,d.subjectId,d.chapterId,parent(d.subjectId,d.chapterId));d.cards.forEachIndexed {i,c->add(ContentKind.CARD,c.id,"${d.title} · Card ${i+1}",d.subjectId,d.chapterId,ref,listOfNotNull(c.front,c.back,c.hint,c.frontAudio?.label,c.backAudio?.label),extra[ContentRef(ContentKind.CARD,c.id)] ?: originalTags[ContentRef(ContentKind.CARD,c.id)].orEmpty())}}
             pack.notes.forEach {n->add(ContentKind.NOTE,n.id,n.title,n.subjectId,n.chapterId,parent(n.subjectId,n.chapterId),listOf(n.markdown),n.tags,if(n.sheet)"Revision sheet" else "Note");n.sourceIds.mapNotNull(collections::get).filter {it!=ContentRef(ContentKind.NOTE,n.id)}.forEach {edge(ContentEdge(ContentRef(ContentKind.NOTE,n.id),it,"Created from",true))}}
             pack.qaBanks.forEach {b->val ref=ContentRef(ContentKind.QA_BANK,b.id);add(ref.kind,ref.id,b.title,b.subjectId,b.chapterId,parent(b.subjectId,b.chapterId));b.questions.forEachIndexed {i,q->add(ContentKind.QA_PROMPT,q.id,"${b.title} · Prompt ${i+1}",b.subjectId,b.chapterId,ref,listOf(q.prompt,q.answer)+q.keywords.required+q.keywords.supporting)}}
             pack.workspace.documents.forEach {d->add(ContentKind.DOCUMENT,d.id,d.title,d.subjectId,d.unitId,parent(d.subjectId,d.unitId),d.annotations.map {it.text}+d.bookmarks.map {it.label})}

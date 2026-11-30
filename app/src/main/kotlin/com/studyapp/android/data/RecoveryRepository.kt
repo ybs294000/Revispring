@@ -8,6 +8,12 @@ import javax.inject.Singleton
 /** All definitions, schedules and recovery receipts commit in the same Room transaction. */
 @Singleton class RecoveryRepository @Inject constructor(private val db:StudyDatabase,private val repository:StudyRepository) {
     suspend fun preview(ref:ContentRef)=db.withTransaction {RecoverySnapshots.capture(repository.snapshot(),ref,System.currentTimeMillis())}
+    suspend fun options(ref:ContentRef)=db.withTransaction {RecoveryEngine.deletionOptions(repository.snapshot(),ref,System.currentTimeMillis())}
+    suspend fun deletePermanently(ref:ContentRef,expectedVersion:String,operationId:String,now:Long=System.currentTimeMillis())=db.withTransaction {
+        val before=repository.snapshot();val result=RecoveryEngine.deletePermanently(before,ref,expectedVersion,now,operationId)
+        if(!result.reused)RecoveryStorage.apply(db,before,result.pack)
+        result
+    }
     suspend fun delete(ref:ContentRef,expectedVersion:String,operationId:String,now:Long=System.currentTimeMillis())=db.withTransaction {
         val before=repository.snapshot();val result=RecoveryEngine.delete(before,ref,expectedVersion,now,operationId)
         if(!result.reused)RecoveryStorage.apply(db,before,result.pack)

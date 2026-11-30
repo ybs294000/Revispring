@@ -43,15 +43,15 @@ fun seconds(value: Long): String { val s = (value.coerceAtLeast(0) + 999) / 1000
 @Composable fun NameDialog(title: String, initial: String = "", onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var value by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = {
-        OutlinedTextField(value, { value = it.take(300) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        BoundedTextField(value, { value = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),maxCharacters=300)
     }, confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = { onSave(value.trim()); onDismiss() }) { Text("Save") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 @Composable fun ConfirmDialog(title: String, message: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(message) },
         confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Confirm") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
-@Composable fun NumberField(label: String, value: String, onValue: (String) -> Unit, modifier: Modifier = Modifier) {
-    OutlinedTextField(value, onValue, label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = if (label.startsWith("Wrong")) KeyboardType.Text else KeyboardType.Decimal), modifier = modifier.fillMaxWidth())
+@Composable fun NumberField(label: String, value: String, onValue: (String) -> Unit, modifier: Modifier = Modifier,maxCharacters:Int=128) {
+    BoundedTextField(value, onValue,maxCharacters=maxCharacters, label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = if (label.startsWith("Wrong")) KeyboardType.Text else KeyboardType.Decimal), modifier = modifier.fillMaxWidth())
 }
 @Composable fun ConfigEditor(initial: QuizConfig, title: String = "Quiz configuration", onDismiss: () -> Unit, onSave: (QuizConfig) -> Unit) {
     var correct by rememberSaveable { mutableStateOf(points(initial.marking.correct)) }

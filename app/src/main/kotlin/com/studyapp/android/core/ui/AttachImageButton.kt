@@ -62,8 +62,8 @@ data class ImageField(val id: String, val label: String)
                     fields.forEach { target -> DropdownMenuItem({ Text(target.label) }, { field = target.id; menu = false }) }
                 }
             }
-            OutlinedTextField(description, { description = it.take(300).replace('\n', ' ').replace('\r', ' ').replace('\t', ' '); error = null }, singleLine = true,
-                enabled = pendingUri == null, label = { Text("Image description") }, modifier = Modifier.fillMaxWidth())
+            BoundedTextField(description, { description = it.replace('\n', ' ').replace('\r', ' ').replace('\t', ' '); error = null }, singleLine = true,
+                enabled = pendingUri == null, label = { Text("Image description") }, modifier = Modifier.fillMaxWidth(),maxCharacters=300)
             Text("Describe what matters for someone who cannot see the image. It will be inserted at the end of the selected field. Raster images up to 20 MiB; plain SVG drawings up to 2 MiB.", style = MaterialTheme.typography.bodySmall)
             if (pendingUri != null) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Importing image…") }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

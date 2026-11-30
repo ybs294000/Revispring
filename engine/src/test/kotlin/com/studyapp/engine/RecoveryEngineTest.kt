@@ -108,4 +108,45 @@ class RecoveryEngineTest {
         assertTrue(SelectedBundle.select(restored,BundleSelection(subjectIds=setOf("s"))).workspace.recoveryEvents.isEmpty())
     }
 
+
+    @Test fun explicitPermanentRemovalWorksForAllKindsAndPreservesHistoricalSnapshots(){
+        val p=pack()
+        for(ref in ContentCatalog.refs(p)){
+            val preview=RecoveryEngine.deletionOptions(p,ref,200)
+            val result=RecoveryEngine.deletePermanently(p,ref,preview.version,200,"permanent-${ref.id}")
+            assertFalse(ref in ContentCatalog.refs(result.pack));assertTrue(result.pack.workspace.trash.isEmpty())
+            assertEquals(p.attempts,result.pack.attempts);assertEquals(p.reviewLogs,result.pack.reviewLogs)
+            assertTrue(RecoveryEngine.deletePermanently(Portability.decode(Portability.encode(result.pack)),ref,preview.version,201,"permanent-${ref.id}").reused)
+        }
+    }
+    @Test fun fullTrashCanBeBypassedOnlyByExplicitPermanentOperationWithoutLosingSnapshots(){
+        val first=delete(pack(),ContentRef(ContentKind.NOTE,"note"));val entry=first.workspace.trash.single()
+        val full=first.copy(workspace=first.workspace.copy(trash=(1..100).map {entry.copy(id="snapshot-$it")}))
+        val ref=ContentRef(ContentKind.QUIZ,"quiz");val preview=RecoveryEngine.deletionOptions(full,ref,200)
+        assertFalse(preview.trashAvailable);assertEquals("Trash is full.",preview.reason)
+        assertThrows(IllegalArgumentException::class.java){RecoveryEngine.delete(full,ref,preview.version,200,"ordinary")}
+        val removed=RecoveryEngine.deletePermanently(full,ref,preview.version,200,"explicit").pack
+        assertEquals(full.workspace.trash,removed.workspace.trash);assertTrue(removed.quizzes.isEmpty())
+    }
+    @Test fun oversizedLibraryCanRemoveAReviewedSelectionWithoutNeedingATrashSizedCopy(){
+        val text="x".repeat(80000);val p=StudyPack(subjects=listOf(Subject("large","Large subject")),notes=(1..280).map {Note("note-$it","large",title="Note $it",markdown=text)})
+        Portability.validate(p);assertThrows(IllegalArgumentException::class.java){Portability.encode(p)}
+        val ref=ContentRef(ContentKind.SUBJECT,"large");val preview=RecoveryEngine.deletionOptions(p,ref,200)
+        assertFalse(preview.trashAvailable);assertEquals(setOf("large"),preview.export.subjectIds)
+        val removed=RecoveryEngine.deletePermanently(p,ref,preview.version,200,"explicit").pack
+        assertTrue(removed.subjects.isEmpty());assertTrue(removed.notes.isEmpty());Portability.encode(removed)
+    }
+    @Test fun permanentRemovalRejectsStaleVersionsAndOldReceiptsCannotDeleteRecreatedContent(){
+        val p=pack();val ref=ContentRef(ContentKind.NOTE,"note");val preview=RecoveryEngine.deletionOptions(p,ref,200)
+        val changed=p.copy(notes=p.notes.map {if(it.id=="note")it.copy(markdown="A later edit") else it})
+        assertThrows(IllegalArgumentException::class.java){RecoveryEngine.deletePermanently(changed,ref,preview.version,200,"explicit")}
+        val removed=RecoveryEngine.deletePermanently(p,ref,preview.version,200,"explicit").pack
+        val recreated=removed.copy(notes=removed.notes+p.notes.single {it.id=="note"}.copy(markdown="Recreated"))
+        val replay=RecoveryEngine.deletePermanently(recreated,ref,preview.version,201,"explicit")
+        assertTrue(replay.reused);assertEquals(recreated,replay.pack)
+        val child=RecoveryEngine.deletionOptions(p,ContentRef(ContentKind.QUESTION,"q2"),200)
+        assertTrue(child.exportIncludesParent);assertEquals(setOf("quiz"),child.export.collectionIds)
+        val unit=RecoveryEngine.deletionOptions(p,ContentRef(ContentKind.UNIT,"u"),200)
+        assertEquals(setOf("u"),unit.export.chapterIds)
+    }
 }

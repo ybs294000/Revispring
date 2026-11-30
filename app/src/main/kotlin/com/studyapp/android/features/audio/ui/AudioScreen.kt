@@ -158,13 +158,13 @@ internal fun audioTime(ms: Long): String {val seconds=ms.coerceAtLeast(0)/1000;r
         Surface(Modifier.fillMaxSize()){Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Audio note",style=MaterialTheme.typography.titleLarge);TextButton({close()}){Text("Close")}}
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(draft.title,{update(draft.copy(title=it.take(300)))},label={Text("Recording title")},modifier=Modifier.fillMaxWidth())
+                BoundedTextField(draft.title,{update(draft.copy(title=it))},label={Text("Recording title")},modifier=Modifier.fillMaxWidth(),maxCharacters=300)
                 ChapterPicker(state.library.chapters.filter {it.subjectId==draft.subjectId},draft.unitId){update(draft.copy(unitId=it))}
-                OutlinedTextField(draft.note,{update(draft.copy(note=it.take(20000)))},label={Text("Listening notes")},minLines=4,modifier=Modifier.fillMaxWidth())
+                BoundedTextField(draft.note,{update(draft.copy(note=it))},label={Text("Listening notes")},minLines=4,modifier=Modifier.fillMaxWidth(),maxCharacters=20000)
                 val position=if(player.trackId==draft.id)player.position else draft.resumeMs
                 OutlinedButton({update(draft.copy(bookmarks=draft.bookmarks+AudioBookmark(positionMs=position,label="Bookmark ${draft.bookmarks.size+1}")))},enabled=draft.bookmarks.size<1000){Text("Bookmark at ${audioTime(position)}")}
                 draft.bookmarks.sortedBy {it.positionMs}.forEach {mark ->
-                    OutlinedTextField(mark.label,{label->update(draft.copy(bookmarks=draft.bookmarks.map {if(it.id==mark.id)it.copy(label=label.take(500)) else it}))},label={Text("At ${audioTime(mark.positionMs)}")},modifier=Modifier.fillMaxWidth())
+                    BoundedTextField(mark.label,{label->update(draft.copy(bookmarks=draft.bookmarks.map {if(it.id==mark.id)it.copy(label=label) else it}))},label={Text("At ${audioTime(mark.positionMs)}")},modifier=Modifier.fillMaxWidth(),maxCharacters=500)
                     FlowRow {TextButton({vm.audio.seek(mark.positionMs)},enabled=player.trackId==draft.id){Text("Jump to bookmark")};TextButton({update(draft.copy(bookmarks=draft.bookmarks.filterNot {it.id==mark.id}))}){Text("Remove bookmark")}}
                 }
                 error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
@@ -189,7 +189,7 @@ internal fun audioTime(ms: Long): String {val seconds=ms.coerceAtLeast(0)/1000;r
         Surface(Modifier.fillMaxSize()){Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Playlist",style=MaterialTheme.typography.titleLarge);TextButton({close()}){Text("Close")}}
             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                item {OutlinedTextField(draft.title,{update(draft.copy(title=it.take(300)))},label={Text("Playlist title")},modifier=Modifier.fillMaxWidth())}
+                item {BoundedTextField(draft.title,{update(draft.copy(title=it))},label={Text("Playlist title")},modifier=Modifier.fillMaxWidth(),maxCharacters=300)}
                 item {ChapterPicker(state.library.chapters.filter {it.subjectId==subject},draft.unitId){update(draft.copy(unitId=it))};Text("Play order",style=MaterialTheme.typography.titleMedium)}
                 items(draft.trackIds,key={"order:$it"}) {id ->val track=state.library.workspace.audioNotes.find {it.id==id}
                     Column {Text(track?.title ?: "Unavailable recording");FlowRow {

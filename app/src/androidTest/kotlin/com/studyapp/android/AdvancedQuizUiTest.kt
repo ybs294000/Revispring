@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
     private val context get()=ApplicationProvider.getApplicationContext<Context>()
     private val deps get()=EntryPointAccessors.fromApplication(context,TestDependencies::class.java)
     @Before fun setup(): Unit = runBlocking(Dispatchers.IO) {
-        deps.database().clearAllTables();EntryPointAccessors.fromApplication(context,ReminderDependencies::class.java).settings().update {Preferences()}
+        deps.database().clearAllTables();EntryPointAccessors.fromApplication(context,ReminderDependencies::class.java).settings().update {Preferences(onboardingComplete=true)}
         deps.repository().save(Subject("subject","Assessment science"))
         val questions=listOf(
             Question("n","Calculate three tenths",QuestionType.NUMERICAL,numerical=NumericalSpec("0.3")),
@@ -37,13 +37,13 @@ import org.junit.runner.RunWith
     }
     private fun click(label: String,scroll: Boolean=false) {
         val match=(hasText(label) or hasContentDescription(label)) and hasClickAction() and !hasSetTextAction();show(match)
-        if(scroll)rule.onNode(match).performScrollTo()
-        rule.onNode(match).performClick()
+        runCatching {rule.onNode(match).performScrollTo()}
+        rule.onNode(match).assertIsDisplayed().performClick()
     }
     private fun input(label: String,text: String){val match=hasText(label) and hasSetTextAction();show(match);rule.onNode(match).performScrollTo().performTextReplacement(text)}
     private fun openQuiz(){rule.waitUntil(30000){rule.onAllNodesWithText("Assessment science").fetchSemanticsNodes().isNotEmpty()};click("Assessment science");click("Advanced science")}
     private fun newQuestion(type: String,prompt: String){click("Add question",true);click("Question type: Single choice",true);click(type);input("Question",prompt)}
-    private fun saveQuestion(){click("Save question",true);rule.waitUntil(30000){rule.onAllNodesWithText("Add question").fetchSemanticsNodes().isNotEmpty()}}
+    private fun saveQuestion(){val before=runBlocking(Dispatchers.IO){deps.repository().snapshot().quizzes.single().questions.size};click("Save question",true);rule.waitUntil(30000){runBlocking(Dispatchers.IO){deps.repository().snapshot().quizzes.single().questions.size==before+1}};show(hasText("Add question") and hasClickAction())}
     @Test fun allStructuredResponsesPersistAcrossImmediateNavigationAndLaterSelfAssessment() {
         openQuiz();click("Start quiz",true);input("Numerical response","0.3");click("Next")
         input("Organelle","nucleus");click("Next")
@@ -100,5 +100,29 @@ import org.junit.runner.RunWith
         assertEquals(2,authored[0].matching!!.correct.size);assertEquals(listOf("nucleus","nuclear body"),authored[1].blanks.single().accepted)
         assertEquals(listOf("First","Third","Second"),authored[2].correctOrder.map {id->authored[2].options.first {it.id==id}.text})
         assertEquals(listOf("Mechanism","Consequence"),authored[3].descriptive!!.rubric);assertEquals(5,authored[3].descriptive!!.minimumWords);assertEquals(100,authored[3].descriptive!!.maximumWords)
+    }
+
+    @Test fun completeAssessmentHistoryIsLazyAndKeepsItsEarliestRevisionAccessible(){
+        runBlocking(Dispatchers.IO){val quiz=deps.repository().snapshot().quizzes.single();deps.repository().save(quiz.copy(questions=quiz.questions.filter {it.type==QuestionType.DESCRIPTIVE}))}
+        openQuiz();click("Start quiz",true);input("Written response","Cell membranes regulate transport.");click("Finish quiz");click("Confirm")
+        show(hasText("Assess written response"))
+        val original=runBlocking(Dispatchers.IO){deps.repository().snapshot().attempts.single()}
+        val records=(1..1000).map {index->AssessmentRevision("history-$index",original.id,"d",index,1000,original.finishedAt!!,if(index==1)"First recorded reflection" else "Revision note $index")}
+        runBlocking(Dispatchers.IO){com.studyapp.android.data.WorkspaceRepository(deps.database(),deps.repository()).update {it.copy(assessments=records)}}
+        click("View all self-assessments (1000)",true);show(hasText("Revision note 1000"));rule.onAllNodesWithText("First recorded reflection").assertCountEquals(0)
+        click("Earliest revision");show(hasText("First recorded reflection"));rule.onNodeWithText("First recorded reflection").assertIsDisplayed()
+        PhaseSixScreenshots.capture("phase6-assessment-history.png");click("Latest revision");show(hasText("Revision note 1000"));click("Close history")
+        val after=runBlocking(Dispatchers.IO){deps.repository().snapshot()};assertEquals(original,after.attempts.single());assertEquals(records,after.workspace.assessments)
+    }
+    @Test fun formattedMatchingChoicesCanBePreviewedAndSelectedWithoutChangingTheirIdentities(){
+        runBlocking(Dispatchers.IO){
+            val quiz=deps.repository().snapshot().quizzes.single();val question=quiz.questions.single {it.type==QuestionType.MATCHING}
+            val spec=question.matching!!.copy(right=listOf(Option("r1","\\(x^2\\)"),Option("r2","\\(x^3\\)")))
+            deps.repository().save(quiz.copy(questions=listOf(question.copy(matching=spec)),config=quiz.config.copy(shuffleQuestions=false,shuffleOptions=false)))
+        }
+        openQuiz();click("Start quiz",true);click("Preview matching answers",true);show(hasText("Matching answers"));show(hasText("Answer 1"));show(hasText("Answer 2"));click("Done")
+        click("Match 1: Choose answer");click("Answer 1 (formatted)");click("Match 2: Choose answer");click("Answer 2 (formatted)");click("Finish quiz");click("Confirm")
+        rule.waitUntil(30000){runBlocking(Dispatchers.IO){deps.repository().snapshot().attempts.singleOrNull()?.finishedAt!=null}}
+        val attempt=runBlocking(Dispatchers.IO){deps.repository().snapshot().attempts.single()};assertEquals(mapOf("l1" to "r1","l2" to "r2"),attempt.answers.getValue("m").matches);assertTrue(attempt.gradeSnapshots.getValue("m").correct)
     }
 }

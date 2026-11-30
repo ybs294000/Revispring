@@ -48,7 +48,7 @@ import java.time.format.DateTimeFormatter
         if(progress!=null){
             item {HorizontalDivider();Text("Your progress",style=MaterialTheme.typography.titleLarge)}
             items(progress.daily+progress.weekly,key={it.label}){goal->Text("${goal.label}: ${goal.completed} / ${goal.target}${if(goal.reached)" · reached" else ""}")}
-            if(p.showAchievements){item {Text("Achievements",style=MaterialTheme.typography.titleLarge)};items(progress.achievements,key={it.id}){achievement->ListItem(headlineContent={Text(achievement.title)},supportingContent={Text("${if(achievement.earned)"Earned" else "In progress"} · ${achievement.detail}")})}}
+            if(p.showAchievements){item {Text("Achievements",style=MaterialTheme.typography.titleLarge)};items(progress.achievements,key={it.id}){achievement->Column(Modifier.padding(vertical=8.dp)){Text(achievement.title,style=MaterialTheme.typography.bodyLarge);Text("${if(achievement.earned)"Earned" else "In progress"} · ${achievement.detail}",style=MaterialTheme.typography.bodyMedium)}}}
         }
     }
 }

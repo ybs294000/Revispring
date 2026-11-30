@@ -114,7 +114,7 @@ import kotlinx.serialization.encodeToString
                 Text("PDF extraction includes complete text lines touching the selected area, up to 200 lines per page and 20,000 excerpt characters. Review and trim the editable excerpt before saving; scanned or unusual pages may need manual text or a cropped image.",style=MaterialTheme.typography.bodySmall)
             }
             if(current!=null && current.text.isEmpty())item {Text("Text extraction is unavailable on this Android version or this page is scanned. Use a cropped region or enter an excerpt below.",style=MaterialTheme.typography.bodySmall)}
-            item {OutlinedTextField(quote,{quote=it.take(20000)},label={Text("Selected passage or your excerpt")},minLines=3,maxLines=8,modifier=Modifier.fillMaxWidth())}
+            item {BoundedTextField(quote,{quote=it},label={Text("Selected passage or your excerpt")},minLines=3,maxLines=8,modifier=Modifier.fillMaxWidth(),maxCharacters=20000)}
             item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({annotation(PdfAnnotationKind.HIGHLIGHT)},enabled=region!=null){Text("Highlight selected area")}
                 OutlinedButton({annotation(PdfAnnotationKind.NOTE)}){Text("Add page note")}

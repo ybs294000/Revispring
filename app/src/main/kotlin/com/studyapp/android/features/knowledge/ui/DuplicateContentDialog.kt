@@ -1,5 +1,6 @@
 package com.studyapp.android.features.knowledge.ui
 
+import com.studyapp.android.core.ui.BoundedTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,7 +28,7 @@ import kotlinx.coroutines.CancellationException
     fun close(){focus.clearFocus();keyboard?.hide();dismiss()}
     LaunchedEffect(ref){if(version==null)try {
         val preview=vm.duplicationPreview(ref);originalTitle=preview.title;flatten=preview.flattenAnki
-        if(name.isBlank())name=preview.title.take(295)+" copy"
+        if(name.isBlank())name=com.studyapp.engine.DraftForms.label(preview.title,295)+" copy"
         version=preview.version
     }catch(cancelled:CancellationException){throw cancelled}catch(failure:Exception){error=failure.message ?: "Could not read this source"}}
     LaunchedEffect(receipt,appState.loaded){receipt?.let {saved->
@@ -41,7 +42,7 @@ import kotlinx.coroutines.CancellationException
         Text("Copy the authored content and direct tags with fresh identities. Attempts, ratings, personal shortcuts and recall overrides are not copied; folder recall settings apply to the new copy.")
         Text("Internal relationships are copied. Manual relationships to other collections are omitted; embedded note/document links keep their original targets.")
         if(flatten)Text("Imported Anki cards become rendered native cards in the copy. Original Anki fields/templates/provenance stay with the original deck.")
-        OutlinedTextField(name,{name=it.take(300)},label={Text("Copy title")},singleLine=true,enabled=version!=null && !busy,modifier=Modifier.fillMaxWidth())
+        BoundedTextField(name,{name=it},label={Text("Copy title")},singleLine=true,enabled=version!=null && !busy,modifier=Modifier.fillMaxWidth(),maxCharacters=300)
         error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
     }},confirmButton={TextButton({version?.let {expected->vm.duplicateContent(ref,name,expected,operationId)}},enabled=version!=null && name.isNotBlank() && !busy){Text("Create independent copy")}},dismissButton={TextButton(::close,enabled=!busy){Text("Cancel")}})
 }

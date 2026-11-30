@@ -27,7 +27,7 @@ import kotlinx.coroutines.*
     TextButton({options=true},enabled=count>0){Text("Print / Save as PDF")}
     if(options)AlertDialog(onDismissRequest={options=false},title={Text("Printable study content")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Choose up to 100 items (of $count). Preview a white-paper worksheet, then use Android Print or Save as PDF. This export is separate from your backup.")
-        NumberField("First item",first,{first=it.take(5)});NumberField("Last item",last,{last=it.take(5)})
+        NumberField("First item",first,{first=it},maxCharacters=5);NumberField("Last item",last,{last=it},maxCharacters=5)
         if(assessmentControls)SwitchRow("Include answers",answers,"Shows model answers and explanations."){answers=it}
         if(assessmentControls)SwitchRow("Include hints",hints,"Hints can reveal clues even with answers hidden."){hints=it}
     }},confirmButton={TextButton({options=false;preview=true},enabled=valid){Text("Prepare print preview")}},dismissButton={TextButton({options=false}){Text("Cancel")}})

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.studyapp.android.core.ReminderDependencies
+import com.studyapp.android.data.WorkspaceRepository
 import com.studyapp.android.data.KnowledgeRepository
 import com.studyapp.engine.*
 import dagger.hilt.android.EntryPointAccessors
@@ -22,7 +23,7 @@ import kotlin.time.Duration.Companion.minutes
     private val deps get()=EntryPointAccessors.fromApplication(context,TestDependencies::class.java)
     private val knowledge get()=KnowledgeRepository(deps.database(),deps.repository(),deps.content())
     @Before fun setup():Unit=runBlocking(Dispatchers.IO){
-        deps.database().clearAllTables();EntryPointAccessors.fromApplication(context,ReminderDependencies::class.java).settings().update {Preferences(theme=ThemeMode.DARK)}
+        deps.database().clearAllTables();EntryPointAccessors.fromApplication(context,ReminderDependencies::class.java).settings().update {Preferences(theme=ThemeMode.DARK,onboardingComplete=true)}
         deps.repository().save(Subject("s","Knowledge science"));deps.repository().save(Chapter("u","s","Cell chapter"))
         deps.content().save(Note("n","s","u","Transport note","A membrane gradient controls diffusion. [Read more](note:other)",tags=listOf("Biology")))
         deps.content().save(Note("other","s","u","Reference note","Osmosis and transport."))
@@ -177,4 +178,32 @@ import kotlin.time.Duration.Companion.minutes
         val after=runBlocking(Dispatchers.IO){deps.repository().snapshot()};assertEquals(original.subjects,after.subjects);assertEquals(original.chapters,after.chapters);assertEquals(listOf(original.notes.single {it.id=="n"}),after.notes);assertTrue(after.decks.isEmpty());assertEquals(2,after.workspace.recoveryEvents.single {it.action==RecoveryAction.RESTORE}.recreated)
     }
 
+
+    @Test fun explicitRemovalRequiresAcknowledgementAndCancelKeepsContent(){
+        openSearch();input("Search titles and content","Transport note");waitText("View Transport note");click("View Transport note")
+        click("Move to Trash");waitText("Move to Trash?");click("More removal options",false)
+        waitText("Delete without Trash");rule.onNodeWithText("Delete without Trash").assertIsNotEnabled()
+        click("Cancel",false);assertTrue(runBlocking(Dispatchers.IO){deps.repository().snapshot().notes.any {it.id=="n"}})
+        click("Move to Trash");waitText("Move to Trash?");click("More removal options",false)
+        click("I understand this skips Trash and cannot be undone in this library.",false)
+        recreate();waitText("Delete without Trash");rule.onNodeWithText("Delete without Trash").assertIsEnabled()
+        click("Delete without Trash",false);waitText("Trash is empty")
+        val saved=runBlocking(Dispatchers.IO){deps.repository().snapshot()};assertFalse(saved.notes.any {it.id=="n"});assertTrue(saved.workspace.trash.isEmpty());assertEquals(RecoveryAction.DELETE,saved.workspace.recoveryEvents.single().action)
+    }
+    @Test fun fullTrashOffersScopedExportAndDoesNotDiscardOlderSnapshots(){
+        runBlocking(Dispatchers.IO){val p=deps.repository().snapshot();val sample=RecoverySnapshots.capture(p,ContentRef(ContentKind.NOTE,"other"),100,"sample");WorkspaceRepository(deps.database(),deps.repository()).update {it.copy(trash=(1..100).map {sample.copy(id="retained-$it")})}}
+        openSearch();input("Search titles and content","Transport note");waitText("View Transport note");click("View Transport note");click("Move to Trash")
+        waitText("Trash is full.");waitText("Export selected content");rule.onNodeWithText("Delete without Trash").assertIsNotEnabled()
+        PhaseSixScreenshots.capture("phase6-full-trash-removal.png");click("Cancel",false)
+        val p=runBlocking(Dispatchers.IO){deps.repository().snapshot()};assertEquals(100,p.workspace.trash.size);assertEquals(2,p.notes.size)
+    }
+    @Test fun cardTagsSaveIndividuallyAndSurviveRecreationWithoutChangingTheCard(){
+        val before=runBlocking(Dispatchers.IO){deps.repository().snapshot().decks.single()}
+        openSearch();input("Search titles and content","particles");waitText("View Cell deck · Card 1");click("View Cell deck · Card 1");click("Edit tags")
+        waitText("Card tags");input("New card tag","Commute revision",false);click("Add card tag",false)
+        rule.waitUntil(30000){runBlocking(Dispatchers.IO){ContentCatalog.ownTags(deps.repository().snapshot(),ContentRef(ContentKind.CARD,"c"))==listOf("Commute revision")}}
+        recreate();waitText("Commute revision");click("Remove tag",false)
+        rule.waitUntil(30000){runBlocking(Dispatchers.IO){ContentCatalog.ownTags(deps.repository().snapshot(),ContentRef(ContentKind.CARD,"c")).isEmpty()}}
+        click("Done",false);assertEquals(before,runBlocking(Dispatchers.IO){deps.repository().snapshot().decks.single()})
+    }
 }

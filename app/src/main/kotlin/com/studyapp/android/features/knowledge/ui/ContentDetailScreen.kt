@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
         }}
         if(ref.kind in setOf(ContentKind.QUIZ,ContentKind.DECK,ContentKind.NOTE,ContentKind.QA_BANK))item {TextButton({duplicating=true},enabled=!busy){Text("Duplicate collection")}}
         item {TextButton({deleting=true},enabled=!busy){Text("Move to Trash")}}
-        if(item.tags.isNotEmpty())item {Text("Tags: "+item.tags.joinToString(" · "));if(item.tags.any {tag->own.none {KnowledgeTags.normalize(it)==KnowledgeTags.normalize(tag)}})Text("Includes inherited subject/chapter/collection tags. Edit tags changes this item's direct tags.",style=MaterialTheme.typography.bodySmall)}
+        if(item.tags.isNotEmpty())item {Text("Tags: "+item.tags.take(20).joinToString(" · "));if(item.tags.size>20)Text("${item.tags.size} tags in total. Use Edit tags to manage direct tags, or search to filter.",style=MaterialTheme.typography.bodySmall);if(item.tags.any {tag->own.none {KnowledgeTags.normalize(it)==KnowledgeTags.normalize(tag)}})Text("Includes inherited subject/chapter/collection tags. Edit tags changes this item's direct tags.",style=MaterialTheme.typography.bodySmall)}
         if(preview.isNotEmpty()) {
             item {Text("Study content",style=MaterialTheme.typography.titleLarge)}
             preview.forEachIndexed {i,pair->
@@ -83,7 +83,7 @@ import kotlinx.coroutines.withContext
         if(related.size==50)item {Text("Showing 50 connected items. Use search to find other matching tags.")}
     }
     if(duplicating)DuplicateContentDialog(ref,vm,{duplicating=false}){created->duplicating=false;open(contentRoute(created))}
-    if(tagging)ContentTagsDialog(ref,own,vm){tagging=false}
+    if(tagging){if(ref.kind==ContentKind.CARD)CardTagsDialog(ref,own,vm){tagging=false} else ContentTagsDialog(ref,own,vm){tagging=false}}
     if(linking)ContentRelationDialog(ref,index,vm){linking=false}
     removing?.let {encoded->val expected=Portability.json.decodeFromString<ContentRelation>(encoded);ConfirmDialog("Remove relationship?","The study content and automatic note backlinks stay available.",{removing=null}){vm.contentRelation(expected,null){removing=null}}}
 }
@@ -109,7 +109,7 @@ private fun contentPreview(pack:StudyPack,ref:ContentRef):List<Pair<String,Strin
     val busy by vm.busy.collectAsStateWithLifecycle()
     AlertDialog(onDismissRequest={if(!busy)finish()},title={Text("Direct content tags")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("One tag per line, up to 30. Tags on the subject, chapter or collection also apply to its content.")
-        OutlinedTextField(tags,{tags=it.take(2000)},label={Text("Content tags")},minLines=3,maxLines=8,modifier=Modifier.fillMaxWidth())
+        BoundedTextField(tags,{tags=it},label={Text("Content tags")},minLines=3,maxLines=8,modifier=Modifier.fillMaxWidth(),maxCharacters=2000)
         error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
     }},confirmButton={TextButton({val next=KnowledgeTags.clean(tags.lines());runCatching {KnowledgeTags.validate(next)}.onSuccess{vm.contentTags(ref,Portability.json.decodeFromString(expected),next,::finish)}.onFailure{error=it.message}},enabled=!busy){Text("Save content tags")}},dismissButton={TextButton(::finish,enabled=!busy){Text("Cancel")}})
 }
@@ -122,10 +122,27 @@ private fun contentPreview(pack:StudyPack,ref:ContentRef):List<Pair<String,Strin
     val selected=target?.let {key->index.entries.find {it.ref.key==key}}
     val actionId=rememberSaveable {newId()};val busy by vm.busy.collectAsStateWithLifecycle()
     AlertDialog(onDismissRequest={if(!busy)finish()},title={Text("Connect study content")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        OutlinedTextField(query,{query=it.take(200)},label={Text("Search target titles")},singleLine=true)
+        BoundedTextField(query,{query=it},label={Text("Search target titles")},singleLine=true,maxCharacters=200)
         Text(selected?.let {"Selected: ${it.title}"} ?: "Choose one target.")
         LazyColumn(Modifier.heightIn(max=220.dp)){items(candidates,key={it.ref.key}){entry->TextButton({target=entry.ref.key},Modifier.fillMaxWidth()){Text("${entry.title} · ${entry.flavor}")}}}
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){RelationKind.entries.forEach {kind->FilterChip(selectedKind==kind.name,{selectedKind=kind.name},label={Text(kind.label)})}}
-        OutlinedTextField(label,{label=it.take(100)},label={Text("Relationship note (optional)")},singleLine=true)
+        BoundedTextField(label,{label=it},label={Text("Relationship note (optional)")},singleLine=true,maxCharacters=100)
     }},confirmButton={TextButton({selected?.let {vm.contentRelation(null,ContentRelation(actionId,ref,it.ref,RelationKind.valueOf(selectedKind),label)){finish()}}},enabled=!busy && selected!=null){Text("Save relationship")}},dismissButton={TextButton(::finish,enabled=!busy){Text("Cancel")}})
+}
+
+@Composable private fun CardTagsDialog(ref:ContentRef,current:List<String>,vm:AppViewModel,dismiss:()->Unit){
+    var query by rememberSaveable(ref){mutableStateOf("")};var added by rememberSaveable(ref){mutableStateOf("")}
+    var error by remember {mutableStateOf<String?>(null)}
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    LaunchedEffect(current){if(added.isNotBlank() && current.any {KnowledgeTags.normalize(it)==KnowledgeTags.normalize(added)})added=""}
+    val visible=remember(current,query){current.filter {it.contains(query,true)}}
+    fun save(next:List<String>){runCatching {CardTags.validate(next)}.onSuccess {vm.contentTags(ref,current,next){}}.onFailure {error=it.message}}
+    AlertDialog(onDismissRequest={if(!busy)dismiss()},title={Text("Card tags")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Text("${current.size} direct tags. Changes save immediately. Imported variants of the same Anki note share these tags; original import data stays unchanged.")
+        BoundedTextField(query,{query=it},label={Text("Find card tags")},singleLine=true,maxCharacters=300)
+        LazyColumn(Modifier.heightIn(max=240.dp)){items(visible,key={KnowledgeTags.normalize(it)}){tag->Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text(tag,Modifier.weight(1f));TextButton({save(current-tag)},enabled=!busy){Text("Remove tag")}}}}
+        BoundedTextField(added,{added=it},label={Text("New card tag")},singleLine=true,maxCharacters=300)
+        TextButton({save(KnowledgeTags.clean(current+added))},enabled=!busy && added.isNotBlank()){Text("Add card tag")}
+        error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
+    }},confirmButton={TextButton(dismiss,enabled=!busy){Text("Done")}})
 }

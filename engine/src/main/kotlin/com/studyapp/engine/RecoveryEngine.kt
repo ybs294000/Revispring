@@ -2,7 +2,7 @@ package com.studyapp.engine
 
 import kotlinx.serialization.Serializable
 
-@Serializable enum class RecoveryAction { RESTORE, PURGE }
+@Serializable enum class RecoveryAction { RESTORE, PURGE, DELETE }
 @Serializable data class RecoveryEvent(val id:String,val snapshotId:String,val root:ContentRef,val action:RecoveryAction,val at:Long,val reattached:Int=0,val skipped:Int=0,val recreated:Int=0) {
     fun validate(){require(validId(id) && validId(snapshotId) && validTime(at) && reattached in 0..50000 && skipped in 0..50000 && recreated in 0..50000);root.validate()}
 }
@@ -32,6 +32,32 @@ object RecoveryEngine {
         next=next.copy(workspace=next.workspace.copy(trash=next.workspace.trash+snapshot))
         Portability.encode(next) // Never make a previously portable library exceed its backup budget.
         return RecoveryResult(next,null)
+    }
+    /** Explicit bypass of retained Trash, bound to the reviewed definition and a durable operation. */
+    fun deletePermanently(pack:StudyPack,root:ContentRef,expectedVersion:String,now:Long,operationId:String):RecoveryResult {
+        Portability.validate(pack);root.validate();require(validMediaId(expectedVersion) && validTime(now) && validId(operationId))
+        replay(pack,operationId,expectedVersion,RecoveryAction.DELETE)?.let {require(it.event!!.root==root){"This permanent-delete request changed"};return it}
+        val selected=RecoverySnapshots.forPermanent(pack,root,now,expectedVersion)
+        require(selected.definitionVersion()==expectedVersion){"This content changed. Review the delete request again."}
+        var next=remove(pack,selected)
+        // snapshotId names the transient, definition-hashed snapshot; no retained Trash is created.
+        val event=RecoveryEvent(operationId,expectedVersion,root,RecoveryAction.DELETE,now)
+        next=next.copy(workspace=next.workspace.copy(recoveryEvents=RecoveryState.mergeEvents(next.workspace.recoveryEvents,listOf(event))))
+        Portability.validate(next)
+        return RecoveryResult(next,event)
+    }
+    fun deletionOptions(pack:StudyPack,root:ContentRef,now:Long):RecoveryDeletePreview {
+        val selected=RecoverySnapshots.forPermanent(pack,root,now,"preview")
+        val version=selected.definitionVersion()
+        val available=if(pack.workspace.trash.size>=RecoveryState.LIMIT)false else try{delete(pack,root,version,now);true}catch(_:IllegalArgumentException){false}
+        val reason=if(available)null else if(pack.workspace.trash.size>=RecoveryState.LIMIT)"Trash is full." else "This selection does not fit in portable Trash."
+        val export=when(root.kind){
+            ContentKind.SUBJECT->BundleSelection(subjectIds=setOf(root.id))
+            ContentKind.UNIT->BundleSelection(chapterIds=setOf(root.id))
+            ContentKind.QUESTION,ContentKind.CARD,ContentKind.QA_PROMPT->BundleSelection(collectionIds=setOf(requireNotNull(selected.parent).id))
+            else->BundleSelection(collectionIds=setOf(root.id))
+        }
+        return RecoveryDeletePreview(selected.title,selected.removed.size,version,available,reason,export,root.kind in setOf(ContentKind.QUESTION,ContentKind.CARD,ContentKind.QA_PROMPT))
     }
     private fun remove(p:StudyPack,s:RecoverySnapshot):StudyPack {
         val root=s.root;var next=when(root.kind){
@@ -147,3 +173,5 @@ object RecoveryEngine {
         else->error("Invalid detached content")
     }
 }
+
+data class RecoveryDeletePreview(val title:String,val count:Int,val version:String,val trashAvailable:Boolean,val reason:String?,val export:BundleSelection,val exportIncludesParent:Boolean)

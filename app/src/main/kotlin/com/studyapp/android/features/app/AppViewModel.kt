@@ -380,7 +380,8 @@ import javax.inject.Inject
             finally { key?.let { pendingActions.remove(it) }; end() }
         }
     }
-    suspend fun recoveryPreview(ref:ContentRef)=withContext(Dispatchers.IO){recovery.preview(ref)}
+    suspend fun recoveryPreview(ref:ContentRef)=withContext(Dispatchers.IO){recovery.options(ref)}
+    fun deleteWithoutTrash(ref:ContentRef,version:String,operation:String)=result({recovery.deletePermanently(ref,version,operation)},"permanent:$operation"){message.value="Removed without Trash. Historical study records remain."}
     fun trashContent(ref:ContentRef,version:String,operation:String)=result({recovery.delete(ref,version,operation)},"trash:$operation"){message.value="Moved to Trash. Restore it from Settings > Trash & recovery."}
     fun restoreContent(snapshot:String,operation:String,parents:Boolean)=result({recovery.restore(snapshot,operation,parents)},"restore:$operation"){value->message.value=value.event?.let {"Restored. ${it.reattached} memberships restored; ${it.skipped} changed memberships kept; ${it.recreated} missing parents recreated."} ?: "Restored"}
     fun purgeContent(snapshot:String,operation:String)=result({recovery.purge(snapshot,operation)},"purge:$operation"){message.value="Permanently removed from Trash. Existing study history remains."}

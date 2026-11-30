@@ -61,11 +61,13 @@ class AnkiExportTest {
         assertEquals(-1, AnkiExport.plan(pack, setOf(deck.id), emptyMap(), true, now).cards.single().queue)
         assertEquals(0, AnkiExport.plan(pack, setOf(deck.id), emptyMap(), false, now).cards.single().queue)
     }
-    @Test fun nativeUnifiedTagsWarnWhenAnkiCannotCarryTheirMetadata(){
+    @Test fun nativeCardTagsExportAndUnrepresentableTagsRejectWithPortableAlternative(){
         val deck=Deck("deck",subject.id,title="Cells",cards=listOf(Flashcard("card","Front","Back")))
         val pack=StudyPack(subjects=listOf(subject),decks=listOf(deck),workspace=StudyWorkspace(knowledge=KnowledgeState(tags=listOf(ContentTags(ContentRef(ContentKind.CARD,"card"),listOf("Local exam"))))))
-        val plan=AnkiExport.plan(pack,setOf(deck.id),emptyMap(),false,now)
-        assertTrue(plan.warnings.any {it.contains("Unified tags")});assertTrue(plan.notes.single().tags.isEmpty())
+        assertThrows(IllegalArgumentException::class.java){AnkiExport.plan(pack,setOf(deck.id),emptyMap(),false,now)}
+        val repaired=KnowledgeEdits.tags(pack,ContentRef(ContentKind.CARD,"card"),listOf("Local exam"),listOf("Local_exam"),now)
+        val plan=AnkiExport.plan(repaired,setOf(deck.id),emptyMap(),false,now)
+        assertEquals(listOf("Local_exam"),plan.notes.single().tags)
         assertEquals(1,plan.cards.size);assertTrue(plan.notes.single().fields.first().contains("Front"))
     }
 

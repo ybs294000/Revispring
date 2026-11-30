@@ -98,7 +98,9 @@ object RecoveryDefinitions {
     }
 }
 object RecoverySnapshots {
-    fun capture(pack:StudyPack,root:ContentRef,at:Long,id:String=newId()):RecoverySnapshot {
+    fun capture(pack:StudyPack,root:ContentRef,at:Long,id:String=newId()):RecoverySnapshot=captureImpl(pack,root,at,id,true)
+    internal fun forPermanent(pack:StudyPack,root:ContentRef,at:Long,id:String):RecoverySnapshot=captureImpl(pack,root,at,id,false)
+    private fun captureImpl(pack:StudyPack,root:ContentRef,at:Long,id:String,validateResult:Boolean):RecoverySnapshot {
         Portability.validate(pack);root.validate();require(validId(id) && validTime(at))
         var sid="";var title="";var parent:ContentRef?=null;var position=0
         var q=emptyList<Quiz>();var d=emptyList<Deck>();var n=emptyList<Note>();var b=emptyList<QaBank>();var exams=emptyList<Examination>();var audio=emptyList<AudioNote>();var playlists=emptyList<AudioPlaylist>();var docs=emptyList<StudyDocument>()
@@ -130,6 +132,6 @@ object RecoverySnapshots {
         val data=RecoveryContent(found(pack.subjects.find {it.id==sid}),units,q.sortedBy {it.id},d.sortedBy {it.id},n.sortedBy {it.id},b.sortedBy {it.id},exams.sortedBy {it.id},audio.sortedBy {it.id},playlists.sortedBy {it.id},docs.sortedBy {it.id})
         if(root.kind==ContentKind.SUBJECT)removed=data.refs()
         val questions=removed.filter {it.kind==ContentKind.QUESTION}.map {it.id}.toSet();val learning=removed.filter {it.kind in setOf(ContentKind.CARD,ContentKind.NOTE,ContentKind.QA_PROMPT)}.map {it.id}.toSet();val scopes=removed.mapNotNull(RecoveryDefinitions::recallScope).toSet()
-        return RecoverySnapshot(id,root,title,at,data,removed,parent,position,pack.reviews.filter {it.questionId in questions},pack.learningStates.filter {it.itemId in learning},pack.recallPolicies.filter {it.scope in scopes},detached,patches).also {it.validate(pack.ankiArchives,pack.workspace.attachments)}
+        return RecoverySnapshot(id,root,title,at,data,removed,parent,position,pack.reviews.filter {it.questionId in questions},pack.learningStates.filter {it.itemId in learning},pack.recallPolicies.filter {it.scope in scopes},detached,patches).also {if(validateResult)it.validate(pack.ankiArchives,pack.workspace.attachments)}
     }
 }
