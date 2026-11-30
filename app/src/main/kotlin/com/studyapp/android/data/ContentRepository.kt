@@ -11,7 +11,7 @@ import javax.inject.Singleton
     private val dao get() = db.contentDao()
     private val json get() = Portability.json
     private fun <T> replace(items: List<T>, value: T, id: (T) -> String): List<T> = items.filter { id(it) != id(value) } + value
-    private suspend fun prepare(old: StudyPack, next: StudyPack, sourceId: String, now: Long): List<LearningState> {
+    private suspend fun prepare(old: StudyPack, next: StudyPack, sourceId: String, now: Long, validateGraph:Boolean=true): List<LearningState> {
         val previous = LearningCatalog.items(old.decks, old.notes, old.qaBanks).filter { it.sourceId == sourceId }.associateBy { it.itemId }
         val nextItems = LearningCatalog.items(next.decks, next.notes, next.qaBanks).filter { it.sourceId == sourceId }
         val oldStates = old.learningStates.associateBy { it.itemId }
@@ -23,7 +23,7 @@ import javax.inject.Singleton
             val unchanged = before != null && sameKind && before.answer == item.answer && before.hint == item.hint && before.keywords == item.keywords && before.typed == item.typed && before.frontAudio == item.frontAudio && before.backAudio == item.backAudio && (item.kind in listOf(LearningKind.NOTE, LearningKind.SHEET) || before.prompt == item.prompt)
             if (state != null && unchanged) state.copy(kind=item.kind) else LearningState(item.itemId, sourceId, item.kind, now)
         }
-        Portability.validate(next.copy(learningStates = old.learningStates.filter { it.sourceId != sourceId } + states, recallPolicies = RecallPolicies.reachable(next)))
+        if(validateGraph)Portability.validate(next.copy(learningStates = old.learningStates.filter { it.sourceId != sourceId } + states, recallPolicies = RecallPolicies.reachable(next)))
         return states
     }
     private suspend fun writeStates(source: String, states: List<LearningState>) { dao.deleteSchedules(source); dao.putLearningStates(states.map { LearningStateRow(it.itemId, it.sourceId, PayloadStorage.encode(db, it)) }) }
@@ -98,7 +98,7 @@ import javax.inject.Singleton
             EditorKind.NOTE->if(copy==null)saveDraftNote(draft,operationId,now) else saveDraftNoteCopy(draft,requireNotNull(copy.title),copy.parent.id,operationId,now)
             EditorKind.QA->saveDraftQa(draft,operationId,copy?.parent,now)
             EditorKind.QUESTION->saveDraftQuestion(draft,operationId,copy?.parent,now)
-            else->error("This editor is not connected yet")
+            EditorKind.CARD->saveDraftCard(draft,operationId,copy?.parent,now=now)
         }
     }
     suspend fun saveDraftQa(draft:EditorDraft,operationId:String,copyParent:ContentRef?=null,now:Long=System.currentTimeMillis()):EditorSaveReceipt=db.withTransaction {
@@ -132,6 +132,27 @@ import javax.inject.Singleton
         val receipt=EditorSaveReceipt(operationId,draft.id,draft.kind,draft.target,draft.parent,draft.text.revision,draft.text.digest,draft.sourceVersion,QuestionEditorDrafts.version(saved),now,target,copyParent=copyParent)
         val workspace=current.workspace.copy(editorSaves=EditorSaves.merge(current.workspace.editorSaves,listOf(receipt)))
         Portability.validate(current.copy(workspace=workspace));WorkspaceStorage.write(db,workspace);receipt
+    }
+    suspend fun saveDraftCard(draft:EditorDraft,operationId:String,copyParent:ContentRef?=null,materialized:NativeCardSource?=null,now:Long=System.currentTimeMillis()):EditorSaveReceipt=db.withTransaction {
+        require(validId(operationId) && validTime(now));draft.validate();require(draft.kind==EditorKind.CARD)
+        copyParent?.let {it.validate();require(it.kind==ContentKind.DECK)}
+        val before=repository.snapshot()
+        before.workspace.editorSaves.find {it.id==operationId}?.let {saved->
+            require(saved.matches(draft) && saved.copyParent==copyParent && saved.copyTitle==null && saved.copySubject==null){"This editor save request changed"}
+            return@withTransaction saved
+        }
+        val plan=if(copyParent==null)CardEditorDrafts.prepare(before,draft,materialized) else CardEditorDrafts.copy(before,draft,copyParent,newId(),materialized)
+        // Plan, schedules and receipt share this transaction. Reuse its coherent snapshot;
+        // do not decode a large generated deck twice more through the generic save path.
+        val next=before.copy(decks=replace(before.decks,plan.deck){it.id})
+        val states=prepare(before,next,plan.deck.id,now,validateGraph=false)
+        val receipt=EditorSaveReceipt(operationId,draft.id,draft.kind,draft.target,draft.parent,draft.text.revision,draft.text.digest,draft.sourceVersion,plan.savedVersion,now,plan.created,copyParent=copyParent)
+        val workspace=next.workspace.copy(editorSaves=EditorSaves.merge(next.workspace.editorSaves,listOf(receipt)))
+        val complete=next.copy(learningStates=before.learningStates.filter {it.sourceId!=plan.deck.id}+states,recallPolicies=RecallPolicies.reachable(next),workspace=workspace)
+        Portability.validate(complete) // Validate the complete graph before the first write.
+        dao.put(DeckRow(plan.deck.id,plan.deck.subjectId,PayloadStorage.encode(db,plan.deck)))
+        writeStates(plan.deck.id,states);FeatureSettingsStorage.prune(db,complete)
+        WorkspaceStorage.write(db,workspace);receipt
     }
     suspend fun duplicationPreview(ref:ContentRef):DuplicationPreview=db.withTransaction {
         val pack=repository.snapshot();val version=ContentDuplication.version(pack,ref)

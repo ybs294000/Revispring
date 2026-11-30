@@ -18,17 +18,17 @@ import org.junit.runner.RunWith
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val deps get() = EntryPointAccessors.fromApplication(context, TestDependencies::class.java)
     @Before fun seed(): Unit = runBlocking(Dispatchers.IO) {
-        deps.database().clearAllTables()
+        deps.editors().resetForTests();deps.database().clearAllTables()
         EntryPointAccessors.fromApplication(context, ReminderDependencies::class.java).settings().update { Preferences(shuffleCards = false) }
         deps.repository().save(Subject("s", "Native science")); deps.content().save(Deck("d", "s", title = "Native cards"))
     }
     private fun waitText(text: String) { rule.waitUntil(30000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
     private fun click(text: String) {
         val match = (hasText(text) or hasContentDescription(text)) and hasClickAction() and !hasSetTextAction()
-        if(rule.onAllNodes(match).fetchSemanticsNodes().isEmpty()) rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(match)
+        rule.waitUntil(30000){if(rule.onAllNodes(match).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(match)};rule.onAllNodes(match).fetchSemanticsNodes().isNotEmpty()}
         rule.onNode(match).performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { it() }
     }
-    private fun input(label: String, value: String) { rule.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextReplacement(value) }
+    private fun input(label:String,value:String){val match=hasText(label) and hasSetTextAction();rule.waitUntil(30000){rule.onAllNodes(match and isEnabled()).fetchSemanticsNodes().isNotEmpty()};rule.onNode(match).performScrollTo().performTextReplacement(value)}
     private fun open() { waitText("Native science"); click("Native science"); click("Flashcards"); click("Native cards") }
     private fun save() { click("Save"); waitText("Add card") }
     @Test fun nativeClozeAuthoringSurvivesRecreationAndCreatesStableVariants() {

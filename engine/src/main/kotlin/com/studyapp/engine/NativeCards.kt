@@ -48,13 +48,13 @@ import kotlinx.serialization.Serializable
     val backAudio: CardAudio? = null,
     val occlusion: ImageOcclusion? = null,
 ) {
-    fun validate() {
+    fun validate(generated:Boolean=true) {
         require(validId(groupId) && front.isNotBlank() && front.length <= 20_000 && back.length <= 40_000 && hint.length <= 10_000)
         require(mode in listOf(NativeCardMode.CLOZE, NativeCardMode.IMAGE_OCCLUSION) || back.isNotBlank()) { "Add an answer" }
         template.validate(); typed?.validate(); frontAudio?.validate(); backAudio?.validate()
         require(mode == NativeCardMode.TEMPLATE || template == CardTemplate()) { "Custom templates require template mode" }
         require(mode != NativeCardMode.REVERSED || typed == null) { "Set typed recall on a single-direction card" }
-        require((mode == NativeCardMode.IMAGE_OCCLUSION) == (occlusion != null)) { "Image masks require image-occlusion mode" };occlusion?.validate()
+        require((mode == NativeCardMode.IMAGE_OCCLUSION) == (occlusion != null)) { "Image masks require image-occlusion mode" };occlusion?.validate(generated)
         require(variant in variants()) { "Invalid native card variant" }
     }
     fun variants(): List<Int> = when(mode) {

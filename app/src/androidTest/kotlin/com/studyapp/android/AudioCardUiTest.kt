@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
     @Before fun seed(): Unit = runBlocking {
         withContext(Dispatchers.Main) { deps.audio().disconnect() }; context.stopService(Intent(context, AudioPlaybackService::class.java)); delay(300)
         withContext(Dispatchers.IO) {
-            deps.database().clearAllTables(); deps.audioCheckpoint().resumeLibraryWrites(); deps.audioCheckpoint().write(AudioPlaybackState())
+            deps.editors().resetForTests();deps.database().clearAllTables(); deps.audioCheckpoint().resumeLibraryWrites(); deps.audioCheckpoint().write(AudioPlaybackState())
             EntryPointAccessors.fromApplication(context, ReminderDependencies::class.java).settings().update { Preferences(shuffleCards = false) }
             deps.repository().save(Subject("s", "Listening science")); deps.content().save(Deck("d", "s", title = "Listening cards"))
             val asset = deps.attachments().import(AudioFixture.wav(12).inputStream(), "Recall.wav", AttachmentKind.AUDIO)
@@ -35,11 +35,11 @@ import org.junit.runner.RunWith
     private fun waitText(text: String) { rule.waitUntil(30000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
     private fun click(text: String, scroll: Boolean = true) {
         val match = (hasText(text) or hasContentDescription(text)) and hasClickAction() and !hasSetTextAction()
-        if(rule.onAllNodes(match).fetchSemanticsNodes().isEmpty()) rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(match)
+        rule.waitUntil(30000){if(rule.onAllNodes(match).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(match)};rule.onAllNodes(match).fetchSemanticsNodes().isNotEmpty()}
         if(scroll) rule.onNode(match).performScrollTo()
         rule.onNode(match).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { it() }
     }
-    private fun input(label: String, value: String) { rule.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextReplacement(value) }
+    private fun input(label:String,value:String){val match=hasText(label) and hasSetTextAction();rule.waitUntil(30000){rule.onAllNodes(match and isEnabled()).fetchSemanticsNodes().isNotEmpty()};rule.onNode(match).performScrollTo().performTextReplacement(value)}
     @Test fun authorBoundedExcerptRestoreDialogAndStudyWithoutAutomaticPlayback() {
         waitText("Listening science"); click("Listening science"); click("Flashcards"); click("Listening cards"); click("Add card")
         input("Front", "Listen, then recall the idea"); input("Back", "Explanation after recall")

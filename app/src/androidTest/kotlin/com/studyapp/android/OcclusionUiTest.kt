@@ -43,17 +43,17 @@ import kotlin.time.Duration.Companion.minutes
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val deps get() = EntryPointAccessors.fromApplication(context, TestDependencies::class.java)
     @Before fun seed(): Unit = runBlocking(Dispatchers.IO) {
-        deps.database().clearAllTables(); EntryPointAccessors.fromApplication(context, ReminderDependencies::class.java).settings().update { Preferences(shuffleCards = false) }
+        deps.editors().resetForTests();deps.database().clearAllTables(); EntryPointAccessors.fromApplication(context, ReminderDependencies::class.java).settings().update { Preferences(shuffleCards = false) }
         deps.repository().save(Subject("s", "Visual science")); deps.content().save(Deck("d", "s", title = "Diagrams"))
     }
-    private fun waitText(text: String) { rule.waitUntil(30000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
+    private fun waitText(text: String) { rule.waitUntil(30000) { if(rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(text))};rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
     private fun click(text: String, scroll: Boolean = true) {
         val matcher = (hasText(text) or hasContentDescription(text)) and hasClickAction() and !hasSetTextAction()
-        if(rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(matcher)
+        rule.waitUntil(30000){if(rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(matcher)};rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()}
         if(scroll) rule.onNode(matcher).performScrollTo()
         rule.onNode(matcher).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { it() }
     }
-    private fun input(label: String, value: String) { rule.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextReplacement(value) }
+    private fun input(label:String,value:String){val match=hasText(label) and hasSetTextAction();rule.waitUntil(30000){rule.onAllNodes(match and isEnabled()).fetchSemanticsNodes().isNotEmpty()};rule.onNode(match).performScrollTo().performTextReplacement(value)}
     @Test fun importedDiagramRegionsNumericBoundsAndDraftRecreationProduceTwoPortableCards() {
         val file = File(context.cacheDir, "test-exports/occlusion-source.png").apply { parentFile!!.mkdirs() }
         val bitmap = Bitmap.createBitmap(100, 80, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
@@ -116,7 +116,10 @@ import kotlin.time.Duration.Companion.minutes
         input("Extra explanation (optional)", "Updated after recreation"); click("Save")
         try { waitText("Add card") } catch(failure: Throwable) {
             val vm=ViewModelProvider(rule.activity)[AppViewModel::class.java]
-            throw AssertionError("Large-group save did not return: busy=${vm.busy.value}, error=${vm.message.value}, changed=${vm.state.value.library.study.decks.firstOrNull()?.cards?.firstOrNull()?.native?.back=="Updated after recreation"}",failure)
+            val canonical=runBlocking(Dispatchers.IO){deps.repository().snapshot().decks.single().cards.all {it.native?.back=="Updated after recreation"}}
+            val draft=runBlocking {deps.editors().store.list().drafts.firstOrNull()?.draft}
+            val status=draft?.let {runBlocking {(deps.editors().openCard("d",it.target.id,false,it.id) as? com.studyapp.android.data.DraftOpen.Ready)?.session?.state?.value}}
+            throw AssertionError("Large-group save did not return: busy=${vm.busy.value}, error=${vm.message.value}, changed=${vm.state.value.library.study.decks.firstOrNull()?.cards?.firstOrNull()?.native?.back=="Updated after recreation"}, draftError=${status?.error}, draftDisk=${status?.diskError}, draftWorking=${status?.working}, canonicalUpdated=$canonical",failure)
         }
         val cards = runBlocking { deps.repository().snapshot().decks.single().cards }
         assertEquals(100, cards.size); assertTrue(cards.all { it.native!!.back == "Updated after recreation" })

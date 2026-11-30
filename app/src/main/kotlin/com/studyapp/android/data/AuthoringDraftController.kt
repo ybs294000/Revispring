@@ -29,6 +29,7 @@ sealed interface DraftOpen {
 @Singleton class AuthoringDraftController @Inject constructor(
     private val db:StudyDatabase,private val repository:StudyRepository,private val content:ContentRepository,
     val store:DraftStore,private val images:ImageStorage,@ApplicationContext private val context:Context,
+    private val occlusion:OcclusionRenderer=OcclusionRenderer(images,context),
 ) {
     val changes=MutableStateFlow(0L)
     private val opening=Mutex()
@@ -58,6 +59,14 @@ sealed interface DraftOpen {
             val original=quiz.questions.find {it.id==id};require(create || original!=null){"Question is unavailable. Open a retained draft from Settings."}
             val question=original ?: Question(id=id,prompt="",options=listOf(Option(text=""),Option(text="")))
             record(EditorKind.QUESTION,id,quizId,original?.let(QuestionEditorDrafts::version),QuestionEditorDrafts.encode(QuestionEditorDrafts.initial(quiz,question)),now)
+        }
+    suspend fun openCard(deckId:String,id:String,create:Boolean,wanted:String?=null):DraftOpen=
+        openRecord(EditorKind.CARD,id,wanted){pack,now->
+            val deck=pack.decks.find {it.id==deckId} ?: error("Deck is unavailable. Open a retained draft from Settings.")
+            val original=deck.cards.find {it.id==id};require(create || original!=null){"Card is unavailable. Open a retained draft from Settings."}
+            val form=CardEditorDrafts.initial(deck,original,id)
+            val group=deck.cards.filter {(it.native?.groupId ?: it.id)==form.source.groupId}
+            record(EditorKind.CARD,id,deckId,if(original==null)null else NativeCards.version(group),CardEditorDrafts.encode(form),now)
         }
     private fun record(kind:EditorKind,id:String,parent:String,version:String?,text:String,now:Long)=
         EditorDraft(newId(),kind,ContentRef(kind.target,id),ContentRef(kind.parent,parent),version,DraftForms.label(kind,text),now,TextEdits.fresh(text,now))
@@ -94,7 +103,7 @@ sealed interface DraftOpen {
                 Prepared(created)
             }}
             val saved=prepared.saved ?: return@withLock prepared.receipt.let {DraftOpen.Finished(it?.created?.id,it?.destination())}
-            val session=AuthoringDraftSession(saved,store,images,content,{changes.value++}){sessions.remove(target);changes.value++}
+            val session=AuthoringDraftSession(saved,store,images,content,occlusion,{changes.value++}){sessions.remove(target);changes.value++}
             sessions[target]=session;changes.value++;DraftOpen.Ready(session)
         }}
     suspend fun prepareGenerated(note:Note):String {open(note.subjectId,note.id,true,note.sheet,note.chapterId,seed=note);return note.id}
@@ -123,7 +132,7 @@ sealed interface DraftOpen {
 internal fun draftLabel(value:String,limit:Int=300)=DraftForms.label(value,limit)
 private fun EditorSaveReceipt.destination()=copyParent ?: copySubject?.let {ContentRef(ContentKind.SUBJECT,it)} ?: parent
 
-class AuthoringDraftSession internal constructor(initial:StoredDraft,private val store:DraftStore,private val images:ImageStorage,private val content:ContentRepository,private val onChanged:()->Unit,private val onClosed:()->Unit){
+class AuthoringDraftSession internal constructor(initial:StoredDraft,private val store:DraftStore,private val images:ImageStorage,private val content:ContentRepository,private val occlusion:OcclusionRenderer,private val onChanged:()->Unit,private val onClosed:()->Unit){
     private val job=SupervisorJob();private val scope=CoroutineScope(job+Dispatchers.Main.immediate)
     private val io=Mutex();private var persisted=initial;private var writer:Job?=null
     private val mutable=MutableStateFlow(DraftStatus(initial.draft,initial.draft.text.revision))
@@ -134,6 +143,8 @@ class AuthoringDraftSession internal constructor(initial:StoredDraft,private val
     fun note():Note=form().note
     fun editTags(value:String){changeForm("tags"){it.copy(tagsText=value,tagsEdited=true)}}
     fun edit(group:String,change:(Note)->Note){changeForm(group){form->val next=change(form.note);form.copy(note=next,tagsText=if(next.tags!=form.note.tags)next.tags.joinToString(", ") else form.tagsText,tagsEdited=if(next.tags!=form.note.tags)false else form.tagsEdited)}}
+    fun cardForm():CardEditorForm=CardEditorDrafts.form(state.value.record.text.current)
+    fun editCard(group:String,change:(CardEditorForm)->CardEditorForm){changeText(group){CardEditorDrafts.encode(change(CardEditorDrafts.form(it)))}}
     fun questionForm():QuestionEditorForm=QuestionEditorDrafts.form(state.value.record.text.current)
     fun editQuestion(group:String,change:(QuestionEditorForm)->QuestionEditorForm){changeText(group){QuestionEditorDrafts.encode(change(QuestionEditorDrafts.form(it)))}}
     fun qaForm():QaEditorForm=QaDrafts.form(state.value.record.text.current)
@@ -170,7 +181,12 @@ class AuthoringDraftSession internal constructor(initial:StoredDraft,private val
         val snapshot=state.value.record;mutable.value=state.value.copy(working=true,error=null)
         val operation=RecoveryDefinitions.hash(DraftFormat.json.encodeToString(listOf("editor-save-v2",snapshot.kind.name,snapshot.id,snapshot.text.revision.toString(),snapshot.text.digest,copy?.parent?.kind?.name.orEmpty(),copy?.parent?.id.orEmpty(),copy?.title.orEmpty())))
         scope.launch {io.withLock {try {
-            val receipt=withContext(Dispatchers.IO){images.pinForDraft(snapshot.id,DraftForms.media(snapshot));content.saveDraft(snapshot,operation,copy)}
+            val receipt=withContext(Dispatchers.IO){images.pinForDraft(snapshot.id,DraftForms.media(snapshot))
+                if(snapshot.kind==EditorKind.CARD){
+                    val source=CardEditorDrafts.decode(snapshot);val check=currentCoroutineContext()
+                    val materialized=source.occlusion?.let {source.copy(occlusion=occlusion.prepare(it,snapshot.id){check.ensureActive()})} ?: source
+                    content.saveDraftCard(snapshot,operation,copy?.parent,materialized=materialized)
+                }else content.saveDraft(snapshot,operation,copy)}
             var cleanupError:String?=null
             withContext(Dispatchers.IO){try {val current=store.read(snapshot.id);if(current!=null){require(current.draft.sameIdentity(snapshot) && current.draft.text.revision<=snapshot.text.revision){"A newer private draft has been kept"};store.remove(snapshot.id,current.token)};images.releaseLease(snapshot.id)}catch(_:Exception){cleanupError="Saved to the library. A retained private draft still needs cleanup."}}
             finish(receipt.created.id,true,cleanupError,receipt.destination())

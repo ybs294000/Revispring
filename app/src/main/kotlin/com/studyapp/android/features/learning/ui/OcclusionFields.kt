@@ -27,7 +27,7 @@ import kotlinx.coroutines.CancellationException
 import java.math.BigDecimal
 import kotlin.math.*
 
-@Composable fun OcclusionFields(plan: ImageOcclusion?, owner: String, vm: AppViewModel, change: (ImageOcclusion) -> Unit) {
+@Composable fun OcclusionFields(plan: ImageOcclusion?, owner: String, vm: AppViewModel, rawBounds:Map<Int,CardRegionBounds> = emptyMap(), updateBounds:((Int,(CardRegionBounds)->CardRegionBounds)->Unit)?=null, discardBounds:((Int)->Unit)?=null, change: (ImageOcclusion) -> Unit) {
     var selected by rememberSaveable(plan?.imageId) { mutableIntStateOf(plan?.regions?.firstOrNull()?.ordinal ?: 1) }
     var imageRevision by rememberSaveable { mutableIntStateOf(0) }
     val currentImage by rememberUpdatedState(plan)
@@ -71,7 +71,7 @@ import kotlin.math.*
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { plan.regions.forEach { region -> FilterChip(region.ordinal == active.ordinal, { selected = region.ordinal }, label = { Text("Region ${region.ordinal}") }) } }
     Text("Region ${active.ordinal}: left ${percent(active.left)}%, top ${percent(active.top)}%, right ${percent(active.right)}%, bottom ${percent(active.bottom)}%")
-    OutlinedTextField(active.answer, { replace(active.copy(answer = it.take(3000))) }, label = { Text("Answer for region ${active.ordinal}") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(active.answer, { replace(active.copy(answer = it)) }, label = { Text("Answer for region ${active.ordinal}") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth())
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton({ adjusting = true }) { Text("Adjust region ${active.ordinal}") }
         OutlinedButton({
@@ -81,25 +81,26 @@ import kotlin.math.*
         TextButton({ change(plan.copy(regions = plan.regions.filter { it.ordinal != active.ordinal })); selected = plan.regions.first { it.ordinal != active.ordinal }.ordinal }, enabled = plan.regions.size > 1) { Text("Remove region ${active.ordinal}") }
     }
     Text("Saving makes one static covered image per region; the original stays unchanged. ZIP preserves images and native authoring; JSON retains definitions and references only. Anki receives rendered Basic image cards.", style = MaterialTheme.typography.bodySmall)
-    if(adjusting) RegionBoundsDialog(active, { adjusting = false }) { replace(it); adjusting = false }
+    if(adjusting) RegionBoundsDialog(active,rawBounds[active.ordinal],if(updateBounds==null)null else {transform->updateBounds(active.ordinal,transform)}, {discardBounds?.invoke(active.ordinal);adjusting=false}) { replace(it); adjusting = false }
 }
 
 private fun percent(units: Int) = BigDecimal(units).movePointLeft(2).stripTrailingZeros().toPlainString()
 private fun units(text: String): Int? = if(!Regex("[0-9]{1,3}(\\.[0-9]{1,2})?").matches(text)) null else runCatching { text.toBigDecimal().movePointRight(2).intValueExact() }.getOrNull()
 
-@Composable private fun RegionBoundsDialog(region: OcclusionRegion, dismiss: () -> Unit, save: (OcclusionRegion) -> Unit) {
-    var left by rememberSaveable(region.ordinal) { mutableStateOf(percent(region.left)) }
-    var top by rememberSaveable(region.ordinal) { mutableStateOf(percent(region.top)) }
-    var right by rememberSaveable(region.ordinal) { mutableStateOf(percent(region.right)) }
-    var bottom by rememberSaveable(region.ordinal) { mutableStateOf(percent(region.bottom)) }
+@Composable private fun RegionBoundsDialog(region: OcclusionRegion,raw:CardRegionBounds?,editRaw:(((CardRegionBounds)->CardRegionBounds)->Unit)?, dismiss: () -> Unit, save: (OcclusionRegion) -> Unit) {
+    var localLeft by rememberSaveable(region.ordinal) { mutableStateOf(percent(region.left)) }
+    var localTop by rememberSaveable(region.ordinal) { mutableStateOf(percent(region.top)) }
+    var localRight by rememberSaveable(region.ordinal) { mutableStateOf(percent(region.right)) }
+    var localBottom by rememberSaveable(region.ordinal) { mutableStateOf(percent(region.bottom)) }
+    val left=raw?.left ?: localLeft;val top=raw?.top ?: localTop;val right=raw?.right ?: localRight;val bottom=raw?.bottom ?: localBottom
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = dismiss, title = { Text("Adjust region ${region.ordinal}") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Percentages from the top-left of the image, 0–100 with up to two decimal places.")
-            OutlinedTextField(left, { left = it.take(8) }, label = { Text("Left percent") })
-            OutlinedTextField(top, { top = it.take(8) }, label = { Text("Top percent") })
-            OutlinedTextField(right, { right = it.take(8) }, label = { Text("Right percent") })
-            OutlinedTextField(bottom, { bottom = it.take(8) }, label = { Text("Bottom percent") })
+            OutlinedTextField(left, { value->if(editRaw!=null)editRaw {it.copy(left=value)} else if(value.length<=8)localLeft=value else error="Use at most eight characters per percentage" }, label = { Text("Left percent") })
+            OutlinedTextField(top, { value->if(editRaw!=null)editRaw {it.copy(top=value)} else if(value.length<=8)localTop=value else error="Use at most eight characters per percentage" }, label = { Text("Top percent") })
+            OutlinedTextField(right, { value->if(editRaw!=null)editRaw {it.copy(right=value)} else if(value.length<=8)localRight=value else error="Use at most eight characters per percentage" }, label = { Text("Right percent") })
+            OutlinedTextField(bottom, { value->if(editRaw!=null)editRaw {it.copy(bottom=value)} else if(value.length<=8)localBottom=value else error="Use at most eight characters per percentage" }, label = { Text("Bottom percent") })
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }, confirmButton = { TextButton({

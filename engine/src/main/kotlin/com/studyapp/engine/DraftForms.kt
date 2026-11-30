@@ -13,7 +13,7 @@ object DraftForms {
         EditorKind.NOTE->label(NoteDrafts.form(text).note.title)
         EditorKind.QA->label(QaDrafts.form(text).question.prompt)
         EditorKind.QUESTION->label(QuestionEditorDrafts.form(text).question.prompt)
-        else->error("This editor form is not connected yet")
+        EditorKind.CARD->label(CardEditorDrafts.form(text).source.front)
     }
     fun checkIdentity(kind:EditorKind,text:String,target:ContentRef,parent:ContentRef){
         require(target.kind==kind.target && parent.kind==kind.parent)
@@ -21,7 +21,7 @@ object DraftForms {
             EditorKind.NOTE->NoteDrafts.form(text).note.let {require(it.id==target.id && it.subjectId==parent.id){"Draft note identity changed"}}
             EditorKind.QUESTION->QuestionEditorDrafts.form(text).let {require(it.question.id==target.id && it.quizId==parent.id){"Draft question identity changed"}}
             EditorKind.QA->QaDrafts.form(text).let {require(it.question.id==target.id && it.bankId==parent.id){"Draft prompt identity changed"}}
-            else->error("This editor form is not connected yet")
+            EditorKind.CARD->CardEditorDrafts.form(text).let {require(it.cardId==target.id && it.deckId==parent.id){"Draft card identity changed"}}
         }
     }
     fun media(record:EditorDraft):Set<String> {
@@ -32,7 +32,7 @@ object DraftForms {
                 EditorKind.NOTE->listOf(NoteDrafts.form(text).note.markdown)
                 EditorKind.QA->QaDrafts.form(text).question.let {listOf(it.prompt,it.answer)}
                 EditorKind.QUESTION->QuestionEditorDrafts.fields(QuestionEditorDrafts.form(text))
-                else->error("This editor form is not connected yet")
+                EditorKind.CARD->CardEditorDrafts.fields(CardEditorDrafts.form(text))
             }
             fields.forEach {refs+=DraftMedia.references(it)};require(refs.size<=10000){"Draft references too many images"}
         }

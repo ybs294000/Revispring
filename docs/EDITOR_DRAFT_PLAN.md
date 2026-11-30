@@ -117,13 +117,24 @@ The JVM question-form foundation passes eight new tests (348 total). Private for
 The Android controller, transactional question receipt path, saved-draft route and retained editor are integrated and compile. Oversized pasted fields are retained instead of String.take truncation; image returns read the latest session. Quiz metadata dialogs now update against expected metadata and retain current questions rather than publishing a stale child list. Seven native and three new UI checks plus seven existing quiz regressions are currently running on the two named emulators; do not treat a partial run as a pass. Lint, exact-APK question process recovery and checkpoint acceptance are still required. Native flashcard raw-form integration remains unfinished, including typed answers, audio bounds and image-mask coordinate drafts.
 
 
-### Flashcard integration contracts still to implement
+### Flashcard integration acceptance contracts
 
 - Freeze a whole native group's content version while retaining the selected variant as the editor anchor. A copied group gets fresh group/variant IDs; edits apply to the latest destination deck without overwriting unrelated cards. Preserve legacy/Anki Basic metadata when appropriate, and preserve completed review snapshots during conversions.
 - Private typed-answer text needs an edited marker so unrelated edits do not split an imported answer containing a newline. Audio-bound and image-region coordinate forms must retain incomplete raw digits through interruption; explicit Apply/Cancel semantics must not invent canonical zero values.
 - Native image masks are materialised through the Android image adapter before canonical save, with verified correspondence to the reviewed source. Keep original/generated images referenced by current/undo/redo states pinned. Audit audio attachment ownership too, especially before adding any new attachment reclamation path.
 - Keep large card/template/cloze text outside Binder state. Image/picker returns must read the latest session; raw input must not be truncated with String.take. Keep, resume, explicit discard, undo/redo, source-conflict copy and durable transaction receipts must work for every native card mode.
-- Acceptance must include pure grading/identity/form tests, Room rollback/group replay/history checks, UI recreation/maximum-form/copy destination checks, actual process stops, existing card/occlusion/audio regressions and focused visual inspection. This list records remaining work; it is not a completed-feature claim.
+- Acceptance must include pure grading/identity/form tests, Room rollback/group replay/history checks, UI recreation/maximum-form/copy destination checks, actual process stops, existing card/occlusion/audio regressions and focused visual inspection. These contracts are verified by the version10 checkpoint recorded below.
 
 
-Question acceptance now passes both emulators and twelve actual note/Q&A/question force-stops on the final version9 APK. See VERIFICATION.md. Flashcard contracts below remain unfinished.
+Question acceptance now passes both emulators and twelve actual note/Q&A/question force-stops on the final version9 APK. See VERIFICATION.md. Flashcard acceptance is recorded in the subsequent version10 checkpoint.
+
+
+### Flashcard draft journals — 2026-11-30
+
+357 JVM tests and 50 native/storage/UI tests per API26/API37 emulator passed, with zero failures, errors or skips. Debug app/test APK assembly passes. Exact installed-APK verification and sixteen actual force-stops pass across note, Q&A, question and card journals. Card recovery includes raw typed-answer separators, incomplete audio/image coordinate numbers, undo/redo, original/generated image and WAV files, canonical save acknowledgement and preserving a later external edit. Final lint passes after the coherent-save optimization: 0 errors and 13 warnings.
+
+Native coverage includes whole-group conflicts, independent copied variants, variant reanchoring with schedule reconciliation, file-database reopen, late SQL rollback, historical audio cues and actual image-mask pixels. UI checks cover rotation, keep/resume, copy destination search, blocked writes, oversized Unicode text outside Binder state and the existing audio/cloze/reverse/template/typed controls. The 100-variant test saves all variants and retains a small activity bundle. Earlier failures are not acceptance: removed variants initially left a stale schedule validation projection; the fix preserves history while validating reachable schedules. Large saves now reuse one coherent transaction snapshot and validate the final graph before writes. The old UI helper also needed to scroll to the restored collection's off-screen Add card action; its all-100-cards content assertion remains intact.
+
+One raw API37 dark/Sky image-region capture was visually inspected: the incomplete minus sign, inline error, labels and Cancel/Apply controls are legible without visible clipping. This does not establish physical-phone, TalkBack or complete visual acceptance.
+
+Evidence: artifacts/verification/card-journal-shared-final and artifacts/verification/phase6-card-process-final. Exact debug APK SHA256: d27281e886c2218749f26ff97c0358545f60025d9c3b99b3d3500ec381dd9124. VersionCode10, Room6. The private checkpoint is not a final/public1.4 release. Reading/goals/calendar/onboarding/storage/widgets/keyboard/tablet work, remaining safety follow-ups, full regression and exact minified acceptance remain required. Live-provider checks are recorded separately.

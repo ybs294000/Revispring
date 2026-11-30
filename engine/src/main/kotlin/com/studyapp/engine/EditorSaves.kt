@@ -16,7 +16,8 @@ import kotlinx.serialization.json.*
         else if(kind==EditorKind.NOTE){
             require(copyTitle!=null && copyTitle.isNotBlank() && copyTitle.length<=300 && copySubject?.let(::validId)==true)
             require(copyParent==null || copyParent==ContentRef(ContentKind.SUBJECT,copySubject))
-        }else require(copyTitle==null && copySubject==null && copyParent?.kind==kind.parent)
+        }else if(kind==EditorKind.CARD && copyParent==null)require(copyTitle==null && copySubject==null)
+        else require(copyTitle==null && copySubject==null && copyParent?.kind==kind.parent)
         require(validId(id) && validId(draftId) && revision>=0 && validTime(at))
         require(validMediaId(payloadDigest) && validMediaId(savedVersion) && (sourceVersion==null || validMediaId(sourceVersion)))
     }

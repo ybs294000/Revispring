@@ -4,7 +4,7 @@
 
 - Add optional user-key Groq study generation, explanations, advisory feedback and guarded note revision, with selected-text preview, cancellation, private recovery, encrypted keys and atomic save receipts. Add a local study profile explicitly included per request. Live-provider acceptance remains pending a user-owned key; ordinary study stays offline.
 
-- Add durable note/sheet, question and Q&A drafts, undo/redo, Settings resume/discard, guarded transactional saves and conflict-to-copy recovery, including image retention, raw tag/keyword/numeric editing, canonical save under private-storage exhaustion and safe unreadable-file discard. Card journal integration remains in progress.
+- Add durable note/sheet, question and Q&A drafts, undo/redo, Settings resume/discard, guarded transactional saves and conflict-to-copy recovery, including image retention, raw tag/keyword/numeric editing, canonical save under private-storage exhaustion and safe unreadable-file discard. Add native flashcard journals with raw audio/image bounds, whole-group conflict rescue, stable variant reanchoring, image pins and process-safe save receipts.
 
 - Harden source deletion, restoration and bulk selection across activity recreation and blocked database writes. Verify original Anki archives and partial-group image masks through Trash, cleanup and fresh backups; improve the labelled recovery checkbox touch target.
 
