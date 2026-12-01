@@ -1,6 +1,6 @@
 """Physical-tap smoke test on an emulator; never clears or uninstalls user data.
 
-Install the debug APK first. Requires adb and a booted, explicitly selected emulator.
+Requires adb, an installed APK and a booted, explicitly selected emulator.
 Uses the optional in-app science sample. Checks process-death resume and all 3 types.
 """
 import argparse
@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--serial", required=True)
-parser.add_argument("--expected-format-version", type=int, default=5, help="Shipping backup format; use 3 for the preserved public 1.2 APK")
+parser.add_argument("--expected-format-version", type=int, default=6, help="Shipping backup format; use 3 for the preserved public 1.2 APK")
 parser.add_argument("--app-id", default="com.studyapp.android")
 parser.add_argument("--adb", default=shutil.which("adb"))
 parser.add_argument("--capture-dir", type=Path)
@@ -68,6 +68,16 @@ def tap(label):
     left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
     adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
 
+def scroll_to(label):
+    for _ in range(12):
+        if any(n.get("text") == label for n in tree().iter("node")):
+            return
+        size = adb("shell", "wm", "size")
+        width, height = map(int, re.findall(r"(\d+)x(\d+)", size)[-1])
+        adb("shell", "input", "swipe", str(width // 2), str(height * 3 // 4), str(width // 2), str(height // 3), "300")
+    raise AssertionError(f"Could not scroll to {label}")
+
+
 def open_sample_subject():
     # A cold emulator can drop an initial touch while its window settles.
     # Retry real coordinates only when the library is still the active page.
@@ -93,6 +103,9 @@ if args.from_stage == "quiz":
     while True:
         root = tree()
         labels = {n.get("text") for n in root.iter("node")}
+        if "Dismiss welcome" in labels:
+            tap("Dismiss welcome")
+            continue
         if "Try a sample quiz" in labels:
             tap("Try a sample quiz")
             break
@@ -101,8 +114,10 @@ if args.from_stage == "quiz":
         if time.monotonic() > deadline:
             raise AssertionError("Library did not finish loading")
         time.sleep(0.5)
-    tap("A little curiosity")
+    open_sample_subject()
+    scroll_to("Everyday science")
     tap("Everyday science")
+    scroll_to("Start quiz")
     tap("Start quiz")
     find("Mars")
     capture("quiz.png")
@@ -153,15 +168,6 @@ if args.workspace:
         adb("shell", "input", "keyevent", "4")
         time.sleep(0.4)
 
-    def scroll_to(label):
-        for _ in range(12):
-            if any(n.get("text") == label for n in tree().iter("node")):
-                return
-            size = adb("shell", "wm", "size")
-            width, height = map(int, re.findall(r"(\d+)x(\d+)", size)[-1])
-            adb("shell", "input", "swipe", str(width // 2), str(height * 3 // 4), str(width // 2), str(height // 3), "300")
-        raise AssertionError(f"Could not scroll to {label}")
-
     if args.from_stage in ("quiz", "workspace"):
         restart()
         open_sample_subject()
@@ -194,11 +200,18 @@ if args.workspace:
         tap("Start study session")
         # API26 can open the IME after the initial dialog layout. Let it settle
         # before using coordinates; otherwise a moving button can become a key.
-        time.sleep(1)
+        time.sleep(2)
         ime = adb("shell", "dumpsys", "input_method")
         if re.search(r"\bmInputShown=true\b", ime):
             adb("shell", "input", "keyevent", "4")
-            time.sleep(0.5)
+            time.sleep(1)
+        # Confirm the dialog has finished resizing before a physical touch.
+        for _ in range(5):
+            before=find("Start").get("bounds")
+            time.sleep(.4)
+            after=find("Start").get("bounds")
+            if before==after:
+                break
         tap("Start")
         find("Time to focus")
         tap("Pause")

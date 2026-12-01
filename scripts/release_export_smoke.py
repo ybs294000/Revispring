@@ -11,6 +11,7 @@ p=argparse.ArgumentParser()
 p.add_argument('--serial',required=True,choices=['emulator-5554','emulator-5556'])
 p.add_argument('--apk',required=True,type=Path)
 p.add_argument('--output',required=True,type=Path)
+p.add_argument('--subject',default='A little curiosity')
 a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
 adb=Path(os.environ.get('ANDROID_HOME') or Path(os.environ['LOCALAPPDATA'])/'Android/Sdk')/'platform-tools/adb.exe'
 def run(*args):return subprocess.check_output([str(adb),'-s',a.serial,*args],timeout=45).decode('utf-8',errors='replace')
@@ -47,7 +48,7 @@ def find(label,scroll=False):
 def tap(label,scroll=False):touch(find(label,scroll))
 run('shell','am','force-stop',package)
 run('shell','am','start','-W','-f','0x10008000','-n',package+'/com.studyapp.android.MainActivity')
-tap('A little curiosity',True);tap('Flashcards');tap('Physics',True)
+tap(a.subject,True);tap('Flashcards');tap('Physics',True)
 tap('Manage',True);tap('Export Anki package');tap('Choose destination',True)
 time.sleep(.5)
 roots=[n for n in tree().iter('node') if n.get('content-desc','').lower() in ('show roots','open navigation drawer','show navigation drawer')]
@@ -55,7 +56,7 @@ if roots:touch(roots[0]);tap('Downloads')
 fields=[n for n in tree().iter('node') if n.get('resource-id','')=='android:id/edit_text' or n.get('class','')=='android.widget.EditText']
 assert fields,'No system filename field'
 touch(fields[-1]);filename=f'revispring-release-{time.time_ns()}.apkg'
-run('shell','input','keyevent','KEYCODE_MOVE_END');run('shell','input','keyevent',*(['67']*160));run('shell','input','text',filename)
+run('shell','input','keyevent','KEYCODE_MOVE_END');run('shell','input','keyevent',*(['67']*len(fields[-1].get('text','Physics.apkg'))));run('shell','input','text',filename);time.sleep(.5);run('shell','input','keyevent','4');time.sleep(.5)
 tap('Save')
 output=a.output/'modern.apkg';deadline=time.monotonic()+45
 while time.monotonic()<deadline:

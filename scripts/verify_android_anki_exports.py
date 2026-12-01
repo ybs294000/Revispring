@@ -18,8 +18,9 @@ def main():
     parser.add_argument('--source-dir', type=Path)
     parser.add_argument('--expect-paused-progress', action='store_true')
     parser.add_argument('--serial', required=True)
+    parser.add_argument('--output-root', type=Path, default=Path('artifacts/verification/anki-android-export'))
     args = parser.parse_args()
-    root = Path('artifacts/verification/anki-android-export') / args.serial
+    root = args.output_root / args.serial
     root.mkdir(parents=True, exist_ok=True)
     expected = json.loads(Path('artifacts/anki-fixtures/expected.json').read_text(encoding='utf-8'))
     receipts = []

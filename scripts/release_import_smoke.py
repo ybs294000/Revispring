@@ -6,6 +6,8 @@ p=argparse.ArgumentParser()
 p.add_argument('--serial',required=True);p.add_argument('--app-id',default='com.studyapp.android')
 p.add_argument('--file',type=Path,required=True);p.add_argument('--kind',choices=['anki','markdown'],required=True)
 p.add_argument('--output',type=Path,required=True)
+p.add_argument('--subject',default='A little curiosity')
+p.add_argument('--create-subject',action='store_true')
 a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
 adb=Path(os.environ.get('ANDROID_HOME') or Path(os.environ['LOCALAPPDATA'])/'Android/Sdk')/'platform-tools/adb.exe'
 def run(*args):return subprocess.check_output([str(adb),'-s',a.serial,*args],timeout=45).decode('utf-8',errors='replace')
@@ -41,7 +43,11 @@ def wait(label):
  raise AssertionError('Missing: '+label)
 run('shell','am','force-stop',a.app_id)
 run('shell','am','start','-W','-f','0x10008000','-n',a.app_id+'/com.studyapp.android.MainActivity')
-wait('A little curiosity');tap('A little curiosity')
+if a.create_subject:
+ tap('New subject',scroll=True)
+ fields=[n for n in tree().iter('node') if n.get('class')=='android.widget.EditText'];assert len(fields)==1
+ n=fields[0];x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')));run('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2));run('shell','input','text',a.subject.replace(' ','%s'));time.sleep(.5);run('shell','input','keyevent','4');time.sleep(.5);tap('Save');time.sleep(.5)
+tap(a.subject,scroll=True)
 tap('Flashcards' if a.kind=='anki' else 'Notes')
 tap('Import Anki package' if a.kind=='anki' else 'Import Markdown bundle',scroll=True)
 if a.kind=='anki':tap('Choose .apkg file')

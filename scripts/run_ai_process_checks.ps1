@@ -1,4 +1,7 @@
-param([string]$Label='phase6-ai-process-recovery')
+param(
+    [string]$Label='phase6-ai-process-recovery',
+    [ValidateNotNullOrEmpty()][ValidateSet('emulator-5554','emulator-5556')][string[]]$Serial=@('emulator-5554','emulator-5556')
+)
 $ErrorActionPreference='Stop'
 if($Label -notmatch '^[a-zA-Z0-9_-]{1,60}$'){throw 'Invalid label'}
 $root=Split-Path $PSScriptRoot -Parent
@@ -9,6 +12,7 @@ $folder=Join-Path $root "artifacts/verification/$Label"
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
 $package='com.studyapp.android.debug'
 $devices=@(@{Serial='emulator-5554';Name='studyapp_api26';Api='26'},@{Serial='emulator-5556';Name='studyapp_api37';Api='37'})
+$devices=@($devices | Where-Object {$_.Serial -in $Serial})
 function Adb([string]$Serial,[string[]]$ArgsList){$output=& $adb -s $Serial @ArgsList;if($LASTEXITCODE -ne 0){throw "ADB failed: $Serial $($ArgsList[0])"};return $output}
 foreach($device in $devices){
     if((Adb $device.Serial @('emu','avd','name') | Select-Object -First 1).Trim() -ne $device.Name -or (Adb $device.Serial @('shell','getprop','ro.kernel.qemu')).Trim() -ne '1' -or (Adb $device.Serial @('shell','getprop','ro.build.version.sdk')).Trim() -ne $device.Api){throw 'Disposable emulator preflight failed'}
