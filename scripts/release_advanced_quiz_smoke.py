@@ -178,6 +178,6 @@ restart();tap('Settings');tap('Exams & syllabus');find(exam_title);open_exam_pla
 summary=find('minutes planned',partial=True).get('text','');values=re.search(r'(\d+) new tasks · (\d+) minutes planned · (\d+) minutes do not fit',summary);assert values,'No actual plan summary'
 tasks,minutes,unscheduled=map(int,values.groups());assert 1<=tasks<=7 and minutes==120 and unscheduled==0,(tasks,minutes,unscheduled)
 capture('exam-plan.png');tap('Add proposed tasks');find(exam_title)
-restart();tap('Settings');tap('Exams & syllabus');find(exam_title);open_exam_plan(exam_title);tap('Generate proposal');find('0 new tasks · 0 minutes planned · 0 minutes do not fit')
+restart();tap('Settings');tap('Exams & syllabus');find(exam_title);open_exam_plan(exam_title);hide_keyboard();tap('Generate proposal');find('0 new tasks · 0 minutes planned · 0 minutes do not fit')
 (a.output/'examination-receipt.json').write_text(json.dumps(dict(serial=a.serial,installedApkSha256=apk_hash,examTitle=exam_title,examDate=exam_date,syllabusMinutes=120,actualProcessRestartsAfterSave=2,reviewedPlanTasks=tasks,plannedMinutes=minutes,unscheduledMinutes=unscheduled,duplicateProposedTasks=0,physicalInput=True),indent=2),encoding='utf-8')
 print('PASS: exact signed APK saved an exam/syllabus, persisted its reviewed plan and proposed no duplicate tasks after restart',flush=True)
