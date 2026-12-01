@@ -29,7 +29,10 @@ import kotlin.time.Duration.Companion.minutes
         DocumentRepository(deps.database(),deps.repository(),deps.workspace(),deps.content()).add(asset,StudyDocument("doc","s","u","Study PDF",asset.id))
     }
     private fun waitText(text: String){rule.waitUntil(30000){rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}}
-    private fun show(matcher: SemanticsMatcher){if(rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty())rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(matcher)}
+    private fun show(matcher: SemanticsMatcher){rule.waitUntil(30000){
+        if(rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(matcher)}
+        rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+    }}
     private fun click(text: String,scroll: Boolean=true){val match=(hasText(text) or hasContentDescription(text)) and hasClickAction() and !hasSetTextAction();show(match);if(scroll)rule.onNode(match).performScrollTo();rule.onNode(match).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick){it()}}
     private fun input(label: String,value: String,scroll: Boolean=true){val match=hasText(label) and hasSetTextAction();show(match);if(scroll)rule.onNode(match).performScrollTo();rule.onNode(match).performTextReplacement(value)}
     private fun open(){waitText("Document science");click("Document science");click("PDF documents");click("Study PDF");waitText("Page 1 of 3");rule.waitUntil(30000){rule.onAllNodesWithContentDescription("PDF page 1").fetchSemanticsNodes().isNotEmpty()};rule.waitForIdle()}

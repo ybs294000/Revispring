@@ -48,7 +48,14 @@ import org.junit.runner.RunWith
                     return
                 }
                 val above=rule.onNode(match).getUnclippedBoundsInRoot().top.value<0
-                rule.onAllNodes(hasScrollAction() and !hasSetTextAction()).onFirst().performTouchInput {if(above)swipeDown() else swipeUp()}
+                // A library list can remain composed behind this editor. Only scroll
+                // the container holding the target, along its padding rather than a field.
+                rule.onAllNodes(hasScrollAction() and !hasSetTextAction() and hasAnyDescendant(match)).onLast().performTouchInput {
+                    val x=width*.02f
+                    val high=androidx.compose.ui.geometry.Offset(x,height*.2f)
+                    val low=androidx.compose.ui.geometry.Offset(x,height*.8f)
+                    if(above)swipe(high,low,300) else swipe(low,high,300)
+                }
                 rule.waitForIdle()
             }
             rule.onNode(match).assertIsDisplayed()

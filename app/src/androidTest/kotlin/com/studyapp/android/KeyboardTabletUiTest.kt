@@ -30,14 +30,24 @@ import kotlin.time.Duration.Companion.minutes
     private fun click(text:String){waitText(text);val node=rule.onNode(hasText(text) and hasClickAction() and !hasSetTextAction());runCatching {node.performScrollTo()};node.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick){it()}}
     private fun input(label:String,text:String){waitText(label);rule.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextReplacement(text)}
     private fun key(number:Int){
+        rule.waitForIdle()
+        rule.waitUntil(15000){rule.activity.hasWindowFocus()}
+        automation.waitForIdle(200,5000)
         val now=android.os.SystemClock.uptimeMillis()
         for(action in listOf(KeyEvent.ACTION_DOWN,KeyEvent.ACTION_UP)){
             val event=KeyEvent(now,android.os.SystemClock.uptimeMillis(),action,KeyEvent.KEYCODE_1+number-1,0,KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON,android.view.KeyCharacterMap.VIRTUAL_KEYBOARD,0,0,android.view.InputDevice.SOURCE_KEYBOARD)
             assertTrue(automation.injectInputEvent(event,true))
         }
+        rule.waitForIdle()
     }
     @Test fun hardwareShortcutsRetainRootSearchAndDoNotNavigateOutOfEditors(){
-        waitText("Reading science");input("Search subjects","Reading");key(5);waitText("Make it yours");key(1);waitText("Reading science");rule.onNode(hasText("Search subjects") and hasSetTextAction()).assert(hasText("Reading"))
+        waitText("Reading science")
+        input("Search subjects","Reading")
+        key(5)
+        waitText("Make it yours")
+        key(1)
+        waitText("Reading science")
+        rule.onNode(hasText("Search subjects") and hasSetTextAction()).assert(hasText("Reading"))
         click("Reading science");click("Notes");click("A useful idea");click("Edit");input("Markdown content","Private unfinished body");key(5)
         waitText("Markdown content");rule.onAllNodesWithText("Make it yours").assertCountEquals(0);rule.onNode(hasText("Markdown content") and hasSetTextAction()).assert(hasText("Private unfinished body"))
         click("Cancel");click("Keep draft");waitText("Focus reading");assertEquals("Original note",runBlocking(Dispatchers.IO){deps.repository().snapshot().notes.single().markdown})

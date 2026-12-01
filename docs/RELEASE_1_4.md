@@ -27,7 +27,7 @@ Static APK evidence: `artifacts/verification/final-1_4-artifact.json`. Packaging
 
 ## Android verification
 
-The production navigation-bar contrast correction passes an actual dark/light/dark rendered-pixel test on API26. All six assessment-authoring tests and the image-study flow pass there. API37 passes a clean12-case audio, flashcard-draft and PDF regression. A clean full354-case API37 suite and exact signed-APK acceptance are in progress.
+The production navigation-bar contrast correction passes an actual dark/light/dark rendered-pixel test on API26. All six assessment-authoring tests and the image-study flow pass there. API37 passes a clean12-case audio/card-draft/PDF regression and a subsequent16-case assessment/PDF/keyboard/widget repair group. The first complete post-fix run executes354cases with4UI failures; its full original report is preserved. The repaired full regression and exact signed-APK acceptance are in progress. See [verification](VERIFICATION.md) for evidence and repair boundaries.
 
 A previous full API37 run was blocked by an Android System UI ANR. Its interrupted225-case report and diagnostic screenshot are preserved under `artifacts/verification/final-full-354/systemui-interrupted` and the adjacent evidence directory. It is not accepted as a successful full run. The recovered device passed preflight and the targeted12 cases before the new full run.
 

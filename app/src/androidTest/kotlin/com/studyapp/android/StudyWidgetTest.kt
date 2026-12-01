@@ -59,6 +59,15 @@ import java.time.LocalDate
             activity.setContentView(frame)
         }
         assertTrue(widgets.refreshNow());waitText("Review queue")
+        // The initial host layout already has the private status text. Wait for
+        // AppWidgetService to apply the actual PendingIntent click bindings too.
+        withTimeout(30000){
+            var bound=false
+            while(!bound){
+                main {bound=listOf(R.id.study_widget_review,R.id.study_widget_today).all {view.findViewById<View>(it)?.hasOnClickListeners()==true}}
+                if(!bound)delay(25)
+            }
+        }
     }
     @After fun unbind(){
         if(::host.isInitialized)InstrumentationRegistry.getInstrumentation().runOnMainSync {host.stopListening();host.deleteHost()}
