@@ -36,8 +36,16 @@ def find(label,scroll=False,partial=False):
             signature=tuple((n.get('text'),n.get('bounds')) for n in current.iter('node') if n.get('text'))
             if signature==previous:forward=not forward
             previous=signature
-            w,h=map(int,re.findall(r'(\d+)x(\d+)',run('shell','wm','size'))[-1])
-            run('shell','input','swipe',str(w//40),str(h*(3 if forward else 1)//4),str(w//40),str(h*(1 if forward else 3)//4),'300')
+            surfaces=[]
+            for node in current.iter('node'):
+                if node.get('scrollable')=='true':
+                    bounds=list(map(int,re.findall(r'\d+',node.get('bounds',''))))
+                    if len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]:surfaces.append(bounds)
+            if not surfaces:
+                time.sleep(.3);continue
+            left,top,right,bottom=max(surfaces,key=lambda b:(b[2]-b[0])*(b[3]-b[1]))
+            x=left+max(8,(right-left)//40);height=bottom-top
+            run('shell','input','swipe',str(x),str(top+height*(3 if forward else 1)//4),str(x),str(top+height*(1 if forward else 3)//4),'300')
         else:time.sleep(.3)
     raise AssertionError('Visible control unavailable: '+label)
 def tap(label,scroll=False):touch(find(label,scroll))

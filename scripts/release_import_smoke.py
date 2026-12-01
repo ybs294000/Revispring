@@ -1,5 +1,5 @@
 """Physical SAF import check of an installed APK on a disposable emulator; no data clears."""
-import argparse, subprocess, os, re, time, json
+import argparse, subprocess, os, re, time, json, hashlib, tempfile
 from pathlib import Path
 import xml.etree.ElementTree as ET
 p=argparse.ArgumentParser()
@@ -12,6 +12,10 @@ a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
 adb=Path(os.environ.get('ANDROID_HOME') or Path(os.environ['LOCALAPPDATA'])/'Android/Sdk')/'platform-tools/adb.exe'
 def run(*args):return subprocess.check_output([str(adb),'-s',a.serial,*args],timeout=45).decode('utf-8',errors='replace')
 assert run('shell','getprop','ro.kernel.qemu').strip()=='1','Emulator only'
+remote=run('shell','pm','path',a.app_id).strip().removeprefix('package:')
+assert re.fullmatch(r'/data/app/[^\s]+/base\.apk',remote),'Unexpected installed package path'
+with tempfile.TemporaryDirectory(dir=a.output) as temporary:
+ installed=Path(temporary)/'installed.apk';run('pull',remote,str(installed));installed_hash=hashlib.sha256(installed.read_bytes()).hexdigest()
 assert a.file.is_file()
 name='Revispring-import-'+str(time.time_ns())+a.file.suffix
 run('push',str(a.file),'/sdcard/Download/'+name)
@@ -61,6 +65,6 @@ if a.kind=='markdown':assert any('2 notes/sheets' in label for label in preview)
 button='Import with warnings' if 'Import with warnings' in preview else 'Import'
 tap(button);wait('Import complete')
 if a.kind=='markdown':tap('Cells',scroll=True);wait('Recall')
-(a.output/'receipt.json').write_text(json.dumps({'device':a.serial,'appId':a.app_id,'kind':a.kind,'input':str(a.file),'systemPicker':True,'preview':sorted(preview),'importComplete':True},indent=2),encoding='utf-8')
+(a.output/'receipt.json').write_text(json.dumps({'device':a.serial,'appId':a.app_id,'installedApkSha256':installed_hash,'kind':a.kind,'input':str(a.file),'systemPicker':True,'preview':sorted(preview),'importComplete':True},indent=2),encoding='utf-8')
 (a.output/'final-ui.xml').write_text(ET.tostring(tree(),encoding='unicode'),encoding='utf-8')
 print('PASS: installed APK imported '+a.kind+' through the real system picker, preview and commit',flush=True)

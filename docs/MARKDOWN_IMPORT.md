@@ -1,6 +1,6 @@
 # Markdown notes and image bundles
 
-Development builds support subject → Notes → Import Markdown bundle. Choose a ZIP containing `.md`/`.markdown` files and their image attachments, such as a zipped Obsidian vault selection or a Notion Markdown export. Standalone Markdown file import remains available. These features are not present in the preserved public 1.2 APK.
+Revispring 1.4 supports subject → Notes → Import Markdown bundle. Choose a ZIP containing `.md`/`.markdown` files and their image attachments, such as a zipped Obsidian vault selection or a Notion Markdown export. Standalone Markdown file import is also available.
 
 Common supported patterns are tested with synthetic format-specific ZIPs and real Android ContentResolver I/O. No live Notion account export or complete Obsidian plugin compatibility is claimed.
 
@@ -20,6 +20,6 @@ No library records or images are published during preview. Review image counts, 
 
 ZIP limits follow MEDIA_AND_ARCHIVES.md. At most 5000 notes and 20 MiB of input Markdown text are accepted; notes remain bounded to 80000 characters and the resulting existing portable JSON format to 20 MiB. Oversized material fails explicitly without truncation. Larger bundles must be split into supported bounded imports. Invalid UTF-8 fails. Application metadata folders `.obsidian`, `.trash` and `__MACOSX` are ignored with notices; their scripts/plugins are never executed.
 
-Notion database CSV properties, Obsidian plugins/front-matter semantics, arbitrary HTML resource embeds, PDFs, audio/video, SVG and remotely hosted images are not imported as readable attachments in this iteration. Unsupported files and missing Markdown image references are listed before confirmation; remote resources never download automatically. Safe Markdown/math reading remains offline. Standalone Markdown exports contain textual references; use a native ZIP bundle to retain image bytes.
+Markdown bundles do not import Notion database CSV properties, Obsidian plugins/front-matter semantics, arbitrary HTML resource embeds, PDFs, audio/video, SVG or remotely hosted images as readable attachments. Unsupported files and missing Markdown image references are listed before confirmation; remote resources never download automatically. Safe Markdown/math reading remains offline. Standalone Markdown exports contain textual references; use a native ZIP bundle to retain image bytes. Audio and PDF originals have their own import tools.
 
 Local note URLs accept only the app's bounded identifier syntax. The renderer removes all other anchors and still blocks remote/file/content navigation. Android handles validated `note:` targets through native navigation and checks that the note exists; imported HTML cannot execute scripts or navigate the WebView away from its pinned document.

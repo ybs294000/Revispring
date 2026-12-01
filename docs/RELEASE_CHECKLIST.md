@@ -1,43 +1,28 @@
 # Release gates
 
-## Preserved 1.2 local candidate — historical evidence
+Current package identity and evidence are recorded in [Revispring 1.4](RELEASE_1_4.md) and [verification](VERIFICATION.md). Checkmarks describe completed checks, not guarantees of defect-free behavior.
 
-- [x] Engine tests, repository integration and critical Compose flows pass.
-- [x] Actual per-device JUnit counts checked: 62 engine tests, 69 each on API26/API37 (prior phase: 40 on API35); no skips.
-- [x] Debug lint and release vital lint pass; one expected API33 attribute warning reviewed.
-- [x] Release shrinking, APK and unsigned AAB builds succeed; test APK signature verified.
-- [x] API26/API37 minified physical-tap, quiz/flashcard process-death and focus timer smoke tests pass.
-- [x] Light/dark inspection in the original phase; 130% dark-mode API37 physical-input release smoke in phase two.
-- [x] JSON/CSV round trips, database backup restore, invalid import rollback and historical snapshots tested.
-- [x] Notification enabled/disabled/due-only behavior tested on Android; denied-permission/quiet-hours decisions tested independently.
-- [x] Developer data isolated from release app; no credentials, signing keys, backend or network permission in source.
+## Version 1.4 package
 
-- [x] Room schema1→2 migration and actual install upgrade preserve old quiz history.
-- [x] Full v3 restore with v1/v2 compatibility and ContentResolver JSON/CSV/Markdown operations tested.
+- [x] All accepted capability areas have implementation and test boundaries in [the feature matrix](ACCEPTANCE_1_4.md) and [source coverage map](TEST_COVERAGE.md).
+- [x] 382 engine tests, debug lint, release vital lint, debug/release APK assembly and bundle generation pass.
+- [x] Signed, minified APK identity, development-harness exclusion, credential-pattern scan and 16 KiB alignment checks pass.
+- [x] API 37 has passing evidence for all 354 distinct native cases, using an intact full report and three explicit passing repairs on identical app bytes.
+- [ ] API 26 full native regression accepted.
+- [x] Exact APK passes modern Anki import/export with independent official Anki and Markdown/image-bundle import on API 37.
+- [x] Exact APK passes saved-playlist background playback, system Pause, microphone-service recording and PDF page/bookmark/annotation recovery on API 37.
+- [ ] Remaining exact-artifact quiz, card, focus, file-provider, timer and advanced assessment/exam flows accepted on the required devices.
+- [ ] Focused visual review, authentic screenshots, current release documents and final download checksum verification completed.
+- [x] Root MIT license and third-party notices retained; credentials, signing keys, personal data and generated builds excluded from Git.
 
-- [x] Sky/Forest palettes, optional permission explanations and compact navigation; 200% visual issue fixed and rechecked.
-- [x] Timer alarms, process-death recovery, denied permission/no replay and alert navigation verified; foreground-independent deadlines tested.
+## Physical-device acceptance
 
-## User acceptance and publication — remaining
+Use [the phone checklist](PHONE_TEST_1_4.md) for installation/update, personal files, actual microphone audibility, headset routing, OEM background behavior, launcher widgets and TalkBack. Emulator tests do not establish these hardware/provider properties.
 
-- [ ] Review on a physical phone, OEM battery policies, TalkBack, additional font sizes and tablet/landscape layouts.
-- [ ] Exercise the system file picker with the intended storage providers and real study content.
-- [ ] Final publication application ID and store assets; confirm Revispring name/trademark availability. The chosen display name and adaptive icon are implemented.
-- [ ] User-owned upload key, secure storage and signed distribution bundle.
-- [ ] Published privacy policy and applicable Play Console declarations/listing.
-- [ ] Verify account-specific testing eligibility and complete applicable Play testing/review.
-- [ ] User acceptance of grading, revision policy, notifications and visual design.
-- [ ] Authorized upload to the chosen Play track.
+## Google Play publication
 
-Local build authorization does not publish the app or create/store a production signing key. Background study reminders are inexact. Timed focus/break alerts use precise alarms when permitted, with inexact/recovery fallbacks. Public availability depends on the remaining account/review steps.
+Owner-controlled account setup, upload/signing identity, listing and support details, accurate store screenshots, privacy/Data safety declarations, account-specific testing eligibility and review remain publication gates. A sideload package does not establish Play approval. See [publication setup](PLAY_ACCOUNT_SETUP.md).
 
-## Expanded 1.3 candidate
+## Preserved baselines
 
-- [x] Offline maths/images, bundles/Markdown imports and common Anki workflows implemented, with independent Anki verification.
-- [x] Scoped recall/reminder inheritance and durable notification claims implemented and regression-tested.
-- [x] Presets, bulk tools and verified optional automatic backups implemented; real local Android folder-provider restart/retention check passed.
-- [x] Conservative coherent chunk/media cleanup and 10,000-card import/reopen/edit/backup benchmark passed on API26/API37.
-- [x] The historical1.3 artifact excludes network and billing permissions; optional1.4 network behavior is documented separately.
-- [x] Full expanded test counts, debug lint and final release APK/AAB checks (180 engine/145 Android per device).
-- [x] Exact development-signed minified APK, update/runtime/import/media/timer smoke, targeted visual review, checksum and anonymous GitHub download verification. See RELEASE_1_3.md.
-- [ ] Owner phone/OEM/TalkBack/content-provider acceptance and publication steps above.
+Published 1.2 and 1.3 files and receipts remain unchanged. Their historical counts and permissions are documented separately in [the 1.2 report](PHASE_THREE_DELIVERY.md) and [the 1.3 report](RELEASE_1_3.md).

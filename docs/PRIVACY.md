@@ -1,5 +1,7 @@
 # Revispring privacy information
 
+Applies to Revispring 1.4.0. Effective 1 December 2026. Developer: Yash Shah. For privacy questions, use the [Revispring support tracker](https://github.com/ybs294000/Revispring-beta/issues); do not post private study content or credentials in a public issue.
+
 Revispring stores study content, attempts, recall history, notes, images, recordings, documents, sessions, plans and preferences locally on the Android device. The app has no required account, backend, advertisements or analytics SDK. Version 1.4 uses Internet access only for optional user-key AI, which is disabled by default. Ordinary study works offline. Rich-content readers block remote resources and imported scripts.
 
 Notifications are optional. Android notification permission is requested when you enable reminders or timer-completion alerts. Precise timed focus/break alerts can use separately granted Alarms & reminders access. Recall reminders use Android background scheduling and may be delayed. You can pause content/type/scope recall, change reminder times, quiet hours and snooze settings without deleting progress.
@@ -8,7 +10,7 @@ The Android document picker grants access to selected imports/exports. Optional 
 
 Android automatic cloud backup is disabled. Uninstalling or clearing storage removes app-managed data, including private media and local folder access records. Export a full-library media ZIP before changing devices/uninstalling; JSON and standalone Markdown contain references without the original image/audio/PDF bytes. Audio-card exports include full original recordings, not just the played excerpt. Removing source content preserves historical snapshots until all app data is cleared. Storage cleanup preserves referenced history images and conservatively pinned unfinished/legacy images.
 
-This is an implementation disclosure draft, not a published store privacy policy. Before publication add the responsible developer's identity, support contact, policy URL and effective date, and review the exact shipping dependencies/permissions and storage providers. No public listing or policy publication is implied.
+This disclosure describes the distributed 1.4.0 sideload package. It does not imply a Google Play listing. Any future store declarations must describe the permissions, dependencies and optional transmission behavior of that exact store package.
 
 ## Optional user-key AI
 
