@@ -18,8 +18,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import android.os.Build
-import android.view.WindowManager
 import com.studyapp.android.data.ImageStorage
 import com.studyapp.engine.ImageMarkup
 import com.studyapp.engine.MediaAsset
@@ -50,16 +48,10 @@ import kotlin.math.roundToInt
         SideEffect {
             val window = (dialogView.parent as? DialogWindowProvider)?.window
             window?.let {
+                WindowCompat.enableEdgeToEdge(it)
                 WindowCompat.getInsetsController(it, it.decorView).apply {
                     isAppearanceLightStatusBars = lightBars
                     isAppearanceLightNavigationBars = lightBars
-                }
-            }
-            if (Build.VERSION.SDK_INT >= 28 && window != null) {
-                val attributes = window.attributes
-                if (attributes.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
-                    attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                    window.attributes = attributes
                 }
             }
         }

@@ -54,4 +54,25 @@ import kotlin.time.Duration.Companion.minutes
         assertTrue(StudyAccent.contrast(colors.primary.toArgb() and 0xffffff,colors.surface.toArgb() and 0xffffff)>=4.5)
         assertTrue(StudyAccent.contrast(colors.primary.toArgb() and 0xffffff,colors.onPrimary.toArgb() and 0xffffff)>=4.5)
     }
+    @Test fun navigationBarBackgroundFollowsExplicitThemeAcrossLightDarkChanges(){
+        for(mode in listOf(ThemeMode.DARK,ThemeMode.LIGHT,ThemeMode.DARK)){
+            runBlocking(Dispatchers.IO){settings.update {it.copy(theme=mode,onboardingComplete=true)}}
+            val light=mode==ThemeMode.LIGHT
+            rule.waitUntil(30000){var ready=false;rule.runOnUiThread {
+                ready=androidx.core.view.WindowCompat.getInsetsController(rule.activity.window,rule.activity.window.decorView).isAppearanceLightNavigationBars==light
+            };ready}
+            rule.waitForIdle()
+            var bottom=0
+            rule.runOnUiThread {bottom=androidx.core.view.ViewCompat.getRootWindowInsets(rule.activity.window.decorView)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0}
+            assertTrue("A visible emulator navigation bar is required",bottom>0)
+            val bitmap=requireNotNull(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            try {
+                val luminance=mutableListOf<Double>()
+                for(y in bitmap.height-bottom+2 until bitmap.height-2 step 3)for(x in 2 until bitmap.width-2 step 5)
+                    luminance+=androidx.core.graphics.ColorUtils.calculateLuminance(bitmap.getPixel(x,y))
+                luminance.sort();val median=luminance[luminance.size/2]
+                assertTrue("Navigation background does not follow $mode (median luminance $median)",if(light)median>.6 else median<.15)
+            }finally {bitmap.recycle()}
+        }
+    }
 }

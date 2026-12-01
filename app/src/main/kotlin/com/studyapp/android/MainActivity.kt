@@ -2,7 +2,7 @@ package com.studyapp.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +28,7 @@ import dagger.hilt.android.AndroidEntryPoint
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        WindowCompat.enableEdgeToEdge(window)
         lifecycleScope.launch(Dispatchers.IO){com.studyapp.android.core.StudyShortcuts.update(applicationContext)}
         val session = intent.getStringExtra("open_session")?.takeIf { com.studyapp.engine.validId(it) }
         val initial = if (intent.getBooleanExtra("open_audio",false)) "audio" else if (session != null) "session/$session" else if (intent.getBooleanExtra("open_today", false)) "today" else if (intent.getBooleanExtra("open_revision", false)) "revision" else "library"
