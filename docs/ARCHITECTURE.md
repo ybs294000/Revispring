@@ -107,7 +107,7 @@ At font scales >=1.5, replace the five-item root bar with a labelled bottom navi
 
 ## ADR 019: Rich content and independent Anki tooling
 
-Keep Markdown/math delimiter scanning, HTML sanitization, declarative Anki template/cloze transformation and bounded protocol metadata in the JVM engine. CommonMark and jsoup handle parsing; KaTeX/mhchem assets are vendored for offline rendering with the MIT licence. Android owns the restricted renderer, private media files, archive/SQLite I/O and SAF. Never execute imported scripts or load remote content. Independent official Anki tooling generates synthetic compatibility fixtures; it is not shipped as a runtime dependency. See ANKI_COMPATIBILITY.md for the implemented subset and pending adapter work.
+Keep Markdown/math delimiter scanning, HTML sanitization, declarative Anki template/cloze transformation and bounded protocol metadata in the JVM engine. CommonMark and jsoup handle parsing; KaTeX/mhchem assets are vendored for offline rendering under their respective MIT and font OFL licences; see THIRD_PARTY_NOTICES.md. Android owns the restricted renderer, private media files, archive/SQLite I/O and SAF. Never execute imported scripts or load remote content. Independent official Anki tooling generates synthetic compatibility fixtures; it is not shipped as a runtime dependency. See ANKI_COMPATIBILITY.md for the supported interoperability subset.
 
 ## ADR 020: Chunked payload storage, Room schema 3
 
@@ -115,7 +115,7 @@ Large serialized collections/snapshots can exceed Android's CursorWindow row lim
 
 Migration 2→3 selects only identifiers/lengths and bounded SQLite substrings of large legacy rows, preventing a pre-migration CursorWindow failure. Unicode boundaries are preserved; re-saving a migrated payload reuses its existing chunk layout. Preserve migration 1→2, schema exports and all pre-existing content. Corrupt/missing chunks fail visibly rather than yielding truncated content. Full/portable exports reconstruct the original JSON, never expose internal storage references.
 
-Unreferenced immutable chunks currently remain in the database so concurrent readers cannot lose a previously observed reference. A coherent maintenance/reclamation pass remains required before rich-content release; do not delete old chunks opportunistically during a save. This is an explicit implementation item, not the production retention strategy.
+Immutable chunks are not deleted opportunistically during saves. Coherent maintenance checks current, historical and recoverable roots before reclaiming unreferenced chunks; concurrent readers must not lose observed references. See STORAGE_MAINTENANCE.md.
 
 
 ## ADR 021: Restricted offline rich rendering
@@ -154,9 +154,9 @@ Use a pure SAX validator for a bounded inert SVG subset, without adding a graphi
 
 ## ADR 027: Shared Anki provenance and format 4
 
-Normalize original import metadata into one immutable source archive per import rather than copying all notes/models into every deck. Room schema 4 adds only the archive table; its payload uses the existing verified chunk adapter. JSON format 4 carries archives and optional native deck/card origins while retaining validated v1–3 input. Keep original scheduler fields separate from native learning history. Hashes allow an eventual exporter to detect edited native content. Do not infer ownership or activate original scripts from this metadata.
+Normalize original import metadata into one immutable source archive per import rather than copying all notes/models into every deck. Room schema 4 adds only the archive table; its payload uses the existing verified chunk adapter. JSON format 4 carries archives and optional native deck/card origins while retaining validated v1–3 input. Keep original scheduler fields separate from native learning history. Hashes let the exporter detect edited native content. Do not infer ownership or activate original scripts from this metadata.
 
-Full-library backups retain originals and all referenced source media. Sharing selected current collections omits hidden original fields and origins, retaining current native IDs/content and explicitly requested native review snapshots. Complete original-source recovery requires a full backup. Source deletion retains current review snapshots; coherent archive/chunk/media maintenance remains required. Decode observed large payloads upstream of flowOn(Dispatchers.Default), leaving UI consumers with materialized values.
+Full-library backups retain originals and all referenced source media. Sharing selected current collections omits hidden original fields and origins, retaining current native IDs/content and explicitly requested native review snapshots. Complete original-source recovery requires a full backup. Source deletion retains current review snapshots; coherent archive/chunk/media maintenance follows shared reachability roots. Decode observed large payloads upstream of flowOn(Dispatchers.Default), leaving UI consumers with materialized values.
 
 
 ## ADR 028: bounded APKG adapters and independent compatibility checks
@@ -170,7 +170,7 @@ For export, use a generated schema-11 interchange database in either legacy v1 o
 
 Store recall policies and exam presets in new Room schema5 tables through additive migration4→5; serialize them in JSON format5 while retaining older input. Scope references are typed and checked against the complete proposed graph. Null fields inherit, inclusion can override exclusion, and pause/global/type/archive suppression remains a hard gate. Calendar recurrence determines effective eligibility and next-review history without overwriting stored adaptive intervals. Again retains its short retry. Queue filters and repository grading guards share the engine context, so a hidden/paused item cannot be graded by a stale screen. Deleted scopes are pruned in the content transaction, while moves retain identity/progress and historical snapshots.
 
-Replace independently combined raw-row flows with an invalidation-triggered snapshot materialized inside one Room transaction and dispatched off the UI thread. A collector receives decoded immutable content rather than rows whose chunk references might become obsolete before decoding. This is a prerequisite for coherent chunk reclamation; reclamation itself is still pending. Cache the derived learning catalog per immutable snapshot to avoid recreating it for each UI read. Notification claims are separate non-exported rows and do not trigger full-library UI decoding.
+Replace independently combined raw-row flows with an invalidation-triggered snapshot materialized inside one Room transaction and dispatched off the UI thread. A collector receives decoded immutable content rather than rows whose chunk references might become obsolete before decoding. Coherent chunk reclamation uses this transactional snapshot boundary. Cache the derived learning catalog per immutable snapshot to avoid recreating it for each UI read. Notification claims are separate non-exported rows and do not trigger full-library UI decoding.
 
 Scoped recall stores explicit overrides and derives effective behavior through the engine; verification status belongs in VERIFICATION.md.
 
@@ -302,7 +302,7 @@ Image pins conservatively union current/undo/redo and in-flight imported assets 
 
 Unchanged note-to-sheet conversion updates the learning kind while preserving its schedule; title/chapter changes also preserve progress. Body changes intentionally refresh the current review schedule and retain historical evidence. Questions, cards and Q&A still require their own raw-field codecs and transactional save integration; note implementation is not a claim of general editor completion.
 
-ADR 045 acceptance: notes/sheets pass 320 JVM tests, 20 selected native/UI checks per API26/API37 and four separately verified force-stops on the final debug APK. Raw tag text carries an explicit edited marker so untouched imported comma-containing tag identities survive unrelated edits; older private Note-only forms remain readable. The next general editor rollout must retain raw incomplete fields and these same transaction/media/current-owner contracts.
+ADR 045 acceptance: notes/sheets pass 320 JVM tests, 20 selected native/UI checks per API26/API37 and four separately verified force-stops on the final debug APK. Raw tag text carries an explicit edited marker so untouched imported comma-containing tag identities survive unrelated edits; older private Note-only forms remain readable. General editor codecs retain raw incomplete fields and the same transaction/media/current-owner contracts.
 
 
 ### ADR 046 — Explicit user-key AI and local learning preferences (2026-11-29)

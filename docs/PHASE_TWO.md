@@ -1,6 +1,8 @@
-# Second development phase — authorized 2026-11-22
+# Study workspace foundation
 
-## Required scope
+Historical1.1 scope and implementation boundaries. Current implementation and artifact acceptance are documented in PRODUCT_SPEC.md and RELEASE_1_4.md.
+
+## Version1.1 scope
 
 - Flashcard decks and card authoring, reveal/hints, due reviews and free practice.
 - Markdown notes with reading/editing, search, optional chapters and Markdown portability.

@@ -20,7 +20,8 @@ Verification is tied to source versions, artifact hashes and actual result files
 - Exact protected1.3 installations update to the pre-contrast-fix1.4 APK in place on API26/API37. SAF JSON before/after comparisons preserve all legacy values and preferences, allowing additive default fields. Evidence: `release-1_4-upgrade`.
 - Independent official Anki26.09.4 reimports actual Android legacy/current/progress exports on both APIs:8original GUID notes,13cards, exact fields/maths,2checksum-exact images and explicit pause/progress behavior. Evidence: `release-1_4-native-anki`.
 - The signed pre-fix APK passes physical answer recovery, all three sample objective kinds at3/3 and flashcard authoring/rating after restart. Background playlist playback, system Pause and microphone-service recording stages pass. The exact PDF annotation, page2 and bookmark survive two actual process restarts. Evidence: `release-1_4-runtime`, `release-1_4-media` and dedicated logs.
-- A real visual defect remains under final verification: Android8 retained a light navigation background after selecting a dark app theme. MainActivity and image inspection now use WindowCompat edge-to-edge configuration with theme-controlled icons. A new test measures actual navigation-bar pixels across dark/light/dark transitions. The replacement debug/test builds and lint pass; targeted native and replacement signed-artifact acceptance are pending.
+- Android8 navigation contrast is corrected: MainActivity and image inspection use WindowCompat edge-to-edge configuration with theme-controlled icons. The new actual-pixel dark/light/dark test passes on API26, as do all six assessment-authoring cases and the image-study flow. The final signed APK is built; exact runtime acceptance is separate.
+- On the recovered API37 emulator, all **12 audio, card-draft and PDF cases pass**, with zero failures/errors/skips. Evidence: `healthy-audio-card-pdf/native`; log `20261201-112301-774-healthy-audio-card-pdf-api37.log`. This is a targeted suite, not the full354-case regression.
 
 The pre-fix signed APK is preserved in `artifacts/checkpoints/1.4.0-before-system-bars`:6,556,091bytes, SHA256 `7438b4a8b56f4af94230c4b3114e1e41dfef805a3ed09a23509143fea37b6a62`. It is not the final post-fix handoff artifact.
 
@@ -35,6 +36,10 @@ Real synthetic provider checks passed host note generation and Android quiz gene
 Original failure XML and logs are retained rather than overwritten. The first broad API26 run passed345/353; stale dialog/permission assertions, onboarding fixtures, lazy composition, test-clock/accessibility coordination and moving system-picker coordinates caused8failures. Subsequent targeted repairs retained data, pixel and visible-action assertions. Matching authoring required explicit keyboard dismissal. The physical focus probe stopped in a still-open Android dialog after a touch reached the keyboard; its helper now waits for stable Start bounds. Media probes were corrected for actual subject-picker controls and the default expanded annotation section.
 
 These failed/interrupted runs are not added to passing totals. Relevant evidence directories include `release-1_4-full-regression`, `release-1_4-clean-full`, `release-1_4-assessment-sync`, `release-1_4-matching-keyboard` and the named runtime logs.
+
+A later API37 full run was contaminated by a pre-existing Android System UI ANR dialog. The screenshot and interrupted225-case report are retained under `final-full-354`; this run is unaccepted. After OS recovery, the connected-test preflight rejects blocking Android error dialogs before launching instrumentation. It does not suppress errors or dismiss them during tests.
+
+The parallel packaging attempt encountered an internal Kotlin FIR lint-analysis failure. The isolated serialized engine/lint/debug/release/bundle run passes, including all382 engine cases. Its log is `20261201-104955-190-final-isolated-serialized-package.log`. Gradle defaults now serialize workers to match that successful invocation.
 
 ## Preserved public baselines
 

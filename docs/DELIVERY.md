@@ -1,8 +1,10 @@
 # StudyApp 1.0 candidate delivery
 
+> Historical version1.0 artifact report. Feature limitations below describe that version only. Current product scope and release acceptance are in [PRODUCT_SPEC.md](PRODUCT_SPEC.md) and [RELEASE_1_4.md](RELEASE_1_4.md).
+
 This is the original 1.0 delivery record. See [second-phase delivery](PHASE_TWO_DELIVERY.md) for the verified 1.1 study workspace.
 
-Native Kotlin/Compose app; StudyDesk was inspected as a separate read-only reference. The current scope includes subjects/chapters, comprehensive objective quizzes, persistent attempts/review/retries, revision scheduling, reminders, settings and portable data. Flashcards, notes and Q&A remain deferred.
+Native Kotlin/Compose app. The original1.0 scope includes subjects/chapters, comprehensive objective quizzes, persistent attempts/review/retries, revision scheduling, reminders, settings and portable data. Flashcards, notes and Q&A remain deferred.
 
 ## Artifacts
 

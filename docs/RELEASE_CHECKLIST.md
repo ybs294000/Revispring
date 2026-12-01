@@ -41,4 +41,3 @@ Local build authorization does not publish the app or create/store a production 
 - [x] Full expanded test counts, debug lint and final release APK/AAB checks (180 engine/145 Android per device).
 - [x] Exact development-signed minified APK, update/runtime/import/media/timer smoke, targeted visual review, checksum and anonymous GitHub download verification. See RELEASE_1_3.md.
 - [ ] Owner phone/OEM/TalkBack/content-provider acceptance and publication steps above.
-- [ ] Real Play license purchase/pending/ack/refund/restore tests before enabling sales; otherwise use the free fallback.

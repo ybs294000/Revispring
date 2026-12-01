@@ -55,7 +55,7 @@ Credentials and signing material belong outside version control. See [toolchain]
 
 Kotlin, Compose Material 3, Room, Hilt, Coroutines/Flow, Navigation, Serialization, DataStore and Media3 form the native app. The JVM-only `engine` module owns grading, scheduling, planning, analytics and portable-data rules independently of Android UI.
 
-[Product specification](docs/PRODUCT_SPEC.md) · [Architecture and decisions](docs/ARCHITECTURE.md) · [Feature matrix](docs/ACCEPTANCE_1_4.md) · [Data formats](docs/JSON_FORMAT_SPEC.md) · [Markdown import](docs/MARKDOWN_IMPORT.md) · [Anki compatibility](docs/ANKI_COMPATIBILITY.md) · [Audio study](docs/AUDIO_STUDY.md) · [PDF workspace](docs/DOCUMENT_WORKSPACE.md) · [Privacy](docs/PRIVACY.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Documentation index](docs/README.md) · [Product specification](docs/PRODUCT_SPEC.md) · [Architecture and decisions](docs/ARCHITECTURE.md) · [Feature matrix](docs/ACCEPTANCE_1_4.md) · [Data formats](docs/JSON_FORMAT_SPEC.md) · [Markdown import](docs/MARKDOWN_IMPORT.md) · [Anki compatibility](docs/ANKI_COMPATIBILITY.md) · [Audio study](docs/AUDIO_STUDY.md) · [PDF workspace](docs/DOCUMENT_WORKSPACE.md) · [Privacy](docs/PRIVACY.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## License
 

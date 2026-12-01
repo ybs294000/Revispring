@@ -1,6 +1,8 @@
-# Third round: release hardening
+# Version1.2 hardening contract
 
-Scope: audit and harden existing study functionality; no new study module, backend, AI or publication. User explicitly requested timer-completion notifications in addition to hardening.
+Historical acceptance contract; see RELEASE_1_4.md for the current release.
+
+Version1.2 hardens the existing study workspace and adds timer-completion notifications without adding a study module, backend or AI.
 
 Acceptance gates:
 - Timer-completion setting, notification/precise-alarm permission and quiet-hour handling, durable claims, native alarm delivery with WorkManager recovery, pause/resume/manual-finish suppression, background process recovery and tap-to-session navigation; v3 backups with v1/v2 import.

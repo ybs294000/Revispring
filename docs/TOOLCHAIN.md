@@ -22,8 +22,10 @@ Pinned build components are recorded in the checked-in Gradle catalog and wrappe
 
 Minimum API 26, target API 37, compile API 37.2 (Compose requires at least 37.1). SDK platform 37.2 and Build Tools 36.0.0 installed during setup. No global Gradle needed. AGP built-in Kotlin is used in the Android module; the JVM module applies the Kotlin JVM plugin.
 
-Machine SDK paths live only in ignored local.properties or ANDROID_HOME. User SDK environment variables and tool PATH entries were configured. New terminals inherit them. Android Studio 2026.1.1 remains installed: the attempted silent IDE upgrade was blocked by execution policy. Command-line builds are independent of IDE version; update the IDE to an AGP-compatible stable release for editing/sync.
+Machine SDK paths belong only in ignored `local.properties` or `ANDROID_HOME`. Command-line builds use the wrapper independently of the IDE. Android Studio must support the pinned Android Gradle Plugin for IDE sync.
 
-The first build exposed the API37.1 Compose requirement; compileSdk was corrected to 37.2 rather than downgrading dependencies. Initial Kotlin cross-module nullable smart casts were corrected to local values. Initial lint execution required diagnosis/retry; see VERIFICATION.md for its actual final outcome.
+Compose requires API37.1 or later at compile time; the project compiles against37.2 while retaining API26 runtime compatibility.
 
-Gradle 9.9.2 was verified as the current stable release via services.gradle.org/versions/current and the wrapper was regenerated with its published SHA-256. Compatibility is verified by the debug/release builds and tests recorded in VERIFICATION.md.
+Gradle parallel execution is disabled and workers are limited to one. A parallel release-check run encountered an internal Kotlin FIR lint failure; the isolated serialized engine/lint/debug/release/bundle run passed. These defaults match the successful packaging invocation and reduce compiler/emulator resource contention. See [verification](VERIFICATION.md) for build evidence.
+
+Android instrumentation requires a booted, healthy disposable emulator. `scripts/run_checks.ps1` checks the explicit `ANDROID_SERIAL`, expected AVD name, boot completion and blocking Android error dialogs before launching connected tests. An OS error during a run invalidates that run; it must be diagnosed and rerun rather than dismissed by a test helper.

@@ -1,8 +1,10 @@
-# Third-round delivery — 2026-11-23
+# Revispring 1.2 historical release report
+
+This report records the1.2 artifact and its verification. Current features and release identity are documented in PRODUCT_SPEC.md and RELEASE_1_4.md.
 
 ## Scope and behavior
 
-Release hardening plus the user's explicit request for timer-completion notifications. Focus/break alerts have an independent opt-in setting and channel, current permission/quiet-hour checks, durable handled state, pause/resume/manual-finish protection and navigation to the saved session. Timers are reconstructed from stored intervals; native alarm delivery uses precise access when permitted, with an inexact fallback and WorkManager recovery. See TIMER_NOTIFICATIONS.md for the at-most-once posting tradeoff and Android limitations.
+Release1.2 hardening includes timer-completion notifications. Focus/break alerts have an independent opt-in setting and channel, current permission/quiet-hour checks, durable handled state, pause/resume/manual-finish protection and navigation to the saved session. Timers are reconstructed from stored intervals; native alarm delivery uses precise access when permitted, with an inexact fallback and WorkManager recovery. See TIMER_NOTIFICATIONS.md for the at-most-once posting tradeoff and Android limitations.
 
 Quiz and learning writes now share cross-content ID checks, including blank note drafts. Quiz edits preserve unchanged progress and reset changed questions; old attempts cannot rate changed content or overwrite newer revision progress. Quiz reviews enforce active subjects/current switches/quota, reject stale content/state and deduplicate action IDs. Completed attempts are immutable.
 
@@ -60,7 +62,7 @@ Review on the user's physical phone, including TalkBack, OEM battery behavior, v
 
 ## Appearance and permission changes
 
-User-authorized release polish adopts Revispring, an original adaptive/monochrome book icon and independent Sky/Forest palettes with system/light/dark appearance. The repeated app-name bar is removed. A compact Back/Save & exit control remains on detail screens. An optional permissions page explains notifications, precise timer access and the document picker; entering it does not request permissions or turn on reminders. Existing app IDs and interchange IDs are preserved for upgrade/backup compatibility.
+Release polish adopts Revispring, an original adaptive/monochrome book icon and independent Sky/Forest palettes with system/light/dark appearance. The repeated app-name bar is removed. A compact Back/Save & exit control remains on detail screens. An optional permissions page explains notifications, precise timer access and the document picker; entering it does not request permissions or turn on reminders. Existing app IDs and interchange IDs are preserved for upgrade/backup compatibility.
 
 A preliminary name search found no matching indexed study app; direct Play search was inaccessible and trademark availability is not guaranteed. BRANDING.md records the research limits. This historical1.2 build predates the later rich-content and optional-AI expansion.
 

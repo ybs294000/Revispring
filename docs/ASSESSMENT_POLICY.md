@@ -1,6 +1,6 @@
 # Advanced assessment contract
 
-The new types are implemented on the private phase-six branch. Core and native acceptance results are recorded in PHASE_SIX.md and VERIFICATION.md. The published 1.3 APK remains unchanged; this document describes unreleased 1.4 behavior.
+Version1.4 supports eight question types with independent versioned grading and preserved historical evidence. Core/native results and current artifact acceptance are recorded in VERIFICATION.md and RELEASE_1_4.md.
 
 ## Objective rules
 

@@ -1,5 +1,7 @@
 # Second-phase delivery — 2026-11-22
 
+> Historical version1.1 artifact report. Feature limitations below describe that version only. Current product scope and release acceptance are in [PRODUCT_SPEC.md](PRODUCT_SPEC.md) and [RELEASE_1_4.md](RELEASE_1_4.md).
+
 ## Scope
 
 Native study workspace added to the original quiz candidate: flashcards, Markdown notes, Q&A recall, revision sheets, unified revision/history, focus/break/stopwatch sessions, reflections, daily plans and plan-aware reminders. Feature toggles and v2 backups cover the new data. No backend, AI integration, advertising, analytics, authentication or paid service was added.

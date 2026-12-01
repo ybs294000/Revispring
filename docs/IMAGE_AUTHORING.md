@@ -1,6 +1,6 @@
 # Image attachment and inspection
 
-Development source adds one Attach image action to note/sheet, flashcard, quiz-question and Q&A editors. Choose the target field where applicable, enter a meaningful image description, then select a file with Android's document picker. No broad media/storage permission is required. Quiz true/false answer labels remain fixed; their prompt, hint and explanation can contain images.
+Editors provide one Attach image action to note/sheet, flashcard, quiz-question and Q&A editors. Choose the target field where applicable, enter a meaningful image description, then select a file with Android's document picker. No broad media/storage permission is required. Quiz true/false answer labels remain fixed; their prompt, hint and explanation can contain images.
 
 The app copies and validates PNG/JPEG/WebP/GIF or validated plain SVG bytes into private content-addressed storage. It appends a Markdown reference to the current field rather than storing base64 or relying on the source URI. Image descriptions escape Markdown punctuation using character entities, protecting both literal punctuation and mathematical-looking descriptions. Oversized references fail without truncating the field. Existing text/drafts are preserved if import fails or is cancelled. Original files are not modified.
 

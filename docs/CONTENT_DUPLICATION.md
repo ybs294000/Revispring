@@ -1,6 +1,6 @@
-# Independent content copies — development
+# Independent content copies
 
-Duplicate a quiz, flashcard deck, note/revision sheet or Q&A bank from its Organize screen. This private checkpoint passes 282 JVM tests and 21 focused native tests per API26/API37 emulator; the full Phase Six release remains unfinished.
+Duplicate a quiz, flashcard deck, note/revision sheet or Q&A bank from its Organize screen. Current acceptance is recorded in VERIFICATION.md.
 
 ## Copy boundaries
 
@@ -16,7 +16,7 @@ Imported Anki decks are explicitly copied as rendered native cards without origi
 
 The dialog previews a current source title and SHA256 version on a worker. Only a small version/title/name/flag set enters Android saved state. Confirmation checks the current source definition against that version inside the same Room transaction as fresh content, schedules and metadata. Changed/deleted sources reject instead of making a stale copy. IDs are checked against current and historical content identities; malformed or colliding factories reject.
 
-The engine produces a validated, bounded content-only plan with required parents/audio descriptors and no private study history. It does not write storage or invoke UI. Passing repository/UI/portable evidence is recorded in VERIFICATION.md. Trash/restore, authoring undo and durable draft journals remain separate required work; duplication is not recovery.
+The engine produces a validated, bounded content-only plan with required parents/audio descriptors and no private study history. It does not write storage or invoke UI. Passing repository/UI/portable evidence is recorded in VERIFICATION.md. Trash/restore, authoring undo and durable draft journals complement independent duplication; see CONTENT_RECOVERY.md and EDITOR_DRAFT_PLAN.md.
 
 
 ## Durable completion receipts

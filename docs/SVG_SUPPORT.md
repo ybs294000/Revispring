@@ -1,6 +1,6 @@
 # Plain SVG study images
 
-Development source accepts a bounded inert subset of SVG in image attachment controls, Markdown/image ZIPs and native full/selected bundles. The preserved public 1.2 beta and earlier saved checkpoints do not gain this feature.
+Revispring accepts a bounded inert subset of SVG in image attachment controls, Markdown/image ZIPs and native full/selected bundles. See RELEASE_1_4.md for current artifact acceptance.
 
 Original UTF-8 bytes are retained under their SHA-256 identity, not converted into an HTML fragment or rewritten into a different picture. SVG is limited to 2 MiB, 12000 per logical axis and 40 million logical area units, consistent with existing image bounds. Width/height, supported physical units and viewBox provide bounded inspection dimensions. Raster imports retain their existing sampled-decoder validation. Verified SVG reads recheck the digest, SVG subset and dimensions against metadata; matching validated bytes can repair damaged objects.
 

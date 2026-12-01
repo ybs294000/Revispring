@@ -16,4 +16,4 @@ Each period retains its own sample counts. Accuracy changes use percentage point
 
 Different questions, subject mixes and sample sizes can change the figures. Show both counts and date ranges; do not claim a causal improvement in learning or award an objective grade from a self-rating. These derived summaries require no database/portable-format change and do not alter schedules, history or study content.
 
-Native acceptance and exact checkpoint evidence are recorded in VERIFICATION.md; the full Phase Six release remains incomplete.
+Native acceptance and exact artifact evidence are recorded in VERIFICATION.md and RELEASE_1_4.md.

@@ -1,16 +1,38 @@
-# Anki compatibility implementation record
+# Anki interoperability
 
-This is an implementation record, not a claim that the published 1.2 APK imports Anki packages. APKG import/export, provenance and app preview integration remain in progress under PHASE_FIVE.md. Generic private raster-media persistence and native/Markdown bundles are implemented separately; that does not establish APKG compatibility.
+Revispring imports and exports common legacy/current `.apkg` packages. Import opens from Flashcards and provides a staged preview, subject/chapter mapping, warnings and conflict confirmation. Fresh native scheduling is the default; importing supported scheduling is explicit. Compatibility covers common declarative templates, not arbitrary add-ons, scripts, custom styling or Anki scheduler/FSRS parity.
 
-## Independent fixtures
+## Package and database adapters
 
-`scripts/generate_anki_fixtures.py` uses the official Anki 26.9.4 Python/Rust backend in an isolated, ignored environment. It creates its own temporary collection; it never opens a user's Anki collection. Four packages cover legacy/current packaging with/without scheduling. Each has eight notes, thirteen generated cards and three media files. Cases include nested decks, Basic/reversed/optional reversed cards, nested cloze deletions, Unicode tags, TeX/chemistry, PNG/SVG/audio and deliberately unsafe HTML/remote images.
+Legacy packages use SQLite `collection.anki21` with a JSON media index. Current packages use Zstandard-compressed `collection.anki21b` and protobuf media metadata; `collection.anki2` can be a compatibility placeholder. The reader supports bounded schema 11 and normalized schema 18 databases, preserves field/template order and converts nested deck separators to display paths.
 
-The script imports all four packages into separate fresh Anki collections and checks note/card counts and exact media bytes. Export's integer return value counts notes, not cards. Stored image references use the actual raw Anki media filename; URL encoding a percent-containing filename before insertion caused the independent exporter to omit the file. The adapter must distinguish stored filenames from encoded display URLs.
+ZIP paths, sizes, CRCs and required members are validated before persistence. Streaming decompression is bounded even when a frame omits its output size. Protobuf validation checks lengths, wire types, UTF-8, required-value duplication and filenames; unknown ordinary fields remain skippable. SQLite tables, row types, references, model blobs and text budgets are checked. Views, embedded NUL, disconnected cards and unsupported schema versions fail explicitly. Large text reads use Unicode-safe chunks rather than overflowing CursorWindow.
 
-Run with `--write-test-resources` to refresh the small tracked engine metadata and Android compressed-database fixtures, only after successful independent round trips. These are original synthetic test data, not copied user decks. Python Anki is test tooling only; no Anki implementation code is included in the Android app.
+Android8 reads avoid Anki's unsupported custom `unicase` indexes through binary projections and explicit primary-index selection where required. Compression uses the Android zstd-jni AAR; native libraries and final packages are checked for 16 KiB alignment. JNI/R8 boundary rules must remain intact.
 
-Example isolated setup and execution from the repository root:
+## Rendering and media
+
+Templates support fields, FrontSide, common metadata, conditional/inverted sections, bounded nested cloze and explicit text/type/hint behavior. Expansion is bounded and non-recursive. Every result passes the shared offline sanitizer. Original HTML, literal Markdown punctuation, maths/chemistry, code/pre blocks and field whitespace retain defined behavior; unsafe markup and remote resources cannot execute or load.
+
+Supported PNG/JPEG/WebP/GIF/plain SVG images retain exact bytes. Unsupported audio/video, active HTML, custom styles and missing media produce notices. This does not add arbitrary Anki audio support. Preview does not publish content or images.
+
+## Identity, progress and tags
+
+Native identities derive from subject, original GUID, model and template/cloze ordinal. Unchanged-source reimport preserves native progress. Original models/notes/deck paths/scheduling/media identities are stored once per source archive, independently of immutable native review snapshots. Imported buried/suspended cards do not silently enter the normal due queue.
+
+Original tags are searchable. Editing a card's direct tags updates present variants of the same original note without changing the immutable archive/import identity. Empty overlays suppress originals. Card tags allow up to 1,000 entries of 300 characters; other native content retains 30 tags of 50 characters.
+
+Full backups and Trash preserve original source and explicit overlays. Selected native sharing retains effective tags/current content while omitting hidden original fields. Anki export includes direct tags; inherited subject/chapter/deck tags and native relationships require JSON/ZIP. Whitespace/control-containing native tags produce an explicit export error instead of silently losing metadata. Divergent restored overlays separate exported note identities.
+
+## Export
+
+Collection Manage > Export Anki package offers current compressed or legacy transport and opt-in native progress. A private staged writer creates bound-value SQLite tables, closes and integrity-checks the collection, then writes the completed archive to the chosen destination. Unchanged notes retain original GUIDs/common types/cloze ordinals; changed or native advanced cards become independent rendered Basic notes. Template HTML/CSS are sanitized for offline use.
+
+**Unchanged original notes include all original fields, including hidden fields.** The export dialog explains this. Use selected native content bundles to share current visible definitions without hidden source fields. Native template/typed/occlusion authoring policies and audio cues are not losslessly represented by Anki export; warnings identify these boundaries.
+
+## Independent verification
+
+Official Anki is development tooling only; its application code is not bundled. Generated synthetic fixtures cover Basic/reversed/optional-reversed/cloze, nested decks, Unicode, maths, exact images and unsafe markup. Tooling opens fresh disposable collections, never a user's Anki profile.
 
 ```powershell
 python -m venv artifacts/compat-tools
@@ -18,91 +40,6 @@ artifacts/compat-tools/Scripts/python.exe -m pip install anki==26.9.4 zstandard=
 artifacts/compat-tools/Scripts/python.exe -X utf8 scripts/generate_anki_fixtures.py --write-test-resources
 ```
 
-## Implemented boundaries
+Independent checks reimport actual Android-written legacy/current/progress packages and compare original GUIDs, rendered card counts, exact fields/maths, image checksums and explicit progress behavior. Use `scripts/verify_android_anki_exports.py` only after the native writer has completed. Final minified compressed-import/export acceptance is required separately on the exact signed APK. Actual evidence is recorded in [verification](VERIFICATION.md) and [release identity](RELEASE_1_4.md).
 
-The JVM template adapter expands fields, FrontSide, common metadata, conditional/inverted sections and nested cloze deletions. It does not recursively execute directives inserted through field values. Text/type/hint filters have explicit behavior; unsupported filters, custom styling and active template content produce notices. It bounds input, nesting and output. Resulting HTML still requires the shared RichText sanitizer before display. Retaining source models/notes for future exports is distinct from executing their HTML or scripts.
-
-The protobuf adapter reads package versions and modern media indexes with strict length/field/count/UTF-8 checks, filename validation and SHA-1 metadata. Unknown ordinary protobuf fields are skipped; malformed encodings, unsupported groups, duplicate media properties and unsafe filenames fail validation. Tests include metadata generated by independent Anki tooling, not just self-round trips.
-
-Current packages use `collection.anki21b`, Zstandard compression and a protobuf media index; the included `collection.anki2` is a compatibility placeholder. Legacy exports use `collection.anki21` and a JSON media index. The independent current database has schema version 18, normalized model/template/field tables and U+001F-separated nested deck names; display paths need explicit conversion to `::`. The modern media Zstandard frame does not advertise decompressed size: streaming bounded decompression is required.
-
-Android 8 can select a covering index with Anki’s custom `unicase` collation even for a simple name projection. The native reader uses binary projections and `NOT INDEXED` for ordinary tables. Android 8 still chooses an unsupported covering index for some WITHOUT ROWID tables; those reads explicitly select their integer-key primary index. It never registers or imitates Anki’s collation. A real modern database fixture exposed this compatibility issue during regression testing.
-
-The Android compression dependency is the Android AAR, not the desktop JAR. All four bundled ABI libraries were inspected: every ELF PT_LOAD segment has 16384-byte alignment. Runtime tests exercise independent compressed media/database fixtures on API26 and the API37 16 KB emulator. Full archive security, import/export round trips through Revispring and visual acceptance remain separate pending gates.
-
-## References
-
-- [Anki package protocols](https://github.com/ankitects/anki/blob/main/proto/anki/import_export.proto)
-- [Anki templates](https://docs.ankiweb.net/templates/intro.html)
-- [Anki cloze notes](https://docs.ankiweb.net/editing.html#cloze-deletion)
-- [zstd-jni](https://github.com/luben/zstd-jni)
-
-
-## Current transport and database-schema probe — 2026-11-25
-
-`artifacts/compat-tools/Scripts/python.exe -X utf8 scripts/probe_anki_transport.py` independently repacks the schema-11 database from the official legacy fixture into current compressed package transport, preserving the official modern media index/bytes. Official Anki 26.9.4 imported **13 cards, 8 notes and all 3 byte-identical media**. Receipt is under `artifacts/anki-fixtures/transport-probe.json`. Only generated fixtures and a disposable collection are opened.
-
-This establishes that the current compressed container does not require the exporter to construct a normalized schema-18 database. A native writer can target the documented legacy database schema in either transport, subject to subsequent independent round trips of its actual output. The probe does not test a Revispring-generated database or app adapter and does not replace modern schema-18 import coverage.
-
-Local descriptor inspection of the pinned independent backend confirms modern notetype config fields kind=1/css=3, and template config q_format=1/a_format=2. The normalized fields/templates tables carry explicit ntid/ord and config blobs; use their order, not query row order. Legacy col.models/col.decks JSON and modern normalized tables require separate readers. Proto unknown fields remain bounded/skippable; malformed/duplicate required values and unsupported schema versions must fail explicitly. These are adapter design inputs, not implemented app behavior.
-
-
-## Model-format decoding foundation — 2026-11-25
-
-`AnkiModelFormats` now decodes bounded legacy model JSON and current normalized notetype/template protobuf configs into the same declarative engine model. Four model pairs extracted from independent official exports compare identically: Basic, reversed, optional reversed and Cloze, including field/template order and CSS. `scripts/extract_anki_model_fixtures.py` reproduces the small tracked fixture without opening a user profile. Android SQLite reading, provenance, scheduling choice and APKG preview/export still require integration.
-
-The wire reader can retain presence markers for fixed-width fields so a known property with the wrong wire type cannot disappear into an optional default. Package/media/model decoding uses those markers while unknown ordinary fields remain safely skippable. Tests cover malformed UTF-8, ordinals, duplicate properties, bounds, known wrong wire types, proto defaults and real template/cloze rendering from decoded models. `:engine:test` passed **132 JVM tests**, zero failures/errors/skips (`phase5-anki-model-formats-final.log`; reports under `artifacts/verification/phase5-anki-models`). This is independent model/parser evidence, not an app APKG import/export or a rebuilt checkpoint claim. The saved selected-bundle APK still corresponds to commit 197963b and its 125/99-device test evidence.
-
-
-## Native collection reader — 2026-11-25
-
-`AnkiDatabase` reads schema 11 and 18 into bounded models, notes, deck paths and original card/scheduling fields. It resolves only referenced note types, checks row identity/types/ordinals/references and reads large text in small Unicode-code-point chunks. Text fields reject embedded NUL rather than silently accepting SQLite length/substr truncation. Model blobs are type/size checked before CursorWindow reads. Tables are verified, views rejected, identifiers restricted and lookups parameterized. Scans request one extra row to detect overflow; there is no silent truncation. Config/text totals, note/model/card counts and field/tag splitting are bounded. Cancellation propagates. This remains a read adapter, not the APKG archive/preview/import/export integration or an Anki scheduler.
-
-Matching legacy/current scheduled databases extracted from independent official fixtures compare identically for 8 notes, 13 cards, common models and nested deck paths. The first comparison exposed mismatched generations of the fixture assets; both now extract from the same independent source. Android 8 exposed the WITHOUT ROWID planner issue described above; forcing the primary index resolved it. Tests also read a multi-megabyte supplementary-Unicode field exactly on API26, reject incorrect types/NUL/duplicate rows/views/disconnected cards/unknown schema and check cancellation.
-
-`:engine:test :app:connectedDebugAndroidTest :app:lintDebug :app:assembleDebug` with AnkiDatabaseTest and AnkiNativeCompatibilityTest passed **132 JVM tests and 6 native tests on each API26/API37**, zero failures/errors/skips (`phase5-anki-database-primary-index.log`, 1m45s). Reports/log/lint are under `artifacts/verification/phase5-anki-database`. The earlier Kotlin test-fixture inference error was corrected with an explicit Any array type. No source data was dropped to obtain passing results.
-
-
-## Shared source storage — 2026-11-25
-
-Original common note types, notes, card scheduling fields, deck paths and media-name identities now serialize once per source archive in Room schema 4 and JSON format 4. Native deck/card origins reference that archive. Validation checks relationships and ordinals without treating original Anki scheduler fields as native history or FSRS state. Regular content edits retain hashes/origins for later safe export comparison; ordinary review snapshots remain independent. Full-library backups preserve originals, while per-collection JSON/selected native sharing exports omit hidden original fields and retain current native card IDs/content. Original-source media is included in full native bundles. Orphaned archive/chunk/media reclamation remains part of pending coherent maintenance.
-
-Migration/reopen/idempotence/conflict/history and existing large-payload/bundle tests passed **142 JVM tests plus 20 native tests per API26/API37** (`phase5-anki-provenance-final.log`, 2m2s). See VERIFICATION.md for the rejected empty Android 8 runner result and successful unchanged-source rerun. The archive reader, preview, scheduling choice and exporter still need app integration. No newer APK checkpoint is claimed by this storage-only phase.
-
-
-## App APKG import and fidelity — 2026-11-25
-
-The Flashcards tab now opens an Anki-package picker with an explicit fresh/native-schedule choice (fresh by default). Legacy ZIP/JSON media and current Zstandard/protobuf packages use the same staged, cancellation-aware preview, unit mapping, warning review and conflict-confirmation flow as native bundles. Preview does not publish images or content. Required ZIP/SQLite/media integrity and declared-image validation run before persistence; supported PNG/JPEG/WebP/GIF/plain SVG assets retain exact bytes. Unsupported audio/video, active HTML, custom styles and missing media are reported. This is common-template compatibility, not arbitrary Anki add-on or FSRS parity.
-
-Original HTML is kept in an HTML block so multiplication signs and literal Markdown punctuation do not change meaning. TeX is protected before HTML parsing; entity decoding preserves aligned equations, chemistry, matrices and legacy dollar markup. Formulas inside HTML code/pre blocks and HTML attributes remain literal. The SVG numeric guard applies to numeric coordinates/styles rather than hexadecimal colours or resource IDs.
-
-Stable native cards derive from subject, source GUID, model and template/cloze ordinal. Unchanged-source reimports preserve existing native progress. Shared source metadata is retained once, and original private media participates in full backups without interpreting original Anki fields as native Markdown. Buried/suspended source cards are not automatically added to the imported due queue; scoped hard-pause integration remains required before final release.
-
-The first integrated run passed 154 engine tests and 29 targeted native tests on each API26/API37, with debug assembly and lint, before the additional HTML/code fidelity corrections. Its Gradle client handle was lost during a client update; the actual daemon completed successfully in 10m46s. Preserved reports and daemon result are under artifacts/verification/phase5-anki-import-targeted. Later fidelity engine tests passed 156 cases. The first expanded fidelity device run passed all APKG tests but exposed rich-math UI-test time budgets and a lazy-list scroll step; those test corrections require a new device result before this phase is accepted.
-
-A development-only independent writer probe constructs a new schema-11 SQLite collection rather than copying an Anki database. Official Anki 26.9.4 imported all three package versions (legacy v1, v2 and current compressed v3), each with two notes, three Basic/cloze cards and exact image bytes. Run scripts/probe_anki_writer.py in the ignored compatibility environment. This validates the proposed interchange schema; it does not yet verify Android exporter output.
-
-
-### Export implementation under verification
-
-Collection Manage → Export Anki package now offers current compressed/legacy format and opt-in native progress. The writer creates all five interchange tables with bound values, closes and integrity-checks the SQLite database, then finishes a private staged ZIP before destination writing. It includes exact supported local media, bounded Zstandard/protobuf metadata and generated stable timestamp-range numeric IDs. Unchanged original GUIDs/common note types/cloze ordinals survive; changed cards become independent Basic notes. Template HTML and CSS are sanitized for offline use. All original fields of unchanged notes are included, including hidden fields; the export dialog discloses this before sharing. Selected native bundles remain the current-content sharing option.
-
-Engine export tests and Android/test-source compilation passed; actual device export, UI and independent Anki reimport verification are in progress. Do not treat this paragraph as a passing interoperability result. The expanded rich-text run executed 14 tests per device: all passed on API37; API26 passed 13 and failed a lazy-list lookup in its 200% text test. The test now scrolls to every requested control, and the unchanged assertions are included in the export verification run. Failed reports remain under artifacts/verification/phase5-anki-fidelity-second.
-
-
-### Completed workflow verification — 2026-11-25
-
-After the formatting corrections, engine tests pass **160 cases**. The final app command (:engine:test :app:connectedDebugAndroidTest :app:lintDebug :app:assembleDebug, filtered to AnkiFilesTest, AnkiExportTest, AnkiImportUiTest and the real APKG/full-backup method in BundlePortabilityTest) passed **9 Android tests on each API26/API37**, zero failures/errors/skips, in 7m52s (phase5-anki-workflow-final.log). Independent XML verification rejects absent/empty runs. Reports, logs and lint evidence are under artifacts/verification/phase5-anki-workflow. The preceding 6-test/device export/math run passed, including 200% text, landscape, physical answer tapping, interruption and historical grading; the final HTML-only correction was then rechecked through actual import/export/persistence/UI boundaries.
-
-Official Anki 26.9.4 independently imported **actual Android-written legacy, current compressed and progress-enabled packages from both devices**: 8 notes/identical original GUIDs, 13 rendered Basic/reversed/optional/cloze cards with correct per-note counts, exact plain/math/cloze fields and two byte-identical PNG/SVG images. Fresh exports have no reviewed cards; the progress option alone restores the expected interval/factor/repetition/lapse tuple. Active markup, renderer-private URLs and unreplaced math tokens are rejected. Run scripts/verify_android_anki_exports.py against each emulator after AnkiExportTest completes. Actual package copies and receipts are under artifacts/verification/anki-android-export. One early Android 8 read ran while its output was still being generated; rerunning after the native writer completed passed. No compatibility result comes from opening a user Anki profile.
-
-The stricter comparisons exposed real whitespace fidelity bugs: CommonMark's trailing block newline and Jsoup's default pretty printing. Returning the generated HTML wrapper contents and disabling pretty printing fixed both. Literal HTML line breaks are encoded before protected TeX is restored, preventing a blank line from enabling Markdown interpretation inside an original HTML field while preserving code/formula newlines. Regression assertions retain exact source text; they were not weakened to trim it. An intermediate engine assertion and a malformed test-source escape were corrected before the final passing result.
-
-A separately named development APK checkpoint is saved under artifacts/checkpoints/phase5-anki with signature/checksum and verification metadata. Current integration and artifact acceptance are recorded in RELEASE_1_4.md. The public 1.2 assets remain frozen.
-
-
-## Revispring 1.4 card tags
-
-Original imported tags are searchable/filterable in connected content. Edit tags on a card manages one tag at a time and saves immediately; currently present variants of the same original Anki note share the change. Empty overlays suppress originals without modifying the immutable source archive or its import identity. Native copies and selected ZIP/JSON exports preserve the effective direct tags before discarding original provenance. Card tags support up to1,000 entries of300 characters; other native content retains30 tags of50 characters. Original audio/custom scripts/add-ons remain outside the supported Anki transport.
-
-Anki exports now include direct card tags; inherited subject/chapter/deck tags and native relationships still require JSON/ZIP. Whitespace/control-containing native tags cannot be represented as Anki tags and produce an explicit error offering JSON/ZIP or renaming. If restored variants carry different overlays, export separates their note identities instead of silently unioning metadata. Full backups and Trash preserve exact source archives and explicit overlays.
+References: [package protocols](https://github.com/ankitects/anki/blob/main/proto/anki/import_export.proto), [templates](https://docs.ankiweb.net/templates/intro.html), [cloze](https://docs.ankiweb.net/editing.html#cloze-deletion), [zstd-jni](https://github.com/luben/zstd-jni).

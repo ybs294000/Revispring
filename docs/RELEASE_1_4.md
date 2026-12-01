@@ -1,40 +1,44 @@
-# Revispring 1.4.0 — final acceptance in progress
+# Revispring 1.4.0
 
-The signed APK is built and has passed upgrade checks; final Android17/full runtime acceptance is still running. Do not describe the entire release as accepted yet. Public1.3 files and receipts remain unchanged.
+Native Android study workspace. Final device acceptance is in progress; the artifact below is built and statically verified. Completed earlier checkpoints are listed separately from checks on these exact bytes.
 
-## Candidate artifact
+## Artifact identity
 
-- APK: `artifacts/candidates/1.4.0/Revispring-1.4.0.apk`
-- Version1.4.0, versionCode14;6,556,091bytes (about6.6MB).
-- SHA256: `7438b4a8b56f4af94230c4b3114e1e41dfef805a3ed09a23509143fea37b6a62`.
-- Source1770a3c, branchphase-six; Room6, JSON6, binary bundle2.
-- Native Kotlin/Compose/Material3; minSDK26,target37. Public-free/unlocked; Billing SDK and purchases disabled. Optional user-key Groq AI alone uses network.
-- Minified/non-debuggable,16KiB aligned, development-signed for sideload testing. No development process harness or key-shaped credential literal is present. This is not a Play upload signing identity.
-- Unsigned AAB, signature/permission reports and packaging receipt are beside the APK.
+| Property | Value |
+| --- | --- |
+| APK | `artifacts/candidates/1.4.0/Revispring-1.4.0.apk` |
+| Version / code | 1.4.0 / 14 |
+| Size | 6,556,091 bytes |
+| SHA-256 | `5716067cf437fea49238117f77c51ecadff3ff301dc33ed52e0adf52e184ae93` |
+| Build source | `1c8e3ec99650c1afdd53dd8bac190e7d4e6b1a37` |
+| Android | Minimum26, target37 |
+| Data versions | Room6, JSON6, media bundle2 |
+| Signing | Local development identity for sideload testing |
 
-## Accepted evidence so far
+The package is minified, non-debuggable and16KiB aligned. Signature, packaged-credential-format and development-harness checks pass. All study features are unlocked. Optional personal-key AI uses network; ordinary study is offline. The unsigned AAB and packaging/signature reports accompany the APK. This development signature is distinct from an owner-controlled Play signing identity.
 
-382 engine cases pass,0failures/errors/skips. All353 native cases pass on Android8/API26,0failures/errors/skips; the API37 full run is running. The app JVM task has no test sources; it is not counted as extra passing tests. Debug lint passes with0errors,20warnings and1hint; release vital lint and minified APK/AAB assembly pass. Build log: logs/phase-six/release-1_4-public-free-package.log (7m4s). Artifact scan: artifacts/verification/release-1_4-artifact.json. Native evidence: artifacts/verification/release-1_4-clean-full.
+## Build verification
 
-Both emulators updated in place from the checksum-exact protected public1.3 APK, with no uninstall or data clearing. Actual SAF JSON exports before and after compare every legacy authored/history/schedule value and preference, allowing new defaulted fields. API26 preserved1subject/1quiz/12decks/2notes/11attempts/5sessions; API37 preserved1subject/1quiz/9decks/2notes/4attempts/17sessions. Evidence: artifacts/verification/release-1_4-upgrade.
+Engine **382 cases pass**, with no failures/errors/skips. Debug lint, release vital lint, debug assembly, minified release assembly and unsigned bundle generation pass in the isolated serialized run:
 
-Independent official Anki26.09.4 reimported the actual Android8 legacy/current/progress exports:8original GUID notes,13cards, exact fields/maths,2checksum-exact images and explicit progress/pause behavior. Evidence: artifacts/verification/release-1_4-native-anki/emulator-5554. Android17 and final minified compressed-Anki checks remain pending.
+`logs/phase-six/20261201-104955-190-final-isolated-serialized-package.log`
 
-The prior exact debug checkpoint passed8actual AI process force-stops (preview/request/result/saved, two APIs), using a synthetic key and simulated transport with0provider calls. The final debug-byte repeat is pending. Earlier real synthetic Groq note/quiz acceptance is separately recorded in VERIFICATION.md; the exposed chat key is not reused.
+Static APK evidence: `artifacts/verification/final-1_4-artifact.json`. Packaging identity: `artifacts/candidates/1.4.0/receipt.json`. The app JVM task has no test sources and is not counted as extra passing tests.
 
-## Scope and architecture
+## Android verification
 
-All accepted capability areas are implemented; see [ACCEPTANCE_1_4.md](ACCEPTANCE_1_4.md) for the complete feature matrix and [ARCHITECTURE.md](ARCHITECTURE.md) for decisions. The JVM-only engine owns grading, schedules, analytics, exam planning, portable definitions and recovery/version rules. Android repositories own atomic Room operations, immutable private assets, durable journals/receipts and Keystore credentials. Feature UI uses Compose/ViewModels/Flow; worker/alarm/media/widget adapters remain separate. No backend, account requirement, advertisements, tracking or developer-funded AI service is introduced.
+The production navigation-bar contrast correction passes an actual dark/light/dark rendered-pixel test on API26. All six assessment-authoring tests and the image-study flow pass there. API37 passes a clean12-case audio, flashcard-draft and PDF regression. A clean full354-case API37 suite and exact signed-APK acceptance are in progress.
 
-## Open final gates
+A previous full API37 run was blocked by an Android System UI ANR. Its interrupted225-case report and diagnostic screenshot are preserved under `artifacts/verification/final-full-354/systemui-interrupted` and the adjacent evidence directory. It is not accepted as a successful full run. The recovered device passed preflight and the targeted12 cases before the new full run.
 
-- API37 full regression, final debug process repeat and independent export verification.
-- Exact minified APK physical-input offline quiz/card/focus/file-picker/interruption/notification checks.
-- Exact minified audio/background-playlist/PDF persistence checks, compressed Anki import/export with independent verification and focused visuals.
-- Final source/documentation review and APK/phone-checklist handoff.
+Earlier checkpoints separately establish protected1.3-to1.4 in-place updates on both APIs, independent official Anki reimport, actual quiz/card process recovery, background audio controls and PDF annotation/page/bookmark persistence. These are supporting evidence, not substitutes for final-byte acceptance. See [verification](VERIFICATION.md).
 
-Earlier failed runs remain in VERIFICATION.md and their original XML/log directories; they are not counted as passing full runs.
+## Implemented scope
 
-## Owner handoff
+See [the acceptance matrix](ACCEPTANCE_1_4.md) for all capability areas and [architecture](ARCHITECTURE.md) for boundaries. Grading, schedules, analytics, exam planning and portable-data rules live in the JVM-only engine. Android repositories own atomic Room operations, immutable private media, durable journals and Keystore credentials. Compose/ViewModels/Flow provide the feature UI; worker/alarm/media/widget adapters remain separate.
 
-Use [PHONE_TEST_1_4.md](PHONE_TEST_1_4.md) after final acceptance. Physical-phone audibility/microphone quality, headset/OEM behavior, TalkBack and intended personal content/providers still need owner acceptance. Play publication additionally needs owner account/signing/listing/privacy and applicable testing/review steps. Real purchases stay disabled until actual Play license tests pass. Supported imports are bounded; arbitrary Anki scripts/add-ons, OCR/transcription and unrestricted document formats are not promised.
+## Device handoff
+
+The [phone checklist](PHONE_TEST_1_4.md) covers installation/update, hardware audio, microphone/headset routing, OEM notification timing, TalkBack and personal imports. Emulator evidence cannot establish these properties. Play publication additionally requires owner account/signing, listing/privacy declarations and applicable testing/review. Supported import formats have explicit bounds; arbitrary Anki scripts/add-ons, OCR, transcription and unrestricted document editing are outside the implementation.
+
+Published1.2/1.3 artifacts and receipts remain unchanged.

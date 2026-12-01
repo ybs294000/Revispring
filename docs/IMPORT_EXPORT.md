@@ -1,6 +1,10 @@
-# Portable formats v1
+# Import and export
 
-JSON envelope: `format: "studyapp"`, integer `version: 1`, arrays `subjects`, `chapters`, `quizzes`, `attempts`, `reviews`, `reviewLogs`, optional `preferences`. Export from Settings creates a complete backup; quiz export creates a content-only pack with its subject and optional chapter. No StudyDesk/Flutter schema compatibility is claimed.
+Current full exports use JSON format6 and media ZIP version2. Advanced quiz/card CSV uses version2; older supported formats remain readable. JSON and CSV contain metadata and references, while portable ZIP includes supported binary media. See [the complete format specification](JSON_FORMAT_SPEC.md), [Markdown import](MARKDOWN_IMPORT.md) and [Anki compatibility](ANKI_COMPATIBILITY.md).
+
+## Legacy JSON and choice CSV v1
+
+The legacy JSON envelope uses `format: "studyapp"`, integer `version: 1`, arrays `subjects`, `chapters`, `quizzes`, `attempts`, `reviews`, `reviewLogs`, optional `preferences`. Export from Settings creates a complete backup; quiz export creates a content-only pack with its subject and optional chapter. No StudyDesk/Flutter schema compatibility is claimed.
 
 IDs must match `[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}`. Generate UUIDs for new records. IDs are stable across exports. Question IDs must be globally unique within the library. Option IDs must be unique within a question. Historical attempt snapshots are independent from editable source questions.
 
@@ -19,9 +23,9 @@ Version is `1`; type is `SINGLE`, `MULTIPLE` or `TRUE_FALSE`. Options JSON is an
 Points accept three decimal places in the UI; storage uses integer milli-points. Do not treat CSV as a spreadsheet formula format: import it as text in spreadsheet programs.
 
 
-## Unreleased 1.4 / format6 extensions
+## Version1.4 / format6 extensions
 
-The public 1.3 APK accepts formats through5. The private phase-six branch writes StudyApp JSON format6 and accepts earlier published versions. This is a development format until the final 1.4 artifact is accepted. A workspace extension contains exams, audio descriptors/notes/playlists and immutable descriptive assessment revisions. Full history retains original attempt grade/result snapshots; later self scores are separate sequenced records. Binary ZIP version2 carries original audio/PDF files in addition to images; version1 remains readable. JSON has text, metadata and references, not the binary content. Use a portable ZIP for complete media backup; JSON import previews warn about absent files.
+The public 1.3 APK accepts formats through5. Version1.4 writes StudyApp JSON format6 and accepts supported earlier published versions. Artifact acceptance is recorded in RELEASE_1_4.md. A workspace extension contains exams, audio descriptors/notes/playlists and immutable descriptive assessment revisions. Full history retains original attempt grade/result snapshots; later self scores are separate sequenced records. Binary ZIP version2 carries original audio/PDF files in addition to images; version1 remains readable. JSON has text, metadata and references, not the binary content. Use a portable ZIP for complete media backup; JSON import previews warn about absent files.
 
 Question types add NUMERICAL, FILL_BLANKS, MATCHING, ORDERING and DESCRIPTIVE. Their definitions use numerical tolerances, labeled blanks with accepted answers, stable-ID matching lists/maps, a correct ID order, or a descriptive model/rubric. An optional context embeds a passage/case ID, title, text and kind. Grading version1 remains valid for original choices; new-type attempts use version2. Written responses without an assessment are pending and cannot claim Passed. Self-assessed derived results are labeled and original completion results remain accessible.
 

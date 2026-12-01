@@ -22,4 +22,4 @@ This is the final scope checklist, not a statement that a running test has alrea
 
 All ordinary study is offline. Optional AI alone requires network and an eligible personal provider account/key. No cloud sync, mandatory account, transcription, OCR, arbitrary Anki add-ons/scripts or unlimited archives are promised.
 
-Owner-only gates: physical phone/OEM/TalkBack and actual microphone/audio-route testing; Play account, signing identity, store listing/policy declarations, required tester/review steps . See PHONE_TEST_1_4.md. These gates must not be described as emulator successes.
+Owner-only gates: physical phone/OEM/TalkBack and actual microphone/audio-route testing; Play account, signing identity, store listing/policy declarations, required tester/review steps. See PHONE_TEST_1_4.md. These gates must not be described as emulator successes.
