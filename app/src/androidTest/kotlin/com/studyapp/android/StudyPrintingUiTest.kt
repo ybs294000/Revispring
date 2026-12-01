@@ -18,7 +18,17 @@ import kotlin.time.Duration.Companion.minutes
 @RunWith(AndroidJUnit4::class) class StudyPrintingUiTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>(ComposeUiTestConfig(testTimeout=3.minutes))
     private val context get()=ApplicationProvider.getApplicationContext<Context>()
-    private fun waitText(text:String){rule.waitUntil(30000){rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}}
+    private fun waitText(text:String){
+        try{rule.waitUntil(30000){runCatching {rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}.getOrDefault(false)}}
+        catch(failure:Throwable){
+            val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+            android.util.Log.e("PrintUiFailure","Expected $text; active owner: ${automation.rootInActiveWindow?.packageName}")
+            runCatching {rule.onRoot(useUnmergedTree=true).printToString()}.getOrNull()?.chunked(3000)?.forEach {android.util.Log.d("PrintUiFailure",it)}
+            val capture=automation.executeShellCommand("screencap -p /data/local/tmp/print-ui-failure.png")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(capture).use {it.readBytes()}
+            throw failure
+        }
+    }
     private fun click(text:String){rule.onNode(hasText(text) and hasClickAction() and !hasSetTextAction()).performScrollTo().performClick()}
     @Before fun setup():Unit=runBlocking(Dispatchers.IO){
         val deps=EntryPointAccessors.fromApplication(context,TestDependencies::class.java)
@@ -41,6 +51,8 @@ import kotlin.time.Duration.Companion.minutes
         val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
         try {rule.waitUntil(30000){automation.rootInActiveWindow?.packageName?.toString()=="com.android.printspooler"}}
         finally{automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)}
-        waitText("Close print preview");rule.onNodeWithText("Close print preview").performClick();waitText("Printable note")
+        waitText("Close print preview")
+        rule.onNodeWithText("Close print preview").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick){it()}
+        waitText("Printable note")
     }
 }
