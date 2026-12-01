@@ -36,9 +36,27 @@ import org.junit.runner.RunWith
         }
     }
     private fun click(label: String,scroll: Boolean=false) {
+        val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.waitForIdle(150,3000)
+        var keyboard=false
+        rule.runOnUiThread {
+            keyboard=androidx.core.view.ViewCompat.getRootWindowInsets(rule.activity.window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())==true
+        }
+        if(keyboard)android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input keyevent KEYCODE_BACK")).use {it.readBytes()}
+        rule.waitForIdle()
         val match=(hasText(label) or hasContentDescription(label)) and hasClickAction() and !hasSetTextAction();show(match)
-        runCatching {rule.onNode(match).performScrollTo()}
-        rule.onNode(match).assertIsDisplayed().performClick()
+        rule.waitUntil(10000){
+            runCatching {rule.onNode(match).performScrollTo()}
+            rule.onNode(match).isDisplayed()
+        }
+        try {rule.onNode(match).assertIsDisplayed().performClick()}
+        catch(failure:AssertionError){
+            android.util.Log.e("AssessmentScroll","Visible click failed: $label")
+            rule.onRoot(useUnmergedTree=true).printToString().chunked(3000).forEach {android.util.Log.d("AssessmentScroll",it)}
+            val capture=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p /data/local/tmp/assessment-scroll-failure.png")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(capture).use {it.readBytes()}
+            throw failure
+        }
     }
     private fun input(label: String,text: String){val match=hasText(label) and hasSetTextAction();show(match);rule.onNode(match).performScrollTo().performTextReplacement(text)}
     private fun openQuiz(){rule.waitUntil(30000){rule.onAllNodesWithText("Assessment science").fetchSemanticsNodes().isNotEmpty()};click("Assessment science");click("Advanced science")}
@@ -91,7 +109,11 @@ import org.junit.runner.RunWith
     @Test fun matchingFillOrderingAndDescriptiveDefinitionsCanBeAuthoredAndSaved() {
         openQuiz();newQuestion("Matching","Authored matching")
         input("Matching answer 1","One");input("Matching answer 2","Two");input("Matching prompt 1","A");input("Matching prompt 2","B")
-        click("Correct match 1: Choose answer",true);click("One");click("Correct match 2: Choose answer",true);click("Two");saveQuestion()
+        click("Correct match 1: Choose answer",true)
+        click("One")
+        click("Correct match 2: Choose answer",true)
+        click("Two")
+        saveQuestion()
         newQuestion("Fill in blanks","Authored fill");input("Blank 1 label","Organelle");input("Accepted answers for blank 1","nucleus\nnuclear body");saveQuestion()
         newQuestion("Ordering","Authored order");input("Item 1","First");input("Item 2","Second");click("Add ordered item",true);input("Item 3","Third");click("Earlier item 3",true);saveQuestion()
         newQuestion("Descriptive","Authored written question");input("Model answer","Explain the mechanism.");input("Rubric (one criterion per line)","Mechanism\nConsequence");input("Minimum word target","5");input("Maximum word target","100");saveQuestion()
