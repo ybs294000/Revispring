@@ -21,6 +21,7 @@ Revispring is an offline Android study workspace. Start with the product and fea
 
 ## Verification and distribution
 
+- [Feature coverage map](TEST_COVERAGE.md)
 - [Version1.4 release identity](RELEASE_1_4.md), [verification](VERIFICATION.md) and [phone checklist](PHONE_TEST_1_4.md)
 - [Release checklist](RELEASE_CHECKLIST.md), [distribution channels](GITHUB_BETA_RELEASE.md) and [publication setup](PLAY_ACCOUNT_SETUP.md)
 - [Version1.3 historical report](RELEASE_1_3.md)

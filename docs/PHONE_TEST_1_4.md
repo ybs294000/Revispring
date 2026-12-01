@@ -19,7 +19,7 @@ Use the final APK and checksum identified in RELEASE_1_4.md. Earlier private che
 ## Notifications and interruption
 
 - In Settings > Permissions, try refusing notification/microphone permissions first. Reading and ordinary study must remain available. Grant each only through its related action.
-- Start a short focus timer. Lock the screen and background the app; verify completion notification, tap destination and no duplicate alert. Repeat with a quiz timer. Check notification sound/vibration and system notification-channel controls.
+- Start a short focus timer. Lock the screen and background the app; verify completion notification, tap destination and no duplicate alert. Repeat with a break timer. Check notification sound/vibration and system notification-channel controls. Timer-completion alerts apply to focus/break sessions; test quiz deadlines and interrupted-attempt recovery separately.
 - If you want precise timer completion, follow the optional precise-alarm explanation and system setting. Battery optimization/OEM policies can delay background work; record actual delays.
 - Set a small due-review reminder outside quiet hours. Check pause/snooze, subject/chapter exclusions, daily review limits and notification toggles. Paused or archived material must not reappear as an unwanted reminder.
 - Interrupt a quiz and focus session, reopen the app and check recovery rather than an unexpected new attempt/session. Test an ordinary process eviction after saving; Android Settings > Force stop additionally suppresses scheduled work until reopening.

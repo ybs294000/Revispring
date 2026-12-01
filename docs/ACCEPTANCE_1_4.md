@@ -1,6 +1,6 @@
 # Revispring 1.4 acceptance matrix
 
-This is the final scope checklist, not a statement that a running test has already passed. Final artifact identity and accepted results belong in RELEASE_1_4.md and VERIFICATION.md. Earlier checkpoints remain separate evidence.
+This is the final scope checklist, not a statement that a running test has already passed. Final artifact identity and accepted results belong in RELEASE_1_4.md and VERIFICATION.md. Earlier checkpoints remain separate evidence. See [the source/test coverage map](TEST_COVERAGE.md) for corresponding implementation boundaries and suites.
 
 | Planned area | Implemented behavior | Verification boundary |
 | --- | --- | --- |
