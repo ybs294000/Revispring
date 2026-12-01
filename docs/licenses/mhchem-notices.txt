@@ -1,0 +1,14 @@
+mhchem chemistry extension bundled with KaTeX 0.19.1
+
+Source: https://github.com/KaTeX/KaTeX/blob/v0.19.1/contrib/mhchem/mhchem.js
+
+The KaTeX adaptation identifies its changes as MIT-licensed and retains the
+following attribution for the underlying MathJax/mhchem implementation:
+
+Copyright (c) 2011-2015 The MathJax Consortium
+Copyright (c) 2015-2018 Martin Hensel
+
+That inherited implementation is licensed under Apache License 2.0.
+The full Apache license is retained in Apache-2.0.txt. The KaTeX MIT license
+is retained with the bundled renderer and the distribution notices.
+Revispring uses the unmodified upstream minified extension.

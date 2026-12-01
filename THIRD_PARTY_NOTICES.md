@@ -6,7 +6,8 @@ The root MIT license covers Revispring project code. It does not replace third-p
 | --- | --- | --- |
 | AndroidX, Compose, Room, DataStore, WorkManager and Media3 | Android UI, storage, background work and media | [Apache 2.0](docs/licenses/Apache-2.0.txt); upstream module notices apply |
 | Kotlin, kotlinx libraries and Dagger/Hilt | Language, serialization, concurrency and dependency injection | [Apache 2.0](docs/licenses/Apache-2.0.txt); upstream module notices apply |
-| KaTeX and mhchem | Offline mathematics and chemistry rendering | [Bundled MIT notice](app/src/main/assets/math/LICENSE) |
+| KaTeX | Offline mathematics rendering | [Bundled MIT notice](app/src/main/assets/math/LICENSE) |
+| mhchem extension | Offline chemistry notation | [MIT adaptation and inherited Apache 2.0 attribution](docs/licenses/mhchem-notices.txt), [Apache 2.0](docs/licenses/Apache-2.0.txt) |
 | KaTeX fonts | Unmodified bundled mathematical fonts | [SIL OFL 1.1](docs/licenses/OFL-1.1.txt), [font copyrights and reserved names](docs/licenses/KaTeX-font-notices.txt) |
 | commonmark-java | Markdown parsing | [BSD 2-Clause](docs/licenses/commonmark-java-BSD-2-Clause.txt) |
 | jsoup | Safe HTML parsing | [MIT](docs/licenses/jsoup-MIT.txt) |

@@ -107,7 +107,7 @@ At font scales >=1.5, replace the five-item root bar with a labelled bottom navi
 
 ## ADR 019: Rich content and independent Anki tooling
 
-Keep Markdown/math delimiter scanning, HTML sanitization, declarative Anki template/cloze transformation and bounded protocol metadata in the JVM engine. CommonMark and jsoup handle parsing; KaTeX/mhchem assets are vendored for offline rendering under their respective MIT and font OFL licences; see THIRD_PARTY_NOTICES.md. Android owns the restricted renderer, private media files, archive/SQLite I/O and SAF. Never execute imported scripts or load remote content. Independent official Anki tooling generates synthetic compatibility fixtures; it is not shipped as a runtime dependency. See ANKI_COMPATIBILITY.md for the supported interoperability subset.
+Keep Markdown/math delimiter scanning, HTML sanitization, declarative Anki template/cloze transformation and bounded protocol metadata in the JVM engine. CommonMark and jsoup handle parsing; KaTeX/mhchem assets are vendored for offline rendering under their upstream MIT, inherited Apache2.0 and font OFL licences; see THIRD_PARTY_NOTICES.md. Android owns the restricted renderer, private media files, archive/SQLite I/O and SAF. Never execute imported scripts or load remote content. Independent official Anki tooling generates synthetic compatibility fixtures; it is not shipped as a runtime dependency. See ANKI_COMPATIBILITY.md for the supported interoperability subset.
 
 ## ADR 020: Chunked payload storage, Room schema 3
 
