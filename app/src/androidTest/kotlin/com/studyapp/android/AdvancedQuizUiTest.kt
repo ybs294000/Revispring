@@ -36,20 +36,24 @@ import org.junit.runner.RunWith
         }
     }
     private fun click(label: String,scroll: Boolean=false) {
-        val automation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
-        automation.waitForIdle(150,3000)
-        var keyboard=false
-        rule.runOnUiThread {
-            keyboard=androidx.core.view.ViewCompat.getRootWindowInsets(rule.activity.window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())==true
-        }
-        if(keyboard)android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input keyevent KEYCODE_BACK")).use {it.readBytes()}
-        rule.waitForIdle()
         val match=(hasText(label) or hasContentDescription(label)) and hasClickAction() and !hasSetTextAction();show(match)
-        rule.waitUntil(10000){
-            runCatching {rule.onNode(match).performScrollTo()}
-            rule.onNode(match).isDisplayed()
+        runCatching {rule.onNode(match).performScrollTo()}
+        rule.waitForIdle()
+        try {
+            // Native keyboard resize can invalidate a semantic scroll's target bounds.
+            // Reach the visible control with real viewport gestures, then use its AX action.
+            repeat(16){
+                if(runCatching {rule.onNode(match).assertIsDisplayed()}.isSuccess){
+                    rule.onNode(match).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick){it()}
+                    return
+                }
+                val above=rule.onNode(match).getUnclippedBoundsInRoot().top.value<0
+                rule.onAllNodes(hasScrollAction() and !hasSetTextAction()).onFirst().performTouchInput {if(above)swipeDown() else swipeUp()}
+                rule.waitForIdle()
+            }
+            rule.onNode(match).assertIsDisplayed()
+            error("Visible action could not be reached: $label")
         }
-        try {rule.onNode(match).assertIsDisplayed().performClick()}
         catch(failure:AssertionError){
             android.util.Log.e("AssessmentScroll","Visible click failed: $label")
             rule.onRoot(useUnmergedTree=true).printToString().chunked(3000).forEach {android.util.Log.d("AssessmentScroll",it)}
