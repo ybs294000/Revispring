@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 — unreleased, Phase Six in progress
+## 1.4.0 — 2026-12-01
 
 - Add reading typography/width/focus mode, contrast-adjusted custom accents and AMOLED dark surfaces; configurable goals, optional achievements and calendar; optional onboarding/examples and storage usage; private-by-default native widgets, launcher shortcuts, keyboard navigation and wide-screen rails.
 

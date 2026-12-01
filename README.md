@@ -24,19 +24,23 @@ No required account, advertisements or analytics SDK. Optional AI uses your own 
 
 Common Markdown/image exports and legacy/current Anki packages are supported with validation and compatibility warnings. Arbitrary scripts/add-ons, full Notion databases, Obsidian plugins, unlimited archives, OCR and transcription are outside the current implementation.
 
+![Verified cases](https://img.shields.io/badge/Checks-382_JVM_%2B_354_cases_per_API-246B55)
+
 ## Screenshots
 
 <p>
   <img src="docs/screenshots/1.4/quiz-light.png" width="240" alt="Quiz question with readable answer choices and compact navigation" />
   <img src="docs/screenshots/1.4/exam-plan-light.png" width="240" alt="Exam planning dialog showing a reviewed two-task study proposal" />
-  <img src="docs/screenshots/1.4/pdf-page-light.png" width="240" alt="PDF reader showing a saved page bookmark" />
+  <img src="docs/screenshots/1.4/notes-dark-large-text.png" width="240" alt="Dark distraction-free note reading at enlarged system text size" />
 </p>
 
 Authentic, visually reviewed captures from the signed 1.4.0 APK. [Capture context and review notes](docs/screenshots/1.4/README.md).
 
 ## Install and test
 
-Version **1.4.0** is undergoing final artifact acceptance. [Release report](docs/RELEASE_1_4.md) · [Phone checklist](docs/PHONE_TEST_1_4.md).
+[**Download Revispring 1.4.0 APK**](https://github.com/ybs294000/Revispring-beta/releases/download/v1.4.0/Revispring-1.4.0.apk) · [Release and checksum](https://github.com/ybs294000/Revispring-beta/releases/tag/v1.4.0) · [Verification report](docs/RELEASE_1_4.md) · [Phone checklist](docs/PHONE_TEST_1_4.md).
+
+Automated/native and exact-artifact functional acceptance covers Android API 26 and 37. The sideload package requires Android 8.0 or newer; physical-device acceptance remains separate.
 
 The preserved [public 1.3 beta](https://github.com/ybs294000/Revispring-beta/releases/tag/v1.3.0-beta.1) is a separate older build and does not include the 1.4 feature expansion.
 

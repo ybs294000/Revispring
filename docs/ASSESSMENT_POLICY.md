@@ -8,6 +8,8 @@ Numerical, fill-blanks, matching and ordering questions supplement the original 
 
 New Question/Answer fields must validate by question kind. Preserve old choice grading exactly. Start attempts containing new types with gradingVersion2; permit version1 only for the original three choice types. Finished attempts retain definitions, answers, grading policy and result/grade snapshots. Old published JSON inputs remain accepted; new schema fields belong to the format6.
 
+Ordering items start in a shuffled order independently of the choice-option shuffle switch. Learners use the move controls and confirm the displayed order. The saved attempt retains that presentation and response; a later review does not reshuffle them.
+
 ## Descriptive answers and historical assessment
 
 Descriptive answers are explicitly self-assessed, never presented as objective correctness. A written response without a score is pending; its result is provisional and cannot display Passed. Timers may finish an unassessed response without silently declaring it incorrect.

@@ -63,7 +63,26 @@ def find(label,scroll=True,partial=False):
 def touch(node):
     left,top,right,bottom=map(int,re.findall(r'\d+',node.get('bounds')))
     run('shell','input','tap',str((left+right)//2),str((top+bottom)//2));time.sleep(.2)
-def tap(label):touch(find(label))
+def tap(label):
+    previous=None
+    for attempt in range(12):
+        find(label);root=tree();parents={child:parent for parent in root.iter('node') for child in parent}
+        targets=[]
+        for node in root.iter('node'):
+            if label not in (node.get('text'),node.get('content-desc')):continue
+            owner=node
+            while owner.get('clickable')!='true' and owner in parents:owner=parents[owner]
+            if owner.get('clickable')=='true' and owner.get('enabled')=='true':
+                bounds=list(map(int,re.findall(r'\d+',owner.get('bounds',''))))
+                if len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]:targets.append(owner)
+        if targets:
+            current=targets[0];bounds=current.get('bounds')
+            if bounds==previous:touch(current);return
+            previous=bounds
+        else:previous=None
+        time.sleep(.3)
+    raise AssertionError('Enabled control bounds did not settle: '+label)
+
 def enter(label,value):
     find(label);fields=[n for n in tree().iter('node') if n.get('class')=='android.widget.EditText' and any(c.get('text')==label for c in n.iter('node'))]
     assert fields,'Missing editable field: '+label
@@ -73,6 +92,42 @@ def enter(label,value):
     run('shell','input','text',value.replace(' ','%s'));time.sleep(.6);hide_keyboard()
 def restart():
     run('shell','input','keyevent','KEYCODE_WAKEUP');run('shell','wm','dismiss-keyguard');run('shell','am','force-stop',package);run('shell','am','start','-W','-f','0x10008000','-n',package+'/com.studyapp.android.MainActivity')
+def ordering_position(label):
+    for attempt in range(8):
+        find(label);root=tree();parents={child:parent for parent in root.iter('node') for child in parent}
+        nodes=[n for n in root.iter('node') if n.get('text')==label]
+        for target in nodes:
+            owner=target
+            while owner in parents:
+                owner=parents[owner]
+                positions=[int(m.group(1)) for n in owner.iter('node') if (m:=re.fullmatch(r'Position (\d+)',n.get('text','')))]
+                if len(positions)==1:return positions[0]
+        # Bring a clipped position heading back into the visible scroll viewport.
+        surfaces=[list(map(int,re.findall(r'\d+',n.get('bounds','')))) for n in root.iter('node') if n.get('scrollable')=='true']
+        assert surfaces,'No ordering scroll viewport'
+        left,top,right,bottom=max(surfaces,key=lambda b:(b[2]-b[0])*(b[3]-b[1]));x=left+max(8,(right-left)//40);height=bottom-top
+        run('shell','input','swipe',str(x),str(top+height//3),str(x),str(top+height//3+height//5),'300')
+    raise AssertionError('No visible position belongs to '+label)
+
+def arrange_sample_order():
+    labels=['Try to answer','Reveal and compare','Rate your recall'];moves=0
+    # Ordering questions are always scrambled, independently of choice shuffling.
+    # Exercise a real move even when this random initial order is already correct.
+    if ordering_position(labels[0])==1:
+        tap('Move item 1 later');assert ordering_position(labels[0])==2;moves+=1
+    for expected,label in enumerate(labels,1):
+        for attempt in range(6):
+            current=ordering_position(label)
+            if current==expected:break
+            delta=-1 if current>expected else 1
+            tap(f'Move item {current} '+('earlier' if delta<0 else 'later'))
+            assert ordering_position(label)==current+delta,'Ordering move did not update the selected item'
+            moves+=1
+        else:raise AssertionError('Could not arrange '+label)
+    assert [ordering_position(label) for label in labels]==[1,2,3]
+    tap('Order confirmed' if moves else 'Use this order')
+    print('PASS: actual ordering move controls arranged all three displayed items',flush=True)
+
 def capture(name):
     with (a.output/name).open('wb') as destination:subprocess.run([str(adb),'-s',a.serial,'exec-out','screencap','-p'],check=True,stdout=destination)
 if a.from_stage=='quiz':
@@ -83,7 +138,7 @@ if a.from_stage=='quiz':
     tap('Imported notes');tap('Saved quizzes');tap('Next');tap('True');tap('Next')
     enter('Numerical response','900');tap('Next');enter('Missing word','reveal');tap('Next')
     tap('Match 1: Choose answer');tap('Read a reference');tap('Match 2: Choose answer');tap('Recall a prompt');tap('Next')
-    find('Try to answer');find('Reveal and compare');find('Rate your recall');tap('Use this order');tap('Next')
+    arrange_sample_order();tap('Next')
     enter('Written response','Choose a small topic and recall before looking. Compare the answer and review tomorrow.');tap('Finish quiz');tap('Confirm')
     find('87.5% · Pending self-assessment');find('7 / 8 points')
     print('PASS: all eight physical question flows; seven objective answers correct and written response pending',flush=True)
@@ -94,14 +149,28 @@ if a.from_stage=='quiz':
 
 # A second exact-artifact flow covers actual exam persistence and bounded plan deduplication.
 def open_exam_plan(title):
-    find(title);root=tree();candidates=[]
-    for node in root.iter('node'):
-        children=list(node.iter('node'))
-        if any(n.get('text')==title for n in children):
-            buttons=[n for n in children if n.get('text')=='Build study plan']
-            if buttons:candidates.append((len(children),buttons[0]))
-    assert candidates,'Saved exam has no owned planning action'
-    touch(min(candidates,key=lambda item:item[0])[1])
+    previous=None
+    for attempt in range(12):
+        find(title);root=tree();parents={child:parent for parent in root.iter('node') for child in parent}
+        anchors=[n for n in root.iter('node') if n.get('text')==title]
+        assert len(anchors)==1,'The synthetic exam title is not unique'
+        anchor=list(map(int,re.findall(r'\d+',anchors[0].get('bounds',''))));targets=[]
+        for node in root.iter('node'):
+            if node.get('text')!='Build study plan':continue
+            owner=node
+            while owner.get('clickable')!='true' and owner in parents:owner=parents[owner]
+            bounds=list(map(int,re.findall(r'\d+',owner.get('bounds',''))))
+            if owner.get('enabled')=='true' and len(bounds)==4 and bounds[1]>=anchor[3] and bounds[2]>bounds[0] and bounds[3]>bounds[1]:targets.append((bounds[1],owner))
+        if targets:
+            owner=min(targets,key=lambda item:item[0])[1];identity=(anchors[0].get('bounds'),owner.get('bounds'))
+            if identity==previous:touch(owner);return
+            previous=identity;time.sleep(.3);continue
+        previous=None
+        surfaces=[list(map(int,re.findall(r'\d+',n.get('bounds','')))) for n in root.iter('node') if n.get('scrollable')=='true']
+        assert surfaces,'No exam list viewport'
+        left,top,right,bottom=max(surfaces,key=lambda b:(b[2]-b[0])*(b[3]-b[1]));x=left+max(8,(right-left)//40);height=bottom-top
+        run('shell','input','swipe',str(x),str(top+height*3//4),str(x),str(top+height*3//4-height//5),'300')
+    raise AssertionError('No stable plan action follows the exact saved exam title')
 marker=uuid.uuid4().hex[:8];exam_title='Release exam '+marker;exam_date=(date.today()+timedelta(days=7)).isoformat()
 restart();tap('Settings');tap('Exams & syllabus');tap('New exam');enter('Exam title',exam_title);enter('Exam date (YYYY-MM-DD)',exam_date)
 tap('Add syllabus topic');enter('Topic 1','Cell transport');enter('Estimated minutes','120');tap('Save exam');find(exam_title);find('0/1 topics complete · 120 estimated minutes remaining')

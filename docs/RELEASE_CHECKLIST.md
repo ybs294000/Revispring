@@ -8,11 +8,11 @@ Current package identity and evidence are recorded in [Revispring 1.4](RELEASE_1
 - [x] 382 engine tests, debug lint, release vital lint, debug/release APK assembly and bundle generation pass.
 - [x] Signed, minified APK identity, development-harness exclusion, credential-pattern scan and 16 KiB alignment checks pass.
 - [x] API 37 has passing evidence for all 354 distinct native cases, using an intact full report and three explicit passing repairs on identical app bytes.
-- [ ] API 26 full native regression accepted.
+- [x] API 26 full native regression passes all 354 cases with zero failures/errors/skips.
 - [x] Exact APK passes modern Anki import/export with independent official Anki and Markdown/image-bundle import on API 37.
 - [x] Exact APK passes saved-playlist background playback, system Pause, microphone-service recording and PDF page/bookmark/annotation recovery on API 37.
-- [ ] Remaining exact-artifact quiz, card, focus, file-provider, timer and advanced assessment/exam flows accepted on the required devices.
-- [ ] Focused visual review, authentic screenshots, current release documents and final download checksum verification completed.
+- [x] Exact-artifact quiz, card, focus, file-provider and advanced assessment/exam flows accepted on API 26/37; real timer delivery/denial/no replay passes on API 37, with native alarm/worker coverage on API 26.
+- [x] Focused light/dark/enlarged-text review, authentic screenshots, release documents and anonymous GitHub download checksum verification completed.
 - [x] Root MIT license and third-party notices retained; credentials, signing keys, personal data and generated builds excluded from Git.
 
 ## Physical-device acceptance
