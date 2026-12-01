@@ -1,12 +1,12 @@
-# Advanced assessment contract — Phase Six implementation plan
+# Advanced assessment contract
 
 The new types are implemented on the private phase-six branch. Core and native acceptance results are recorded in PHASE_SIX.md and VERIFICATION.md. The published 1.3 APK remains unchanged; this document describes unreleased 1.4 behavior.
 
 ## Objective rules
 
-Add numerical, fill blanks, matching and ordering questions. Use exact bounded BigDecimal values for numerical answers and absolute/relative tolerances; reject nonfinite values and extreme precision/exponents before arithmetic. Fill blanks use stable IDs, multiple accepted answers, NFC normalization, trimmed/collapsed whitespace and optional case sensitivity with Locale.ROOT. Matching uses stable left/right IDs; ordering stores a separate correct ID sequence, independent of displayed/shuffled order. Optional partial credit is the fraction of correctly completed slots/positions, rounded once to milli-points. Zero credit uses the wrong-answer marking; a fully empty response is skipped. Hints deduct the configured penalty only from answered, graded questions.
+Numerical, fill-blanks, matching and ordering questions supplement the original choice types. Use exact bounded BigDecimal values for numerical answers and absolute/relative tolerances; reject nonfinite values and extreme precision/exponents before arithmetic. Fill blanks use stable IDs, multiple accepted answers, NFC normalization, trimmed/collapsed whitespace and optional case sensitivity with Locale.ROOT. Matching uses stable left/right IDs; ordering stores a separate correct ID sequence, independent of displayed/shuffled order. Optional partial credit is the fraction of correctly completed slots/positions, rounded once to milli-points. Zero credit uses the wrong-answer marking; a fully empty response is skipped. Hints deduct the configured penalty only from answered, graded questions.
 
-New Question/Answer fields must validate by question kind. Preserve old choice grading exactly. Start attempts containing new types with gradingVersion2; permit version1 only for the original three choice types. Finished attempts retain definitions, answers, grading policy and result/grade snapshots. Old published JSON inputs remain accepted; new schema fields belong to the still-unreleased format6.
+New Question/Answer fields must validate by question kind. Preserve old choice grading exactly. Start attempts containing new types with gradingVersion2; permit version1 only for the original three choice types. Finished attempts retain definitions, answers, grading policy and result/grade snapshots. Old published JSON inputs remain accepted; new schema fields belong to the format6.
 
 ## Descriptive answers and historical assessment
 

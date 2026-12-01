@@ -19,8 +19,7 @@ This is the final scope checklist, not a statement that a running test has alrea
 | Discoverability and storage | Dismissible welcome/tour, explicitly added sample library, bounded storage scan, verified manual/automatic backups | No fabricated study history, original-media preservation, retention/access/recovery tests |
 | Android integration | Permission explanations and optional requests, study reminders, timer completion, private-default widget, shortcuts, keyboard/root navigation and tablet layouts | Actual bound widget and native APIs, permission/notification/interruption checks, font/window visual checks |
 | Interoperability | Versioned JSON/CSV, portable ZIP media, common Markdown bundles and legacy/current Anki import/export, immutable attempts/source provenance | Independent fixtures, migration/round trips and final minified compressed-Anki acceptance |
-| Monetization | Default unlocked distribution, no ads/tracking/backend; separate prepared one-time Play purchase adapter | Paid SDK excluded from default APK. Live purchases need owner Play configuration/license testing and are not represented as accepted |
 
 All ordinary study is offline. Optional AI alone requires network and an eligible personal provider account/key. No cloud sync, mandatory account, transcription, OCR, arbitrary Anki add-ons/scripts or unlimited archives are promised.
 
-Owner-only gates: physical phone/OEM/TalkBack and actual microphone/audio-route testing; Play account, signing identity, store listing/policy declarations, required tester/review steps and any future live purchase tests. See PHONE_TEST_1_4.md. These gates must not be described as emulator successes.
+Owner-only gates: physical phone/OEM/TalkBack and actual microphone/audio-route testing; Play account, signing identity, store listing/policy declarations, required tester/review steps . See PHONE_TEST_1_4.md. These gates must not be described as emulator successes.

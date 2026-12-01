@@ -1,13 +1,11 @@
-# Candidate branding
+# Visual identity
 
-The display name is Revispring, combining revision with a fresh start. On 2026-11-23, exact-name searches for the name, Android apps and indexed Play listings found no matching study product. A direct Play search could not be retrieved by the research tool. This is a preliminary screen, not proof of trademark or worldwide name availability. Recheck Play Console and relevant trademark registers before publication. The original launcher mark is an open book with a gold bookmark on deep teal. It is drawn as Android vectors, with separate adaptive background/foreground layers and a solid monochrome layer on API33+. No third-party artwork, font asset, mascot or paid design service is included.
+Revispring's launcher mark is an open book with a gold bookmark on deep teal. Android vector assets provide adaptive foreground/background layers and a monochrome layer for supported launchers. The geometry fits the adaptive-icon safe region and supports launcher masks. No external artwork or mascot is required for study screens.
 
-The geometry stays inside the central adaptive-icon safe region and works with launcher-provided circular and rounded masks. Study content remains the focus of the interface; no mascot overlays or decorative study-screen illustrations were added. Final trademark clearance, technical publication identity and store artwork remain publication decisions.
+The Sky palette combines white surfaces, light-blue containers and readable blue controls. Forest uses soft green. Both support light, dark and system appearance; additional accent, AMOLED and reading controls are available in Settings.
 
-References: https://developer.android.com/develop/ui/compose/system/icon_design_adaptive and https://developer.android.com/distribute/google-play/resources/icon-design-specifications .
+Study content has priority over decoration. Root pages use compact bottom navigation without a repeated app-name bar. Detail pages retain Back and task-specific actions. At large system text sizes, navigation uses a labelled menu rather than squeezing all labels into a narrow row.
 
-The default Sky palette uses white surfaces, light-blue containers and a darker blue for readable controls; Forest preserves the existing soft-green palette. Both support light, dark and system appearance. Root pages use bottom navigation and no repeated app-name bar. Detail pages retain a compact Back/Save & exit control; editors use their own Save/Cancel actions.
+Permission explanations are available from Settings. They request nothing on entry and keep unrelated offline tools available after denial.
 
-The optional Permissions & device access page explains notification permission, precise-alarm access and file-picker access. It requests nothing on entry and is available from Settings. Permission denial never blocks ordinary studying. Device capability is queried on resume and is not restored from a backup.
-
-At system text scales of 150% and above, the root navigation becomes a labelled bottom navigation menu. This keeps all destinations readable without shrinking the chosen text size or clipping five labels into a narrow row. Ordinary text and controls continue following the system scale.
+Store identity and trademark clearance are publication checks. Design references: [adaptive icons](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive) and [store icons](https://developer.android.com/distribute/google-play/resources/icon-design-specifications).

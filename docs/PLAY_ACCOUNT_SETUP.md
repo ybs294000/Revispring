@@ -1,29 +1,16 @@
-# Your Google Play account: short guide
+# Android publication setup
 
-Checked against Google's official guidance on 2026-11-23. You do not have to complete this while unwell. The existing test APK can be tried without a Play account.
+Sideload testing does not require a Play Console account. Publication requires a verified developer account, an owner-controlled signing identity, accurate listing and privacy information, and the testing/review steps shown for that account.
 
-## What you do privately
+## Publication checklist
 
-1. Open https://play.google.com/console/signup and sign in to the Google account you want to own the app. You must meet Google's age requirement (18+).
-2. Choose Personal when publishing as yourself. Use accurate legal details; the developer display name is separate from the app's name.
-3. Read and accept Google's agreement yourself. Pay the US$25 one-time registration charge using an accepted payment method. Your card's rupee charge depends on conversion and any applicable charges.
-4. Complete the identity checks Google presents. Personal-account owners also verify access to an Android device through the Play Console mobile app.
-5. Follow the Console's remaining setup prompts. Keep your password, verification codes, identity documents and payment information out of chat and the repository.
+1. Create and verify the intended developer account through [Play Console](https://play.google.com/console/signup).
+2. Complete identity and device verification in the Console. Keep passwords, verification codes, identity documents and payment information outside the repository.
+3. Configure the final application identity, upload signing and Play App Signing. Preserve the signing material securely outside version control.
+4. Prepare the listing, screenshots, support contact, privacy-policy URL, content rating and Data safety declarations for the exact shipping build.
+5. Follow the account's testing-track requirements and collect genuine device feedback before requesting production access.
+6. Verify the signed store artifact and update/backup behavior before rollout.
 
-I can prepare the APK/bundle, listing text, privacy draft and test instructions and explain each form. Account login, legal acceptance, identity verification and payment stay under your control. No account has been created or payment made by this project.
+The sideload APK uses a development signature. A differently signed installation can require explicit backup/export and import; do not uninstall the only copy of study data to bypass a signature conflict.
 
-## Before public release
-
-For a new personal account, Google's current closed-test requirement is at least 12 testers continuously opted in for 14 days. Then apply for production access; the time requirement alone does not guarantee approval. My automated/emulator tests help product quality but do not satisfy this tester requirement.
-
-We can prepare a short invitation and feedback checklist. Recruit genuine volunteers and keep a small buffer for dropouts. No invitations have been sent.
-
-Production signing, final application identity, store artwork, a published privacy policy and applicable listing/declaration forms still need completion. The current APK uses a development signature and the current bundle is unsigned.
-
-If selling Pro, configure the relevant merchant/payments details and a real Play purchase product before taking payments. A free download can offer paid in-app features. Decide the business model before publication: a listing already offered free cannot simply become a paid-download listing later.
-
-## Official references
-
-- Account setup and registration: https://support.google.com/googleplay/android-developer/answer/6112435
-- Personal-account testing: https://support.google.com/googleplay/android-developer/answer/14151465?hl=en
-- Free/paid pricing: https://support.google.com/googleplay/android-developer/answer/6334373
+Requirements and review timing are controlled by Google. Consult [account setup](https://support.google.com/googleplay/android-developer/answer/6112435) and [personal-account testing](https://support.google.com/googleplay/android-developer/answer/14151465) for current requirements. Automated emulator tests are product verification and do not replace store testing eligibility.

@@ -37,7 +37,7 @@ Local build authorization does not publish the app or create/store a production 
 - [x] Scoped recall/reminder inheritance and durable notification claims implemented and regression-tested.
 - [x] Presets, bulk tools and verified optional automatic backups implemented; real local Android folder-provider restart/retention check passed.
 - [x] Conservative coherent chunk/media cleanup and 10,000-card import/reopen/edit/backup benchmark passed on API26/API37.
-- [x] Beta/free builds exclude Play SDK, Internet and billing permission; separately enabled paid adapter compiles. No live sale is claimed.
+- [x] The historical1.3 artifact excludes network and billing permissions; optional1.4 network behavior is documented separately.
 - [x] Full expanded test counts, debug lint and final release APK/AAB checks (180 engine/145 Android per device).
 - [x] Exact development-signed minified APK, update/runtime/import/media/timer smoke, targeted visual review, checksum and anonymous GitHub download verification. See RELEASE_1_3.md.
 - [ ] Owner phone/OEM/TalkBack/content-provider acceptance and publication steps above.

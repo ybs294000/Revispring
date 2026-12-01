@@ -1,7 +1,7 @@
-# StudyDesk reference inspection
+# Legacy StudyDesk format reference
 
-Reference: https://github.com/ybs294000/StudyDesk at commit `262af8bdfda21a920f2e47d80e40496fc9c91d59`. Cloned separately; not modified or embedded in this repository.
+StudyDesk is a separate Flutter project at [ybs294000/StudyDesk](https://github.com/ybs294000/StudyDesk), inspected at commit262af8b. Its code and assets are not embedded in Revispring. Revispring is a native Kotlin/Compose application with Room and an independent JVM engine.
 
-Inspected quiz grading service, attempt-session record and JSON format documentation. The Flutter implementation includes objective and keyword-based short-answer grading, persisted result records and a broader study feature set. This is evidence of available reference material, not proof that its Android build or full feature inventory is correct; Flutter tests/builds were not run because the chosen product remains native Kotlin.
+StudyDesk wrappers such as `studydesk_version`, `type` and `content` are distinct from Revispring's versioned `format: studyapp` payload. Similar workflows do not imply binary/schema or scheduling compatibility. Legacy-format conversion requires explicit validated mappings and fixtures; no silent converter is included.
 
-New implementation decisions: integer milli-point grading rather than floating-point awards, explicit multiple-choice partial-credit policy, resumable snapshot attempts with persisted deadlines, transactional completion/revision updates, and strict versioned native import formats. Free-response grading, flashcards, notes and AI remain deferred. Existing StudyDesk JSON files are not automatically compatible with the native format.
+Supported current transfers are documented in [import/export](IMPORT_EXPORT.md), [Markdown import](MARKDOWN_IMPORT.md) and [Anki compatibility](ANKI_COMPATIBILITY.md). Reference-project feature descriptions are not test evidence for either application.

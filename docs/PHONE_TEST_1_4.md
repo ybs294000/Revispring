@@ -42,7 +42,7 @@ Use the final APK and checksum identified in RELEASE_1_4.md. Earlier private che
 
 ## Optional AI only
 
-Ordinary use needs no account/key/network. If you choose AI, use a newly created personal provider key, never the key exposed in the development chat. Meet the provider’s eligibility rules and inspect its current terms/limits. Enable AI, review selected outgoing text/profile, explicitly send one small request and review the output before saving. Try cancellation and offline/error handling. The app must not send the entire library, retry invisibly, charge through a developer account or replace historical grades. Forget the key when finished; generated content may be factually wrong even when structurally valid.
+Ordinary use needs no account/key/network. If you choose AI, use a newly created personal provider key and never reuse exposed credentials. Meet the provider’s eligibility rules and inspect its current terms/limits. Enable AI, review selected outgoing text/profile, explicitly send one small request and review the output before saving. Try cancellation and offline/error handling. The app must not send the entire library, retry invisibly, charge through a developer account or replace historical grades. Forget the key when finished; generated content may be factually wrong even when structurally valid.
 
 ## Report a problem
 

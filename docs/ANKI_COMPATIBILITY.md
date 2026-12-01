@@ -98,7 +98,7 @@ Official Anki 26.9.4 independently imported **actual Android-written legacy, cur
 
 The stricter comparisons exposed real whitespace fidelity bugs: CommonMark's trailing block newline and Jsoup's default pretty printing. Returning the generated HTML wrapper contents and disabling pretty printing fixed both. Literal HTML line breaks are encoded before protected TeX is restored, preventing a blank line from enabling Markdown interpretation inside an original HTML field while preserving code/formula newlines. Regression assertions retain exact source text; they were not weakened to trim it. An intermediate engine assertion and a malformed test-source escape were corrected before the final passing result.
 
-A separately named development APK checkpoint is saved under artifacts/checkpoints/phase5-anki with signature/checksum and verification metadata. This does not finish scoped recall, Pro/backup conveniences, larger-library maintenance/performance work or final expanded-release acceptance. The public 1.2 assets remain frozen.
+A separately named development APK checkpoint is saved under artifacts/checkpoints/phase5-anki with signature/checksum and verification metadata. Current integration and artifact acceptance are recorded in RELEASE_1_4.md. The public 1.2 assets remain frozen.
 
 
 ## Revispring 1.4 card tags

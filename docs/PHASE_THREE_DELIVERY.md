@@ -62,7 +62,7 @@ Review on the user's physical phone, including TalkBack, OEM battery behavior, v
 
 User-authorized release polish adopts Revispring, an original adaptive/monochrome book icon and independent Sky/Forest palettes with system/light/dark appearance. The repeated app-name bar is removed. A compact Back/Save & exit control remains on detail screens. An optional permissions page explains notifications, precise timer access and the document picker; entering it does not request permissions or turn on reminders. Existing app IDs and interchange IDs are preserved for upgrade/backup compatibility.
 
-A preliminary name search found no matching indexed study app; direct Play search was inaccessible and trademark availability is not guaranteed. BRANDING.md records the research limits. Pro billing, BYOK AI, images and Anki compatibility remain deferred.
+A preliminary name search found no matching indexed study app; direct Play search was inaccessible and trademark availability is not guaranteed. BRANDING.md records the research limits. This historical1.2 build predates the later rich-content and optional-AI expansion.
 
 Visual inspection found cramped navigation labels at 200% system text. The fix uses a labelled bottom navigation menu at >=150%, preserving full font scaling. The full suite includes this path. An earlier API26 note-flow test timed out while seeking an uncomposed lazy-list card: note saves now clear focus, and the test explicitly verifies the saved record and scrolls to its card. The corrected full 69-test suite passes on both devices. No failing run is counted as a pass.
 

@@ -1,49 +1,62 @@
 # Revispring
 
-An offline native Android study workspace for quizzes, flashcards, notes, Q&A, revision, focus sessions and daily planning. Android 8.0+ (API 26). Kotlin, Compose Material 3, Room, Hilt, Coroutines/Flow, Navigation, Serialization and DataStore; grading and scheduling live in the independent JVM engine.
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
+![Compose](https://img.shields.io/badge/UI-Jetpack_Compose-4285F4)
+![Offline first](https://img.shields.io/badge/Study-offline_first-246B55)
+[![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
-## Try the 1.3 beta
+An offline Android study workspace for **quizzes, flashcards, notes and planned recall**. Keep study material on your device, focus on the content, and carry it between tools with portable exports.
 
-[Public download](https://github.com/ybs294000/Revispring-beta/releases/tag/v1.3.0-beta.1) · [Local APK](artifacts/candidates/1.3.0/Revispring-1.3.0-beta.apk) · [Phone testing](TRY_THE_APP.md) · [Release evidence](docs/RELEASE_1_3.md).
+No required account, advertisements or analytics SDK. Optional AI uses your own provider key and sends only the context you explicitly review and select.
 
-This is minified release code with a development signature. All conveniences are unlocked. No account, Internet/billing permission, ads, analytics, backend or AI service. Purchases cannot run in this beta. The preserved [public 1.2 fallback](https://github.com/ybs294000/Revispring-beta/releases/tag/v1.2.0-beta.1) and its original files remain available; it does not include the new rich-content features.
+## Study tools
 
-Export a bundle with images before changing devices or uninstalling. JSON and standalone Markdown retain image references without image bytes. A future Play-signed installation may require export/re-import rather than an in-place update from this development-signed APK.
+- **Organize:** subjects and chapters, tags, search, backlinks, relationships, favourites, pins and recently opened material.
+- **Practice:** eight quiz question types, passages/cases, marking overrides, hints, timers, shuffling, feedback, resumable attempts, historical review and retry incorrect answers.
+- **Remember:** basic/reversed/cloze/typed/template/image-occlusion flashcards, audio cues, configurable recall schedules and workload limits.
+- **Read and write:** Markdown, offline mathematics/chemistry, private images, Q&A, revision sheets, focus reading and durable editor undo/redo.
+- **Listen:** recorded/imported audio notes, bookmarks, chapter playlists, speed/seek/repeat/resume and background media controls.
+- **Work with documents:** PDF reading, page bookmarks, sidecar annotations, supported passages/regions to study content and printable exports.
+- **Plan:** exams, syllabus, milestones, bounded study-plan suggestions, focus sessions, reflections, calendar, goals and local learning insights.
+- **Keep control:** optional reminders and timer alerts, private-default widgets, shortcuts, light/dark/AMOLED, Sky/Forest and adjustable reading typography.
+- **Protect your work:** Trash/recovery, independent copies, stale-write protection, manual/automatic verified backups and versioned JSON/CSV/media bundles.
 
-## Development branch
+Common Markdown/image exports and legacy/current Anki packages are supported with validation and compatibility warnings. Arbitrary scripts/add-ons, full Notion databases, Obsidian plugins, unlimited archives, OCR and transcription are outside the current implementation.
 
-The private phase-six branch is developing 1.4. It adds exam planning, local learning insights, audio notes/playlists and audio cards, advanced assessments, native cloze/typed/reversed/occlusion cards, PDF reading/passage study, printable exports, unified content search/relationships, independent copies and guarded Trash recovery, durable note/Q&A authoring and optional Groq BYOK generation with a local study profile, with further accepted features and verification still in progress. The public downloads above remain the verified 1.3 baseline. See [Phase Six](docs/PHASE_SIX.md) [PDF workspace](docs/DOCUMENT_WORKSPACE.md), [printing](docs/PRINTING.md) and [audio study](docs/AUDIO_STUDY.md) for current evidence and limitations.
+## Install and test
 
-## Included
+Version **1.4.0** is undergoing final artifact acceptance. [Release report](docs/RELEASE_1_4.md) · [Phone checklist](docs/PHONE_TEST_1_4.md).
 
-- Subjects and optional chapters/units; single/multiple-choice and true/false quizzes, marking/hint overrides, timers, shuffling, feedback, persistent attempts, historical review and retry.
-- Flashcards, Markdown notes, Q&A recall, revision sheets, focus/break/stopwatch sessions, reflections and next-day plans.
-- Scoped adaptive/fixed/weekday recall, inheritance, pause, quiet hours, snoozing, independent reminders and timer-completion notifications.
-- Offline maths/chemistry, raster/plain SVG attachments and inspection, full/selected image bundles, common Obsidian/Notion Markdown ZIP imports, common legacy/current Anki packages and explicit scheduling choices.
-- Named exam presets, stale-safe bulk collection tools, optional verified automatic backups, conservative history/draft-aware cleanup and 10,000-card decks/CSV within byte bounds.
-- Sky white/light blue and Forest palettes, light/dark/system appearance, large-font navigation and optional permission explanations.
+The preserved [public 1.3 beta](https://github.com/ybs294000/Revispring-beta/releases/tag/v1.3.0-beta.1) is a separate older build and does not include the 1.4 feature expansion.
 
-Import compatibility is bounded and warnings are shown. Arbitrary Anki scripts/add-ons/audio/video, full Notion databases/Obsidian plugins and unlimited archives are not supported. The public 1.3 APK does not include BYOK AI or audio playlists. Audio playlists are implemented on phase-six; BYOK is under verification on phase-six; live-provider acceptance is pending a user-owned key. See [BYOK boundaries and evidence](docs/BYOK_INTEGRATION.md).
+Before updating or uninstalling, export a full-library **media ZIP bundle** outside the app. JSON alone does not include image/audio/PDF bytes. Sideload packages use a development signing identity; a differently signed installation may require explicit export/import.
 
-## Build and verify
+## Build
 
-Use JDK 21 and the Android SDK specified in the pinned Gradle catalog. Set ANDROID_HOME or use an ignored local.properties; run the checked-in wrapper. No global Gradle installation is required.
+Use JDK 21, the Android SDK and the checked-in Gradle Wrapper. Configure the SDK with `ANDROID_HOME` or an ignored `local.properties`; no global Gradle installation is required.
 
 ```powershell
-.\gradlew.bat :engine:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease
+.\gradlew.bat :engine:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 .\gradlew.bat :app:connectedDebugAndroidTest
-python scripts/verify_test_results.py --expected-devices 2 --min-device-tests 145 --min-engine-tests 180
-.\scripts\package_candidate.ps1 -SkipBuild
 ```
 
-Phase-six packaging intentionally requires `-AllowOptionalAi` to accept its optional AI Internet permission. This does not alter the preserved 1.3 artifacts or their permission inventory.
+Instrumented fixtures modify debug-app data: run them on disposable emulators. The debug application ID is `com.studyapp.android.debug`; the release ID is `com.studyapp.android`.
 
-Run instrumented tests on disposable emulators only: fixtures modify the debug app's study data. Debug package `com.studyapp.android.debug` is separate from release `com.studyapp.android`. The preserved 1.3 suite passed 180 JVM and 145 Android cases per API26/API37 emulator, no failures/errors/skips. Final exact-APK and visual evidence is in [RELEASE_1_3.md](docs/RELEASE_1_3.md).
+Package a signed, minified sideload candidate with the existing local development-signing setup:
 
-The default source set excludes the Play SDK. A separately enabled paid adapter is prepared and compile-checked, with client-only verification limits and real license-test gates documented in [PLAY_BILLING.md](docs/PLAY_BILLING.md). Core learning, manual backup and saved-content access stay free.
+```powershell
+.\scripts\package_candidate.ps1 -PublicFree -AllowOptionalAi
+```
 
-## Documentation
+Credentials and signing material belong outside version control. See [toolchain](docs/TOOLCHAIN.md), [contributing](CONTRIBUTING.md) and [verification](docs/VERIFICATION.md) for reproducible checks and their limits. Local evidence is distinct from a remote CI run.
 
-[Architecture](docs/ARCHITECTURE.md), [product scope](docs/PRODUCT_SPEC.md), [roadmap](docs/ROADMAP.md), [verification](docs/VERIFICATION.md), [privacy draft](docs/PRIVACY.md), [format v5](docs/JSON_FORMAT_SPEC.md), [Anki compatibility](docs/ANKI_COMPATIBILITY.md), [Markdown import](docs/MARKDOWN_IMPORT.md), [storage limits/benchmarks](docs/STORAGE_MAINTENANCE.md) and [Play release gates](docs/RELEASE_CHECKLIST.md).
+## Architecture and documentation
 
-Play publication requires owner-controlled account verification, signing, listing/privacy materials, applicable testing and review. No Play upload or live sale is claimed.
+Kotlin, Compose Material 3, Room, Hilt, Coroutines/Flow, Navigation, Serialization, DataStore and Media3 form the native app. The JVM-only `engine` module owns grading, scheduling, planning, analytics and portable-data rules independently of Android UI.
+
+[Product specification](docs/PRODUCT_SPEC.md) · [Architecture and decisions](docs/ARCHITECTURE.md) · [Feature matrix](docs/ACCEPTANCE_1_4.md) · [Data formats](docs/JSON_FORMAT_SPEC.md) · [Markdown import](docs/MARKDOWN_IMPORT.md) · [Anki compatibility](docs/ANKI_COMPATIBILITY.md) · [Audio study](docs/AUDIO_STUDY.md) · [PDF workspace](docs/DOCUMENT_WORKSPACE.md) · [Privacy](docs/PRIVACY.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+## License
+
+Project code is available under the [MIT License](LICENSE). Third-party components retain their own [licenses and notices](THIRD_PARTY_NOTICES.md). Imported study material remains subject to its original ownership and permissions.

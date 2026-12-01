@@ -1,6 +1,6 @@
 # Development and contributions
 
-This is the private native Android source repository for Revispring. The public Revispring-beta repository distributes verified APKs and testing information. Source publication and licensing changes require the owner's decision.
+This is the private native Android source repository for Revispring. The public Revispring-beta repository distributes verified APKs and testing information. Contributions are covered by the root MIT license; third-party material must retain its original notices.
 
 Use the pinned Gradle Wrapper, JDK21 and a compatible Android SDK. Read AGENTS.md and the active phase document before changing behavior. Keep grading/planning/scheduling in the independent engine module; Android adapters own storage, media, files and UI. Preserve migrations, historical snapshots and old portable formats. Do not commit credentials, keys, local SDK paths, logs or generated builds.
 

@@ -6,4 +6,4 @@ The source repository includes Gradle wrapper/catalog, engine/app/tests/exported
 
 The GitHub Actions engine workflow is manual-only to avoid unrequested runner-minute consumption. Official actions are pinned to resolved commit SHAs. It has read-only repository permission and preserves actual test reports. Configuration does not claim a remote CI run; local verification remains recorded separately. Android builds/emulator tests use the documented local toolchain until runner capacity/SDK setup is deliberately enabled.
 
-Source licensing/publication is an owner decision; no new open-source license is granted by creating this private repository. Third-party bundled assets retain their original licenses/notices.
+Project source is licensed under the root MIT license. Repository visibility and release publication are separate settings. Third-party components and bundled assets retain their original licenses/notices; see THIRD_PARTY_NOTICES.md.

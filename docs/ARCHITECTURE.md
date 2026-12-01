@@ -172,7 +172,7 @@ Store recall policies and exam presets in new Room schema5 tables through additi
 
 Replace independently combined raw-row flows with an invalidation-triggered snapshot materialized inside one Room transaction and dispatched off the UI thread. A collector receives decoded immutable content rather than rows whose chunk references might become obsolete before decoding. This is a prerequisite for coherent chunk reclamation; reclamation itself is still pending. Cache the derived learning catalog per immutable snapshot to avoid recreating it for each UI read. Notification claims are separate non-exported rows and do not trigger full-library UI decoding.
 
-The storage/engine phase passed167 engine tests and13 native checks per API26/API37. This does not claim the scope browser, per-scope background reminders or Pro conveniences are complete.
+Scoped recall stores explicit overrides and derives effective behavior through the engine; verification status belongs in VERIFICATION.md.
 
 
 ## ADR 030: independent reminder slots, durable digests and retained pause intent
@@ -192,7 +192,7 @@ Automatic backups use a separate device-local control DataStore and a small docu
 
 ## ADR 032 — Guarded client-only purchase preparation
 
-Default beta/free builds exclude the Play SDK entirely; debug flags additionally disable charging. The paid adapter lives in a separately selected Kotlin source directory and is compiled separately before release. Public free fallback stays unlocked. A separately configured paid release verifies the signed raw purchase state/package/product, caches receipts with Android Keystore AES-GCM outside backups and rechecks on foreground/restore. Only a successful full query revokes cached ownership; partial callbacks and connectivity errors do not. Acknowledgement retries use WorkManager. Client-only verification is explicitly weaker than Google-recommended server validation; no backend is authorized. Actual Play license tests are a release gate before enabling sales. See PLAY_BILLING.md.
+The default distribution excludes the Play Billing SDK. An optional store adapter is isolated in a separately selected Kotlin source directory. Its signed-state checks, no-backup Keystore cache, full-query revocation and WorkManager retry policies are independent from study data and portable packs. Synthetic policy tests do not establish live store behavior or server-side verification guarantees. See PLAY_BILLING.md.
 
 ## ADR 033 — Coherent reclamation and persistent media leases
 
@@ -349,3 +349,10 @@ A reviewed deletion preview separates the ability to retain a portable Trash sna
 Original Anki tags participate in the unified offline index. Explicit card-tag overlays live in existing versioned KnowledgeState metadata, including empty overlays that suppress originals. Tags from one original note are edited together across currently present variants; original archives and stable import identity bytes never change. Card metadata supports the existing Anki bounds (1,000 tags of 300 characters), while other native content keeps its smaller limits. Per-tag autosaved UI keeps large tag lists outside instance-state bundles. Native copies and selected exports materialize fallback original tags before dropping source provenance. Full backups/Trash preserve overlays, including explicit emptiness. Anki exports carry direct card tags and split divergent source-note variants into independent identities rather than silently unioning tags. Whitespace/control-containing native tags cannot be represented by Anki and produce an explicit JSON/ZIP alternative error.
 
 The final toolchain uses Gradle9.9.3 with its official distribution SHA256 and AGP9.5.3 from Google's Maven metadata. Billing9.1.0 remains the latest stable listed in official metadata and stays excluded from the default APK. See https://docs.gradle.org/9.9.3/release-notes.html and https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/maven-metadata.xml. Dependency patches require fresh final builds and artifact acceptance.
+
+
+## ADR 051 — Theme-consistent system bars
+
+Activity and image-inspection windows use `WindowCompat.enableEdgeToEdge`. Material content draws beneath transparent bars, while the active app theme controls icon appearance through the insets controller. This avoids preserving a light system-derived navigation scrim after selecting an explicit dark app theme. The compatibility helper also owns cutout setup; the dialog does not repeatedly override its attributes.
+
+The regression measures the actual rendered navigation background across dark/light/dark transitions rather than checking only an internal flag. Image inspection retains safe-drawing insets and its separate window icon configuration.

@@ -10,7 +10,7 @@
 
 - Harden source deletion, restoration and bulk selection across activity recreation and blocked database writes. Verify original Anki archives and partial-group image masks through Trash, cleanup and fresh backups; improve the labelled recovery checkbox touch target.
 
-- Add bounded Trash, guarded restore/permanent removal and atomic recovery receipts across subject/chapter/collection/item deletion, with preserved schedules/history and portable backups. Further interruption/media acceptance remains in progress.
+- Add bounded Trash, guarded restore/permanent removal and atomic recovery receipts across subject/chapter/collection/item deletion, with preserved schedules/history and portable backups. Final interruption/media acceptance is recorded in docs/RELEASE_1_4.md.
 - Reconcile deleted audio sources in the background player, pause an actively deleted track, preserve playback when removing queued tracks and prevent automatic playback after restoration.
 
 - Add independent quiz/deck/note/Q&A copies with remapped identities, fresh progress, atomic metadata and durable interruption-safe completion receipts.
@@ -27,7 +27,7 @@
 - Add bounded front/back audio flashcard excerpts, explicit clip playback, independent playlist resume, immutable historical cues and selected original-audio bundle preservation.
 - Add native cloze/reverse/template flashcard authoring, typed-recall guidance, stale-safe group editing and portable CSV v2 metadata.
 - Add numerical, fill, matching, ordering and descriptive assessment authoring/review, passages/cases, CSV v2 and immutable appended self-assessment history.
-- Add verified portable binary attachments and audio bundle restore. These intermediate changes do not complete the accepted Phase Six scope; see docs/PHASE_SIX.md for remaining work and precise test evidence.
+- Add verified portable binary attachments and audio bundle restore. The accepted Phase Six feature inventory is now implemented; see docs/RELEASE_1_4.md for final acceptance status and docs/PHASE_SIX.md for the development evidence.
 
 ## 1.3.0 — unlocked beta candidate, 2026-11-26
 
@@ -41,7 +41,7 @@
 - Add scoped recall inheritance/pause, adaptive/fixed/weekday recurrence, independently timed reminder slots and snoozing, durable deduplicated/throttled digests, preserved progress through moves/pauses, format 5 and additive schema 5. Retain suspended Anki pause intent across upgrades and progress export.
 - Add named exam presets with attempt snapshots, atomic stale-safe bulk collection moves/deletes and optional verified automatic backups with persisted folder grants and safe retention.
 - Add coherent payload/media cleanup with persistent editor/import pins and historical reachability. Verify 10,000-card import/reopen/edit/backup flows and expand deck/CSV limits within byte bounds.
-- Prepare a separately enabled one-time Play upgrade with signed receipt verification, encrypted no-backup caching, pending/restore/ack retry handling and free core access. Exclude the Play SDK from the fully unlocked beta/free fallback; no live purchase is claimed.
+- Isolate the optional store adapter in conditional source sets with signed-state validation, encrypted no-backup caching and interrupted-state recovery. The default distribution excludes that SDK.
 - Preserve the public 1.2 beta and original assets. New 1.3 artifacts are packaged separately; see docs/RELEASE_1_3.md for final evidence and owner-controlled publication gates.
 
 ## 1.2.0 — release candidate, 2026-11-23

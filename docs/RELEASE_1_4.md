@@ -1,21 +1,40 @@
-# Revispring 1.4.0 — release acceptance in progress
+# Revispring 1.4.0 — final acceptance in progress
 
-Final minified/signature/installed-byte acceptance is still open. Do not distribute this report as a completed stable release yet. The preserved public1.3 download is unchanged.
+The signed APK is built and has passed upgrade checks; final Android17/full runtime acceptance is still running. Do not describe the entire release as accepted yet. Public1.3 files and receipts remain unchanged.
 
-Implemented scope is mapped in [ACCEPTANCE_1_4.md](ACCEPTANCE_1_4.md). Owner phone checks are in [PHONE_TEST_1_4.md](PHONE_TEST_1_4.md).
+## Candidate artifact
 
-## Current protected checkpoint
+- APK: `artifacts/candidates/1.4.0/Revispring-1.4.0.apk`
+- Version1.4.0, versionCode14;6,556,091bytes (about6.6MB).
+- SHA256: `7438b4a8b56f4af94230c4b3114e1e41dfef805a3ed09a23509143fea37b6a62`.
+- Source1770a3c, branchphase-six; Room6, JSON6, binary bundle2.
+- Native Kotlin/Compose/Material3; minSDK26,target37. Public-free/unlocked; Billing SDK and purchases disabled. Optional user-key Groq AI alone uses network.
+- Minified/non-debuggable,16KiB aligned, development-signed for sideload testing. No development process harness or key-shaped credential literal is present. This is not a Play upload signing identity.
+- Unsigned AAB, signature/permission reports and packaging receipt are beside the APK.
 
-Sourcefe1637d; development versionCode14; Room6. Private debug APK: `artifacts/checkpoints/phase6-release-safety/Revispring-1.4-release-safety-debug.apk`,26,310,763bytes, SHA256 `fb71c4243ebaf49993333dbb0b88f6117d71f270d46acc5b13daeb4889466ef6`. Separate debug package; not the final phone update APK.
+## Accepted evidence so far
 
-381 JVM engine tests pass. Eight assessment/input UI tests per API26/API37 pass, and eight actual AI process force-stops pass on those exact installed bytes. The broader353-per-device suite is running. Earlier targeted31-case API26 acceptance had28 successes and3 failures; the three repaired assessment/input tests subsequently passed. Old failures remain in their original evidence directories.
+382 engine cases pass,0failures/errors/skips. All353 native cases pass on Android8/API26,0failures/errors/skips; the API37 full run is running. The app JVM task has no test sources; it is not counted as extra passing tests. Debug lint passes with0errors,20warnings and1hint; release vital lint and minified APK/AAB assembly pass. Build log: logs/phase-six/release-1_4-public-free-package.log (7m4s). Artifact scan: artifacts/verification/release-1_4-artifact.json. Native evidence: artifacts/verification/release-1_4-clean-full.
 
-## Final gates still open at this entry
+Both emulators updated in place from the checksum-exact protected public1.3 APK, with no uninstall or data clearing. Actual SAF JSON exports before and after compare every legacy authored/history/schedule value and preference, allowing new defaulted fields. API26 preserved1subject/1quiz/12decks/2notes/11attempts/5sessions; API37 preserved1subject/1quiz/9decks/2notes/4attempts/17sessions. Evidence: artifacts/verification/release-1_4-upgrade.
 
-- Complete all-native regression, resolving failures and retaining exact-artifact evidence.
-- Final lint, minified APK/AAB, signing,16KiB alignment, permission/development-harness/credential scan.
-- Actual1.3→1.4 install upgrade, full legacy data preservation, runtime offline study/interruption/file-picker smoke.
-- Exact minified modern compressed Anki import/export and independent Anki verification.
-- Focused final visual review and final APK/checksum handoff.
+Independent official Anki26.09.4 reimported the actual Android8 legacy/current/progress exports:8original GUID notes,13cards, exact fields/maths,2checksum-exact images and explicit progress/pause behavior. Evidence: artifacts/verification/release-1_4-native-anki/emulator-5554. Android17 and final minified compressed-Anki checks remain pending.
 
-The intended phone build is public-free/unlocked with purchases disabled and no Billing SDK. Optional user-key AI alone uses network; study works offline. A development-signed sideload APK is not a Play production upload identity. Real Play purchases are deliberately not enabled before owner configuration/license acceptance. No publication, owner-phone/TalkBack/OEM/microphone quality or store approval is claimed.
+The prior exact debug checkpoint passed8actual AI process force-stops (preview/request/result/saved, two APIs), using a synthetic key and simulated transport with0provider calls. The final debug-byte repeat is pending. Earlier real synthetic Groq note/quiz acceptance is separately recorded in VERIFICATION.md; the exposed chat key is not reused.
+
+## Scope and architecture
+
+All accepted capability areas are implemented; see [ACCEPTANCE_1_4.md](ACCEPTANCE_1_4.md) for the complete feature matrix and [ARCHITECTURE.md](ARCHITECTURE.md) for decisions. The JVM-only engine owns grading, schedules, analytics, exam planning, portable definitions and recovery/version rules. Android repositories own atomic Room operations, immutable private assets, durable journals/receipts and Keystore credentials. Feature UI uses Compose/ViewModels/Flow; worker/alarm/media/widget adapters remain separate. No backend, account requirement, advertisements, tracking or developer-funded AI service is introduced.
+
+## Open final gates
+
+- API37 full regression, final debug process repeat and independent export verification.
+- Exact minified APK physical-input offline quiz/card/focus/file-picker/interruption/notification checks.
+- Exact minified audio/background-playlist/PDF persistence checks, compressed Anki import/export with independent verification and focused visuals.
+- Final source/documentation review and APK/phone-checklist handoff.
+
+Earlier failed runs remain in VERIFICATION.md and their original XML/log directories; they are not counted as passing full runs.
+
+## Owner handoff
+
+Use [PHONE_TEST_1_4.md](PHONE_TEST_1_4.md) after final acceptance. Physical-phone audibility/microphone quality, headset/OEM behavior, TalkBack and intended personal content/providers still need owner acceptance. Play publication additionally needs owner account/signing/listing/privacy and applicable testing/review steps. Real purchases stay disabled until actual Play license tests pass. Supported imports are bounded; arbitrary Anki scripts/add-ons, OCR/transcription and unrestricted document formats are not promised.

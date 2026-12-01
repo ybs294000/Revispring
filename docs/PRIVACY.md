@@ -1,6 +1,6 @@
-# Privacy information for the Revispring beta
+# Revispring privacy information
 
-Revispring stores subjects, chapters/units, quizzes, answers, attempts, review history, flashcards, Markdown notes, Q&A, revision sheets, images, session/reflection records, plans and preferences locally on your Android device. The default unlocked beta has no backend, account, advertisements or analytics SDK. Its Play SDK is excluded in the free beta. The preserved public 1.3 beta requests no Internet or billing permission. The 1.4 development build adds Internet access only for optional, off-by-default BYOK AI; ordinary study continues offline. Offline maths assets and supported images are served from private app storage; remote content and user scripts are blocked.
+Revispring stores study content, attempts, recall history, notes, images, recordings, documents, sessions, plans and preferences locally on the Android device. The app has no required account, backend, advertisements or analytics SDK. Version 1.4 uses Internet access only for optional user-key AI, which is disabled by default. Ordinary study works offline. Rich-content readers block remote resources and imported scripts.
 
 Notifications are optional. Android notification permission is requested when you enable reminders or timer-completion alerts. Precise timed focus/break alerts can use separately granted Alarms & reminders access. Recall reminders use Android background scheduling and may be delayed. You can pause content/type/scope recall, change reminder times, quiet hours and snooze settings without deleting progress.
 
@@ -8,11 +8,9 @@ The Android document picker grants access to selected imports/exports. Optional 
 
 Android automatic cloud backup is disabled. Uninstalling or clearing storage removes app-managed data, including images and local folder access records. Export a bundle with images before changing devices/uninstalling; JSON and standalone Markdown contain image references without image bytes. Removing source content preserves historical snapshots until all app data is cleared. Storage cleanup preserves referenced history images and conservatively pinned unfinished/legacy images.
 
-The beta cannot charge. A separately enabled future paid build uses Google Play purchase/restore services and has different SDK/network requirements. Its locally verified receipt is encrypted using Android Keystore and stored outside backups; study exports never transfer ownership. Final paid-build privacy and Play Data safety disclosures must be reviewed before enabling sales. No payment card data is handled by this app.
-
 This is an implementation disclosure draft, not a published store privacy policy. Before publication add the responsible developer's identity, support contact, policy URL and effective date, and review the exact shipping dependencies/permissions and storage providers. No public listing or policy publication is implied.
 
-## Optional BYOK AI in the 1.4 development build
+## Optional user-key AI
 
 AI requires an eligible adult's own Groq account/API key and explicit enablement. Before each send the app shows the instruction and selected study text. That reviewed study text is transmitted directly to Groq with fixed generation/formatting instructions; the app does not silently send other library content, images, recordings or PDFs. Provider terms, quota, data controls and any provider-account charges apply. Groq describes default inference non-retention with reliability/abuse exceptions; check its current data controls rather than assuming zero retention. No developer-funded AI service or backend is used.
 

@@ -53,10 +53,10 @@ python scripts/verify_test_results.py --expected-devices 2 --min-device-tests 14
 .\scripts\package_candidate.ps1 -SkipBuild
 ```
 
-The full run took 14m19s. The subsequent release-only JNI rule rebuild passed in 3m6s; Kotlin/debug behavior was unchanged and the exact fixed APK was rechecked. The paid source set separately passed `:app:compileReleaseKotlin` with an ephemeral valid RSA public key; this invokes no live purchase.
+The full run took 14m19s. The subsequent release-only JNI rule rebuild passed in 3m6s; Kotlin/debug behavior was unchanged and the exact fixed APK was rechecked. Conditional store-adapter compilation was checked separately with synthetic configuration; no live transaction was exercised.
 
 Evidence: `artifacts/verification/revispring-1.3-full`, `revispring-1.3-final`, `revispring-1.3-input`, `revispring-1.3-upgrade`, `revispring-1.3-final-backup`, `revispring-1.3-visual`; final receipts/signature/checksums/publication record are beside the candidate APK. Intermediate failure logs are retained locally. GitHub release ID: 459303938.
 
 ## Owner-controlled production gates
 
-Physical-phone/OEM/TalkBack/content-provider acceptance; final identity/store assets and privacy contact/policy; owner production upload signing; Play account verification, applicable closed testing/review and authorized upload. Real purchase/pending/ack/refund/restore license tests must precede enabling sales. Client-only purchase verification is weaker than a backend and cannot discover offline refunds until a successful Play query. Keep the free fallback until those sales gates pass. No Play upload or live paid purchase has occurred.
+Physical-phone/OEM/TalkBack/content-provider acceptance; final identity/store assets and privacy contact/policy; owner production upload signing; Play account verification, applicable closed testing/review and authorized upload. No Play upload or live store transaction is established by this historical artifact verification.

@@ -1,12 +1,12 @@
 # Toolchain
 
-Pinned stable artifacts verified against Google Maven/Maven Central on 2026-11-21:
+Pinned build components are recorded in the checked-in Gradle catalog and wrapper. Dependency metadata was checked against Google Maven and Maven Central during release preparation.
 
 | Component | Version |
 |---|---|
 | JDK | 21 (Temurin 21.0.11 verified locally) |
-| Gradle Wrapper | 9.9.2, distribution SHA-256 pinned |
-| Android Gradle Plugin | 9.5.2 |
+| Gradle Wrapper | 9.9.3, distribution SHA-256 pinned |
+| Android Gradle Plugin | 9.5.3 |
 | Kotlin / Compose compiler / Serialization plugin | 2.4.21 |
 | KSP | 2.3.14 |
 | Compose BOM | 2026.11.01 |
