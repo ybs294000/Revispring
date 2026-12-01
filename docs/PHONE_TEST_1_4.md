@@ -10,6 +10,8 @@ Use the final APK and checksum identified in RELEASE_1_4.md. Earlier private che
 
 ## First 15 minutes
 
+For disposable examples, open Settings > Getting started & examples > Add sample study library > Add examples. The new Explore Revispring subject includes Try every question type, cards, linked notes, a revision sheet and Q&A, without fabricated completed history.
+
 - Open a long note, change reading size/spacing/serif and enter focus reading. Check light Sky, dark and AMOLED, keyboard appearance and your normal system font size. No text or action should be clipped.
 - Open a subject/chapter, search an answer or tag, pin an item and follow an internal note link. Return with Back; the current screen and entered text should be sensible.
 - Run a small quiz with single/multiple-choice, true/false, numerical, fill, matching, ordering and descriptive responses. Confirm skipped answers, negative marking, hint penalties and configured feedback/timers. Numerical tolerances follow the author’s settings. Written responses require self-assessment; they are not automatic objective grades.

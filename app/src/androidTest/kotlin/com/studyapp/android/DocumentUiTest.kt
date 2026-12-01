@@ -33,8 +33,18 @@ import kotlin.time.Duration.Companion.minutes
         if(rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty())runCatching {rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(matcher)}
         rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
     }}
-    private fun click(text: String,scroll: Boolean=true){val match=(hasText(text) or hasContentDescription(text)) and hasClickAction() and !hasSetTextAction();show(match);if(scroll)rule.onNode(match).performScrollTo();rule.onNode(match).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick){it()}}
-    private fun input(label: String,value: String,scroll: Boolean=true){val match=hasText(label) and hasSetTextAction();show(match);if(scroll)rule.onNode(match).performScrollTo();rule.onNode(match).performTextReplacement(value)}
+    private fun reach(matcher: SemanticsMatcher,scroll: Boolean){
+        rule.runOnUiThread {androidx.core.view.WindowCompat.getInsetsController(rule.activity.window,rule.activity.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())}
+        show(matcher)
+        rule.waitUntil(30000){runCatching {
+            // Scrolling can recycle a lazy item's semantics node. Requery the current
+            // control after the non-mutating scroll; never retry its save/click action.
+            if(scroll)rule.onNode(matcher).performScrollTo()
+            rule.onNode(matcher).assertIsDisplayed()
+        }.isSuccess}
+    }
+    private fun click(text: String,scroll: Boolean=true){val match=(hasText(text) or hasContentDescription(text)) and hasClickAction() and !hasSetTextAction();reach(match,scroll);rule.onNode(match).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick){it()}}
+    private fun input(label: String,value: String,scroll: Boolean=true){val match=hasText(label) and hasSetTextAction();reach(match,scroll);rule.onNode(match).performTextReplacement(value)}
     private fun open(){waitText("Document science");click("Document science");click("PDF documents");click("Study PDF");waitText("Page 1 of 3");rule.waitUntil(30000){rule.onAllNodesWithContentDescription("PDF page 1").fetchSemanticsNodes().isNotEmpty()};rule.waitForIdle()}
     @Test fun pageCheckpointsBookmarksAndRealActivityRecreationKeepTheLastPage() {
         open();click("Next page");click("Next page")
@@ -48,6 +58,10 @@ import kotlin.time.Duration.Companion.minutes
         open();click("Selection & study tools");click("Set selection bounds")
         input("Selection left percent","5");input("Selection top percent","10");input("Selection right percent","80");input("Selection bottom percent","40")
         rule.activityRule.scenario.recreate();waitText("Selection right percent");rule.onNode(hasText("Selection right percent") and hasSetTextAction()).assert(hasText("80"));click("Apply selection",false)
+        // The recreated activity loads its page asynchronously behind the bounds
+        // dialog. Wait for the restored viewport before scrolling into authoring tools.
+        rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToIndex(0)
+        rule.waitUntil(30000){rule.onAllNodesWithContentDescription("PDF page 1").fetchSemanticsNodes().isNotEmpty()}
         click("Highlight selected area");input("Highlight note (optional)","Important transport");click("Save annotation",false)
         rule.waitUntil(30000){runBlocking(Dispatchers.IO){deps.repository().snapshot().workspace.documents.single().annotations.size==1}}
         click("Add page note");input("Annotation text","Remember diffusion");click("Save annotation",false)
